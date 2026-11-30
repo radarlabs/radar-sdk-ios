@@ -85,8 +85,8 @@ jobs:
         env:
           TARGET: ${{ inputs.target || 'staging' }}
           SERVER_PR: ${{ inputs.server_pr }}
-          STAGING_KEY: ${{ secrets.RADAR_E2E_PUBLISHABLE_KEY }}
-          PRODUCTION_KEY: ${{ secrets.RADAR_E2E_PRODUCTION_PUBLISHABLE_KEY }}
+          STAGING_KEY: ${{ secrets.RADAR_E2E_STAGING_PUBLISHABLE_TEST_KEY }}
+          PRODUCTION_KEY: ${{ secrets.RADAR_E2E_PRODUCTION_PUBLISHABLE_TEST_KEY }}
         run: |
           # The base URL is built here, never taken from an input, so a run can only send the key
           # to a Radar host. Each target reads only its own secret, so a missing production key
@@ -99,7 +99,7 @@ jobs:
               fi
               BASE_URL=https://api.radar.io
               KEY=$PRODUCTION_KEY
-              SECRET_NAME=RADAR_E2E_PRODUCTION_PUBLISHABLE_KEY
+              SECRET_NAME=RADAR_E2E_PRODUCTION_PUBLISHABLE_TEST_KEY
               ;;
             staging)
               if [ -z "$SERVER_PR" ]; then
@@ -111,7 +111,7 @@ jobs:
                 exit 1
               fi
               KEY=$STAGING_KEY
-              SECRET_NAME=RADAR_E2E_PUBLISHABLE_KEY
+              SECRET_NAME=RADAR_E2E_STAGING_PUBLISHABLE_TEST_KEY
               ;;
             *)
               echo "::error::Unknown target."

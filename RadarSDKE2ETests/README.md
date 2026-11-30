@@ -87,8 +87,8 @@ The workflow builds the API URL itself and never takes a key or URL as an input,
 
 | Target | GitHub environment | Secret |
 |---|---|---|
-| `staging` | `staging` | `RADAR_E2E_PUBLISHABLE_KEY` |
-| `production` | `production` | `RADAR_E2E_PRODUCTION_PUBLISHABLE_KEY` |
+| `staging` | `staging` | `RADAR_E2E_STAGING_PUBLISHABLE_TEST_KEY` |
+| `production` | `production` | `RADAR_E2E_PRODUCTION_PUBLISHABLE_TEST_KEY` |
 
 Set the production secret on the `production` environment only. Restrict that environment to the `master` branch and require a reviewer, so no other branch can read the key. The production test project needs the same SDK configuration as the staging one (see Setup).
 
