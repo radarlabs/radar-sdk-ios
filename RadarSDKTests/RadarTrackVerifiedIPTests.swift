@@ -171,6 +171,22 @@ final class RadarTrackVerifiedIPTests: XCTestCase {
         XCTAssertEqual(params["reason"] as? String, "ip reason")
     }
 
+    func test_ipRequestSendsNoTripOptions() throws {
+        RadarSettings.tripOptions = RadarTripOptions(
+            externalId: "ip-trip",
+            destinationGeofenceTag: nil,
+            destinationGeofenceExternalId: nil
+        )
+
+        _ = track(response: jwsResponse(), location: nil)
+        let ipParams = try XCTUnwrap(helper.lastParams as? [String: Any])
+        XCTAssertNil(ipParams["tripOptions"])
+
+        _ = track(response: jwsResponse(), location: CLLocation(latitude: 40.0, longitude: -73.0))
+        let preciseParams = try XCTUnwrap(helper.lastParams as? [String: Any])
+        XCTAssertNotNil(preciseParams["tripOptions"])
+    }
+
     func test_preciseRequestKeepsLocationFieldsAndNoLevel() throws {
         _ = track(response: jwsResponse(), location: CLLocation(latitude: 40.0, longitude: -73.0))
 

@@ -498,7 +498,8 @@
     
     RadarTripOptions *tripOptions = Radar.getTripOptions;
 
-    if (tripOptions) {
+    // An IP-only check has no location, so the server does not use trips for it.
+    if (location && tripOptions) {
         NSMutableDictionary *tripParams = [NSMutableDictionary new];
         tripParams[@"version"] = @("2");
         if (tripOptions.externalId.length) {
