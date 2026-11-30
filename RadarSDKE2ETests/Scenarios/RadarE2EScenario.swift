@@ -4,11 +4,27 @@ import Foundation
 enum RadarE2EEnvironment {
     static let scenario = "RADAR_E2E_SCENARIO"
     static let permissionRequest = "RADAR_E2E_PERMISSION_REQUEST"
+    /// The JSON-encoded `RadarE2ETrackOnceForm`. When absent, the host runs `.plain`.
+    static let trackOnceForm = "RADAR_E2E_TRACK_ONCE_FORM"
 }
 
 /// A journey the host app can run, named by `RadarE2EEnvironment.scenario`.
 enum RadarE2EScenario: String {
     case trackOnce
+}
+
+/// The public `trackOnce` call the host app makes.
+enum RadarE2ETrackOnceForm: Codable, Equatable {
+    /// `trackOnce()`
+    case plain
+    /// `trackOnce(desiredAccuracy:beacons:)`
+    case desiredAccuracy(RadarE2EDesiredAccuracy, beacons: Bool)
+    /// `trackOnce(location:)` at the fixture location. It needs no location permission.
+    case location
+}
+
+enum RadarE2EDesiredAccuracy: String, Codable {
+    case high, medium, low
 }
 
 /// The location permission the host app requests before it runs a scenario.

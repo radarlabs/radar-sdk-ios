@@ -20,7 +20,10 @@ class RadarE2EPermissionUITestCase: XCTestCase {
     }
 
     /// Resets the host's location permission, launches it, answers each prompt in order, and returns the scenario result.
-    func run(_ scenario: RadarE2EScenario, request: RadarE2EPermissionRequest, answers: [PromptAnswer]) throws -> RadarE2EResult {
+    /// The host makes the `trackOnce` call that `form` names.
+    func run(
+        _ scenario: RadarE2EScenario, request: RadarE2EPermissionRequest, answers: [PromptAnswer], form: RadarE2ETrackOnceForm = .plain
+    ) throws -> RadarE2EResult {
         let environment = ProcessInfo.processInfo.environment
         let host = XCUIApplication(bundleIdentifier: "io.radar.RadarE2ETestHost")
         host.resetAuthorizationStatus(for: .location)
@@ -30,6 +33,9 @@ class RadarE2EPermissionUITestCase: XCTestCase {
             "RADAR_E2E_BASE_URL": try XCTUnwrap(environment["RADAR_E2E_BASE_URL"], "Set RADAR_E2E_BASE_URL."),
             "RADAR_E2E_PUBLISHABLE_KEY": try XCTUnwrap(environment["RADAR_E2E_PUBLISHABLE_KEY"], "Set RADAR_E2E_PUBLISHABLE_KEY."),
         ]
+        if form != .plain {
+            host.launchEnvironment[RadarE2EEnvironment.trackOnceForm] = try XCTUnwrap(String(data: JSONEncoder().encode(form), encoding: .utf8))
+        }
         host.launch()
 
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
@@ -46,13 +52,13 @@ class RadarE2EPermissionUITestCase: XCTestCase {
         return try JSONDecoder().decode(RadarE2EResult.self, from: Data(json.utf8))
     }
 
-    /// Fails unless `trackOnce` succeeded and the host's request, response and callback checks all passed.
-    func assertForegroundSuccess(_ result: RadarE2EResult) {
+    /// Fails unless `trackOnce` succeeded and the host's request, response and callback checks all passed. `source` is the location source the form must report.
+    func assertForegroundSuccess(_ result: RadarE2EResult, source: String = "FOREGROUND_LOCATION") {
         XCTAssertEqual(result.status, "SUCCESS", "\(result)")
         XCTAssertNil(result.failure)
         XCTAssertTrue(result.userIdMatches)
         XCTAssertEqual(result.foreground, true)
-        XCTAssertEqual(result.source, "FOREGROUND_LOCATION")
+        XCTAssertEqual(result.source, source)
         XCTAssertEqual(result.trackRequestCount, 1)
     }
 }
