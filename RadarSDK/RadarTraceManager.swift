@@ -108,8 +108,8 @@ final class RadarTraceManager: NSObject, @unchecked Sendable {
     func record(_ span: RadarCompletedSpan, project: String, sessionId: String) {
         let data: Data
         do {
-            // The framework is stored with each span, so spans recorded before a wrapper upgrade keep the version that
-            // recorded them.
+            // The SDK version and framework are stored with each span, so a span keeps the values it was recorded with
+            // even if the app or its wrapper is upgraded before the span is uploaded.
             let xPlatform = xPlatform()
             var record: [String: Any] = [
                 "project": project,

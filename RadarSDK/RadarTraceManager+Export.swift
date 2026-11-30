@@ -47,7 +47,7 @@ extension RadarTraceManager {
         let type: String
         let version: String?
 
-        static let native = XPlatform(type: "Native", version: nil)
+        static let native = XPlatform(type: RadarSettings.nativeXPlatformSDKType, version: nil)
 
         static var current: XPlatform {
             guard RadarSettings.xPlatform, let type = RadarSettings.xPlatformSDKType else { return .native }
@@ -56,8 +56,8 @@ extension RadarTraceManager {
     }
 
     /// The SDK that recorded a span, which `otlpPayload` puts on the batch's resource. `xPlatformType` and
-    /// `xPlatformVersion` are nil for spans stored before they were recorded; the server fills them in from the upload's
-    /// headers.
+    /// `xPlatformVersion` are nil for spans stored by SDK versions that didn't record them. `xPlatformVersion` is also nil
+    /// for native apps.
     struct SpanSource: Equatable {
         let sdkVersion: String
         let xPlatformType: String?
