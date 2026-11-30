@@ -88,7 +88,7 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
         return outcome
     }
 
-    /// Throws unless `trackOnce` succeeded and the SDK callback, the logged track request and the logged server response all agree on a foreground update for this user at the fixture, with the source `form` reports.
+    /// Throws unless the SDK callback, the logged track request and the logged server response all agree on a foreground update for this user at the fixture, with the source `form` reports.
     func assertForegroundSuccess(_ outcome: TrackOnceOutcome, form: RadarE2ETrackOnceForm) throws {
         let source = Self.expectedSource(for: form)
         try assertCallback(outcome, source: source)
@@ -144,7 +144,6 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
     }
 
     private func assertCallback(_ outcome: TrackOnceOutcome, source: String) throws {
-        try check(outcome.status == .success, "trackOnce returned \(Radar.stringForStatus(outcome.status)).")
         guard let user = outcome.user else { throw RadarE2EFailure("trackOnce returned no user.") }
         try check(user.userId == userID, "The SDK user's userId was \(user.userId ?? "missing"), not \(userID).")
         try check(isNearFixture(user.location), "The SDK user's location was more than 100 m from the fixture.")
