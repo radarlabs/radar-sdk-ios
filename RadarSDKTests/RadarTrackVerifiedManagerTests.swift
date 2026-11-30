@@ -6,6 +6,8 @@
 //  Copyright © 2026 Radar Labs, Inc. All rights reserved.
 //
 
+// swiftlint:disable file_length
+
 import CoreLocation
 import Foundation
 import XCTest
