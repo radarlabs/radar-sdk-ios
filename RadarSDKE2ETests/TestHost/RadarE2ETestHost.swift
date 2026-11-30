@@ -79,7 +79,7 @@ private final class TestHostSceneDelegate: UIResponder, UIWindowSceneDelegate, C
         }
         guard let formJSON else { return RequestedRun(scenario: scenario, permission: permission, form: .plain) }
         guard let form = try? JSONDecoder().decode(RadarE2ETrackOnceForm.self, from: Data(formJSON.utf8)) else {
-            throw RadarE2EFailure("Unknown trackOnce form \(formJSON).")
+            throw RadarE2EFailure("\(RadarE2EEnvironment.trackOnceForm) is not a valid trackOnce form (expected JSON from RadarE2ETrackOnceForm).")
         }
         return RequestedRun(scenario: scenario, permission: permission, form: form)
     }
