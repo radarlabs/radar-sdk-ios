@@ -47,7 +47,7 @@ extension RadarTraceManager {
         let type: String
         let version: String?
 
-        static let native = XPlatform(type: RadarSettings.nativeXPlatformSDKType, version: nil)
+        static let native = XPlatform(type: RadarUtils.nativeXPlatformSDKType, version: nil)
 
         static var current: XPlatform {
             guard RadarSettings.xPlatform, let type = RadarSettings.xPlatformSDKType else { return .native }

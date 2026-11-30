@@ -277,9 +277,6 @@ internal class RadarSettings: NSObject {  // swiftlint:disable:this type_body_le
         sdkConfiguration?.useRadarModifiedBeacon ?? false
     }
 
-    /// The cross-platform SDK type reported for apps that call the SDK directly instead of through a wrapper.
-    public static let nativeXPlatformSDKType = "Native"
-
     public static var xPlatform: Bool {
         xPlatformSDKType != nil && xPlatformSDKVersion != nil
     }

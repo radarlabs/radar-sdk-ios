@@ -176,7 +176,7 @@ public final class RadarAPIClient: Sendable {
             "appName": Bundle.main.object(forInfoDictionaryKey: "CFBundleName"),
             "appVersion": Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString"),
             "appBuild": Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion"),
-            "xPlatformType": RadarSettings.xPlatform ? RadarSettings.xPlatformSDKType : RadarSettings.nativeXPlatformSDKType,
+            "xPlatformType": RadarSettings.xPlatform ? RadarSettings.xPlatformSDKType : RadarUtils.nativeXPlatformSDKType,
             "xPlatformSDKVersion": RadarSettings.xPlatform ? RadarSettings.xPlatformSDKVersion : nil,
         ]
 
