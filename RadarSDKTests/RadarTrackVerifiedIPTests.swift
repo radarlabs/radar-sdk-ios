@@ -163,11 +163,10 @@ final class RadarTrackVerifiedIPTests: XCTestCase {
         for field in [
             "latitude", "longitude", "accuracy", "altitude", "verticalAccuracy", "speed",
             "speedAccuracy", "course", "courseAccuracy", "floorLevel", "updatedAtMsDiff",
-            "locationMs", "nearbyGeofences",
+            "locationMs", "nearbyGeofences", "verificationLevel",
         ] {
             XCTAssertNil(params[field], "IP request must not send \(field)")
         }
-        XCTAssertEqual(params["verificationLevel"] as? String, "ip")
         XCTAssertEqual(params["verified"] as? Bool, true)
         XCTAssertEqual(params["reason"] as? String, "ip reason")
     }
