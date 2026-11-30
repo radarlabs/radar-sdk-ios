@@ -74,7 +74,23 @@ xcodebuild -project RadarSDK.xcodeproj -scheme RadarSDKE2EPermissionUITests \
 - on a PR with the `run-e2e` label, when the label is added and on each push after that
 - on each push to `master`, after the merge queue merges
 
-The check is optional and never blocks merging. PRs from forks don't run it, because they don't get repository secrets. The workflow reads the staging test publishable key from the `RADAR_E2E_PUBLISHABLE_KEY` repository secret.
+The check is optional and never blocks merging. PRs from forks don't run it, because they don't get repository secrets.
+
+To run it by hand, open the workflow in the Actions tab and choose **Run workflow**:
+
+| Input | Effect |
+|---|---|
+| `target` | `staging` (default) or `production`. |
+| `server_pr` | Optional. A `radarlabs/server` PR number. The tests run against that PR's preview API, `https://api-server-pr-<n>.use1.radar-staging.com`, with the staging key. Wait for the PR's preview deployment to finish first. Staging only. |
+
+The workflow builds the API URL itself and never takes a key or URL as an input, because inputs are public in this repository. Each target reads its key from a secret:
+
+| Target | GitHub environment | Secret |
+|---|---|---|
+| `staging` | `staging` | `RADAR_E2E_PUBLISHABLE_KEY` |
+| `production` | `production` | `RADAR_E2E_PRODUCTION_PUBLISHABLE_KEY` |
+
+Set the production secret on the `production` environment only. Restrict that environment to the `master` branch and require a reviewer, so no other branch can read the key. The production test project needs the same SDK configuration as the staging one (see Setup).
 
 ## Add a test
 
