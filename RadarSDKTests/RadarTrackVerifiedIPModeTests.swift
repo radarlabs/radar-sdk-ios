@@ -1,0 +1,187 @@
+//
+//  RadarTrackVerifiedIPModeTests.swift
+//  RadarSDKTests
+//
+//  Copyright © 2026 Radar Labs, Inc. All rights reserved.
+//
+
+import CoreLocation
+import XCTest
+
+@testable import RadarSDK
+
+/// Counts location requests and fails without permission, like `RadarLocationManager`.
+private final class CountingLocationManagerMock: RadarLocationManager {
+    var requests = 0
+
+    override func getLocationWith(
+        _ desiredAccuracy: RadarTrackingOptionsDesiredAccuracy,
+        completionHandler: RadarLocationCompletionHandler?
+    ) {
+        requests += 1
+        let status = permissionsHelper.locationAuthorizationStatus()
+        guard status == .authorizedWhenInUse || status == .authorizedAlways else {
+            completionHandler?(.errorPermissions, nil, false)
+            return
+        }
+        completionHandler?(.success, CLLocation(latitude: 40.0, longitude: -73.0), false)
+    }
+}
+
+/// `Radar.trackVerified(options:)` with `verificationLevel`, through the shared verification manager.
+final class RadarTrackVerifiedIPModeTests: XCTestCase {
+    private var helper: MainQueueAPIHelperMock!
+    private var permissions: RadarPermissionsHelperMock!
+    private var locationManager: CountingLocationManagerMock!
+    private var fraudInstance: MockCollectingFraudInstance!
+    private var manager: ObjCVerificationManager!
+    private var restore: (() -> Void)?
+
+    private var trackURL: String { "\(RadarSettings.verifiedHost)/v1/track" }
+
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        let client = RadarAPIClient.sharedInstance()
+        let originalHelper = client.apiHelper
+        let originalAnonymous = RadarSettings.anonymousTrackingEnabled
+        let originalKey = RadarSettings.publishableKey
+        let buffer = RadarReplayBuffer.sharedInstance
+        let originalReplays = buffer.mutableReplayBuffer
+        let manager = try XCTUnwrap(ObjCVerificationManager.shared)
+        self.manager = manager
+        restore = {
+            client.apiHelper = originalHelper
+            RadarSettings.anonymousTrackingEnabled = originalAnonymous
+            RadarSettings.publishableKey = originalKey
+            buffer.mutableReplayBuffer = originalReplays
+            manager.instance.setValue(nil, forKey: "trackVerifiedLocationManager")
+            manager.instance.setValue(nil, forKey: "trackVerifiedPayloadFactory")
+            manager.instance.setValue(nil, forKey: "lastToken")
+        }
+
+        RadarSettings.anonymousTrackingEnabled = false
+        RadarSettings.publishableKey = "prj_test_pk_radar_sdk_ios"
+        buffer.mutableReplayBuffer = []
+
+        // One response serves the config request and the track request.
+        helper = MainQueueAPIHelperMock()
+        helper.mockStatus = .success
+        helper.mockResponse = [
+            "meta": ["code": 200, "config": [:]],
+            "nonce": "ip-mode-nonce",
+            "_id": "evaluation-id",
+            "token": "signed-token",
+            "expiresAt": "2030-01-01T00:00:00.000Z",
+            "expiresIn": 90,
+            "passed": true,
+            "events": [],
+        ]
+        client.apiHelper = helper
+
+        permissions = RadarPermissionsHelperMock()
+        locationManager = CountingLocationManagerMock()
+        locationManager.permissionsHelper = permissions
+        manager.instance.setValue(locationManager, forKey: "trackVerifiedLocationManager")
+
+        fraudInstance = makeCollectedFraudInstance(result: ["payload": MockFraudEnvelope.payload])
+        let fraudSDK = try XCTUnwrap(RadarSDKFraud(instance: fraudInstance))
+        let factory: @convention(block) ([String: Any]) -> NSObject = { options in
+            RadarTrackVerifiedRequestPreparer(fraudSDK: fraudSDK, options: options)
+        }
+        manager.instance.setValue(factory as AnyObject, forKey: "trackVerifiedPayloadFactory")
+        manager.instance.setValue(nil, forKey: "lastToken")
+    }
+
+    override func tearDown() {
+        restore?()
+        restore = nil
+        super.tearDown()
+    }
+
+    private func trackVerified(
+        _ level: RadarVerificationLevel,
+        beacons: Bool = false
+    ) -> (status: RadarStatus, token: RadarVerifiedLocationToken?) {
+        let options = RadarTrackVerifiedOptions()
+        options.beacons = beacons
+        options.verificationLevel = level
+        let finished = expectation(description: "trackVerified(options:) completes")
+        var result: (RadarStatus, RadarVerifiedLocationToken?) = (.errorUnknown, nil)
+        Radar.trackVerified(options: options) { status, token in
+            result = (status, token)
+            finished.fulfill()
+        }
+        wait(for: [finished], timeout: 5)
+        return result
+    }
+
+    /// The plaintext track body that the fraud SDK sealed.
+    private func sealedTrackBody() throws -> [String: Any] {
+        let prepared = try XCTUnwrap(fraudInstance.result?["preparedPayload"] as? MockPreparedFraudPayloadInstance)
+        let context = try XCTUnwrap(prepared.capturedOptions.first)
+        return try XCTUnwrap(
+            JSONSerialization.jsonObject(with: try XCTUnwrap(context["body"] as? Data)) as? [String: Any]
+        )
+    }
+
+    func test_ipLevel_authorized_runsAPreciseCheck() throws {
+        permissions.mockLocationAuthorizationStatus = .authorizedWhenInUse
+        helper.setMockStatus(.errorServer, forMethod: trackURL)
+
+        _ = trackVerified(.ip)
+
+        XCTAssertEqual(locationManager.requests, 1)
+        XCTAssertNotNil(fraudInstance.recordedOptions().first?["location"])
+        XCTAssertEqual(try sealedTrackBody()["latitude"] as? Double, 40.0)
+    }
+
+    func test_ipLevel_denied_runsAnIPOnlyCheck() throws {
+        permissions.mockLocationAuthorizationStatus = .denied
+
+        let result = trackVerified(.ip, beacons: true)
+
+        XCTAssertEqual(result.status, .success)
+        XCTAssertEqual(result.token?.verificationLevel, .ip)
+        XCTAssertEqual(locationManager.requests, 0, "no location request and no prompt")
+        XCTAssertEqual(helper.lastUrl, trackURL, "no beacon search")
+        let fraudOptions = try XCTUnwrap(fraudInstance.recordedOptions().first)
+        XCTAssertNil(fraudOptions["location"])
+        XCTAssertEqual(fraudOptions["nonce"] as? String, "ip-mode-nonce")
+        let body = try sealedTrackBody()
+        for field in ["latitude", "longitude", "accuracy", "locationMetadata"] {
+            XCTAssertNil(body[field], "IP-only check must not send \(field)")
+        }
+        XCTAssertNil(manager.instance.value(forKey: "lastToken"), "an IP token is not cached")
+    }
+
+    func test_ipLevel_notDetermined_runsAnIPOnlyCheckWithoutAPrompt() throws {
+        permissions.mockLocationAuthorizationStatus = .notDetermined
+
+        let result = trackVerified(.ip)
+
+        XCTAssertEqual(result.status, .success)
+        XCTAssertEqual(result.token?.verificationLevel, .ip)
+        XCTAssertEqual(locationManager.requests, 0)
+    }
+
+    func test_preciseLevel_denied_failsWithPermissionsError() {
+        permissions.mockLocationAuthorizationStatus = .denied
+
+        let result = trackVerified(.precise)
+
+        XCTAssertEqual(result.status, .errorPermissions)
+        XCTAssertEqual(locationManager.requests, 1)
+        XCTAssertTrue(fraudInstance.recordedOptions().isEmpty)
+    }
+
+    func test_trackVerifiedOptions_verificationLevelDefaultsToPrecise() {
+        let options = RadarTrackVerifiedOptions()
+        XCTAssertEqual(options.verificationLevel, .precise)
+
+        options.verificationLevel = .ip
+        XCTAssertEqual(
+            (options.value(forKey: "verificationLevel") as? NSNumber)?.intValue,
+            RadarVerificationLevel.ip.rawValue
+        )
+    }
+}

@@ -23,6 +23,12 @@ public class RadarTrackVerifiedOptions: NSObject {
     /// An optional transaction ID, displayed in the dashboard and reports.
     public var transactionId: String?
 
+    /// The level of check to run. Default `.precise`, which always uses the device location. `.ip` uses the
+    /// device location when the app already has location permission; otherwise it runs an IP-only check, with no
+    /// location request and no permission prompt. The token's `verificationLevel` tells which check ran.
+    /// `.unknown` runs a precise check.
+    public var verificationLevel: RadarVerificationLevel = .precise
+
     public override init() {
         super.init()
     }
