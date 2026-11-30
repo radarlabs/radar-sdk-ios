@@ -1,0 +1,78 @@
+name: E2E tests
+
+# Runs the E2E suite against staging on a simulator. It is not a required check, so it never
+# blocks merging. On PRs it runs only with the `run-e2e` label; on master it runs after the merge
+# queue merges, not inside the queue.
+on:
+  pull_request:
+    types: [opened, reopened, labeled, synchronize]
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    name: E2E tests (simulator)
+    # PRs from forks don't get secrets. Adding a label other than run-e2e doesn't start a run.
+    if: >-
+      github.event_name == 'push' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+       contains(github.event.pull_request.labels.*.name, 'run-e2e') &&
+       (github.event.action != 'labeled' || github.event.label.name == 'run-e2e'))
+    # Job-level so skipped runs never enter the group and cancel a live one; keyed by SHA on
+    # master so every merged commit gets its own run.
+    concurrency:
+      group: e2e-${{ github.event.pull_request.number || github.sha }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    runs-on: macos-15
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          submodules: recursive
+          # Org level secret
+          token: ${{ secrets.SUBMODULESTOKEN }}
+          persist-credentials: false
+
+      - name: Use Xcode 26.3
+        run: sudo xcode-select -switch /Applications/Xcode_26.3.app
+
+      # The tests tap permission prompts by their iOS 26.2 labels, so the shared setup-simulator
+      # action, which takes the first iPhone on any runtime, won't do.
+      - name: Pick and boot an iOS 26.2 iPhone simulator
+        run: |
+          SIM_ID=$(xcrun simctl list devices available --json \
+            | jq -r '
+                .devices
+                | to_entries[]
+                | select(.key | startswith("com.apple.CoreSimulator.SimRuntime.iOS-26-2"))
+                | .value[]
+                | select(.name | test("iPhone"))
+                | .udid
+              ' | head -n 1)
+          if [ -z "$SIM_ID" ]; then
+            echo "::error::No available iOS 26.2 iPhone simulator found"
+            exit 1
+          fi
+          echo "SIMULATOR_ID=$SIM_ID" >> "$GITHUB_ENV"
+          xcrun simctl list devices | grep "$SIM_ID"
+          xcrun simctl bootstatus "$SIM_ID" -b
+          xcrun simctl location "$SIM_ID" set 40.78382,-73.97536
+
+      - name: Run RadarSDKE2EPermissionUITests
+        env:
+          TEST_RUNNER_RADAR_E2E_BASE_URL: https://api.radar-staging.com
+          TEST_RUNNER_RADAR_E2E_PUBLISHABLE_KEY: ${{ secrets.RADAR_E2E_PUBLISHABLE_KEY }}
+        run: |
+          if [ -z "$TEST_RUNNER_RADAR_E2E_PUBLISHABLE_KEY" ]; then
+            echo "::error::The RADAR_E2E_PUBLISHABLE_KEY secret isn't set."
+            exit 1
+          fi
+          set -o pipefail
+          xcodebuild -project RadarSDK.xcodeproj -scheme RadarSDKE2EPermissionUITests \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_ID" -derivedDataPath .build/e2e \
+            -parallel-testing-enabled NO test 2>&1 | xcpretty

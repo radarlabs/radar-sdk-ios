@@ -67,6 +67,15 @@ xcodebuild -project RadarSDK.xcodeproj -scheme RadarSDKE2EPermissionUITests \
   -parallel-testing-enabled NO test
 ```
 
+## Run in CI
+
+`.github/workflows/e2e.yml` runs this scheme against staging on an iOS 26.2 simulator:
+
+- on a PR with the `run-e2e` label, when the label is added and on each push after that
+- on each push to `master`, after the merge queue merges
+
+The check is optional and never blocks merging. PRs from forks don't run it, because they don't get repository secrets. The workflow reads the staging test publishable key from the `RADAR_E2E_PUBLISHABLE_KEY` repository secret.
+
 ## Add a test
 
 A new `trackOnce` permutation is one test in `RadarTrackOncePermissionUITests`: call `run(.trackOnce, request:answers:form:)`, then `assertForegroundSuccess`. Pass `source:` when the form reports a source other than `FOREGROUND_LOCATION`, as `trackOnce(location:)` does. `testTrackOnceWithLowAccuracy` shows the pattern.
