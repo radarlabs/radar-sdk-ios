@@ -86,16 +86,22 @@ To run it by hand, open the workflow in the Actions tab and choose **Run workflo
 
 ### BrowserStack
 
-The workflow builds the host app and test runner for devices without signing them; BrowserStack re-signs both. `.github/scripts/run-browserstack-e2e.sh` uploads both, starts one BrowserStack build on every device with the fixture location spoofed, and waits for it. The job summary lists each device's result and links to the BrowserStack build. The job fails unless every device passes.
+The workflow builds the host app and test runner for devices, signed for development in team `96GHH65B9D`. `.github/scripts/run-browserstack-e2e.sh` uploads both, starts one BrowserStack build on every device with the fixture location spoofed, and waits for it. The job summary lists each device's result and links to the BrowserStack build. The job fails unless every device passes.
 
-It reads the BrowserStack App Automate credentials from the `BROWSERSTACK_USERNAME` and `BROWSERSTACK_ACCESS_KEY` repository secrets.
+It reads these repository secrets:
+
+| Secret | Value |
+|---|---|
+| `BROWSERSTACK_USERNAME`, `BROWSERSTACK_ACCESS_KEY` | BrowserStack App Automate credentials. |
+| `APP_STORE_CONNECT_API_KEY` | The contents of an App Store Connect team API key's `.p8` file. The key needs the Admin role, so Xcode can create a cloud-managed development certificate and profiles. |
+| `APP_STORE_CONNECT_API_KEY_ID`, `APP_STORE_CONNECT_API_ISSUER_ID` | That key's ID and issuer ID. |
 
 To run it from your Mac, build for devices, then run the script with the four environment variables it lists at the top:
 
 ```sh
 xcodebuild -project RadarSDK.xcodeproj -scheme RadarSDKE2EPermissionUITests \
   -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath .build/e2e \
-  CODE_SIGNING_ALLOWED=NO build-for-testing
+  -allowProvisioningUpdates DEVELOPMENT_TEAM=96GHH65B9D build-for-testing
 
 .github/scripts/run-browserstack-e2e.sh .build/e2e/Build/Products/Debug-iphoneos
 ```
