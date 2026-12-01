@@ -170,6 +170,7 @@ final class RadarTrackVerifiedIPModeTests: XCTestCase {
         for field in ["latitude", "longitude", "accuracy", "locationMetadata"] {
             XCTAssertNil(body[field], "IP-only check must not send \(field)")
         }
+        XCTAssertEqual(body["verificationLevel"] as? String, "ip")
         XCTAssertNil(manager.instance.value(forKey: "lastToken"), "an IP token is not cached")
     }
 
@@ -234,6 +235,7 @@ final class RadarTrackVerifiedIPModeTests: XCTestCase {
     private func ipCheck(_ id: String, stepUp: Bool = true) throws -> [String: Any] {
         let body = try check(.ip, permission: .denied, id: id, stepUp: stepUp)
         XCTAssertNil(body["latitude"])
+        XCTAssertEqual(body["verificationLevel"] as? String, "ip")
         return body
     }
 

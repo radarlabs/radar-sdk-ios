@@ -156,17 +156,18 @@ final class RadarTrackVerifiedIPTests: XCTestCase {
         stateKeys.map { RadarUserDefaults.object(forKey: $0) as? NSObject }
     }
 
-    func test_ipRequestSendsNoLocationFields() throws {
+    func test_ipRequestSendsNoLocationFieldsAndAsksForAnIPCheck() throws {
         _ = track(response: jwsResponse(), location: nil)
 
         let params = try XCTUnwrap(helper.lastParams as? [String: Any])
         for field in [
             "latitude", "longitude", "accuracy", "altitude", "verticalAccuracy", "speed",
             "speedAccuracy", "course", "courseAccuracy", "floorLevel", "updatedAtMsDiff",
-            "locationMs", "nearbyGeofences", "verificationLevel",
+            "locationMs", "nearbyGeofences",
         ] {
             XCTAssertNil(params[field], "IP request must not send \(field)")
         }
+        XCTAssertEqual(params["verificationLevel"] as? String, "ip")
         XCTAssertEqual(params["verified"] as? Bool, true)
         XCTAssertEqual(params["reason"] as? String, "ip reason")
     }

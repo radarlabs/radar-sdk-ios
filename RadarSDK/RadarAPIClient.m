@@ -515,9 +515,12 @@
         sessionId = [RadarSettings sessionId];
         params[@"sessionId"] = sessionId;
     }
-    // Without a location, the server runs an IP-only check.
+    // The server runs an IP-only check only when the request has no location and asks for it with verificationLevel
+    // "ip". A request with a location is always a precise check.
     if (location) {
         [self addLocationParams:params location:location foreground:foreground sdkConfiguration:sdkConfiguration];
+    } else {
+        params[@"verificationLevel"] = @"ip";
     }
     params[@"foreground"] = @(foreground);
     params[@"stopped"] = @(stopped);
