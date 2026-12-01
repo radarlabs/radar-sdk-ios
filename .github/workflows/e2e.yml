@@ -1,0 +1,130 @@
+name: E2E tests
+
+# Runs the E2E suite on a simulator. It is not a required check, so it never blocks merging.
+# On PRs it runs only with the `run-e2e` label; on master it runs after the merge queue merges,
+# not inside the queue. Both run against staging. A manual run can pick production, or a
+# radarlabs/server PR's preview API.
+on:
+  pull_request:
+    types: [opened, reopened, labeled, synchronize]
+  push:
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Radar environment to test against
+        type: choice
+        options: [staging, production]
+        default: staging
+      server_pr:
+        description: radarlabs/server PR number whose preview API to test against (staging only)
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    name: E2E tests (simulator)
+    # PRs from forks don't get secrets. Adding a label other than run-e2e doesn't start a run.
+    if: >-
+      github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+       contains(github.event.pull_request.labels.*.name, 'run-e2e') &&
+       (github.event.action != 'labeled' || github.event.label.name == 'run-e2e'))
+    # Job-level so skipped runs never enter the group and cancel a live one; keyed by SHA on
+    # master so every merged commit gets its own run, and by run ID for manual runs.
+    concurrency:
+      group: e2e-${{ github.event.pull_request.number || (github.event_name == 'workflow_dispatch' && github.run_id) || github.sha }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    # Each environment holds its own key. Restrict `production` to master, with required
+    # reviewers, so a branch can't read the production key. deployment: false keeps these runs
+    # out of the deployments list.
+    environment:
+      name: ${{ inputs.target == 'production' && 'production' || 'staging' }}
+      deployment: false
+    runs-on: macos-15
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          submodules: recursive
+          # Org level secret
+          token: ${{ secrets.SUBMODULESTOKEN }}
+          persist-credentials: false
+
+      - name: Use Xcode 26.3
+        run: sudo xcode-select -switch /Applications/Xcode_26.3.app
+
+      # The tests tap permission prompts by their iOS 26.2 labels, so the shared setup-simulator
+      # action, which takes the first iPhone on any runtime, won't do.
+      - name: Pick and boot an iOS 26.2 iPhone simulator
+        run: |
+          SIM_ID=$(xcrun simctl list devices available --json \
+            | jq -r '
+                .devices
+                | to_entries[]
+                | select(.key | startswith("com.apple.CoreSimulator.SimRuntime.iOS-26-2"))
+                | .value[]
+                | select(.name | test("iPhone"))
+                | .udid
+              ' | head -n 1)
+          if [ -z "$SIM_ID" ]; then
+            echo "::error::No available iOS 26.2 iPhone simulator found"
+            exit 1
+          fi
+          echo "SIMULATOR_ID=$SIM_ID" >> "$GITHUB_ENV"
+          xcrun simctl list devices | grep "$SIM_ID"
+          xcrun simctl bootstatus "$SIM_ID" -b
+          xcrun simctl location "$SIM_ID" set 40.78382,-73.97536
+
+      - name: Run RadarSDKE2EPermissionUITests
+        env:
+          TARGET: ${{ inputs.target || 'staging' }}
+          SERVER_PR: ${{ inputs.server_pr }}
+          STAGING_KEY: ${{ secrets.RADAR_E2E_STAGING_PUBLISHABLE_TEST_KEY }}
+          PRODUCTION_KEY: ${{ secrets.RADAR_E2E_PRODUCTION_PUBLISHABLE_TEST_KEY }}
+        run: |
+          # The base URL is built here, never taken from an input, so a run can only send the key
+          # to a Radar host. Each target reads only its own secret, so a missing production key
+          # fails instead of falling back to the staging one.
+          case "$TARGET" in
+            production)
+              if [ -n "$SERVER_PR" ]; then
+                echo "::error::server_pr runs against staging data, so it can't be used with production."
+                exit 1
+              fi
+              BASE_URL=https://api.radar.io
+              KEY=$PRODUCTION_KEY
+              SECRET_NAME=RADAR_E2E_PRODUCTION_PUBLISHABLE_TEST_KEY
+              ;;
+            staging)
+              if [ -z "$SERVER_PR" ]; then
+                BASE_URL=https://api.radar-staging.com
+              elif [[ "$SERVER_PR" =~ ^[0-9]+$ ]]; then
+                BASE_URL="https://api-server-pr-${SERVER_PR}.use1.radar-staging.com"
+              else
+                echo "::error::server_pr must be a PR number."
+                exit 1
+              fi
+              KEY=$STAGING_KEY
+              SECRET_NAME=RADAR_E2E_STAGING_PUBLISHABLE_TEST_KEY
+              ;;
+            *)
+              echo "::error::Unknown target."
+              exit 1
+              ;;
+          esac
+          if [ -z "$KEY" ]; then
+            echo "::error::The $SECRET_NAME secret isn't set for the $TARGET environment."
+            exit 1
+          fi
+          echo "Testing against $BASE_URL"
+          export TEST_RUNNER_RADAR_E2E_BASE_URL="$BASE_URL" TEST_RUNNER_RADAR_E2E_PUBLISHABLE_KEY="$KEY"
+          set -o pipefail
+          xcodebuild -project RadarSDK.xcodeproj -scheme RadarSDKE2EPermissionUITests \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_ID" -derivedDataPath .build/e2e \
+            -parallel-testing-enabled NO test 2>&1 | xcpretty

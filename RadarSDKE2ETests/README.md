@@ -67,6 +67,31 @@ xcodebuild -project RadarSDK.xcodeproj -scheme RadarSDKE2EPermissionUITests \
   -parallel-testing-enabled NO test
 ```
 
+## Run in CI
+
+`.github/workflows/e2e.yml` runs this scheme against staging on an iOS 26.2 simulator:
+
+- on a PR with the `run-e2e` label, when the label is added and on each push after that
+- on each push to `master`, after the merge queue merges
+
+The check is optional and never blocks merging. PRs from forks don't run it, because they don't get repository secrets.
+
+To run it by hand, open the workflow in the Actions tab and choose **Run workflow**:
+
+| Input | Effect |
+|---|---|
+| `target` | `staging` (default) or `production`. |
+| `server_pr` | Optional. A `radarlabs/server` PR number. The tests run against that PR's preview API, `https://api-server-pr-<n>.use1.radar-staging.com`, with the staging key. Wait for the PR's preview deployment to finish first. Staging only. |
+
+The workflow builds the API URL itself and never takes a key or URL as an input, because inputs are public in this repository. Each target reads its key from a secret:
+
+| Target | GitHub environment | Secret |
+|---|---|---|
+| `staging` | `staging` | `RADAR_E2E_STAGING_PUBLISHABLE_TEST_KEY` |
+| `production` | `production` | `RADAR_E2E_PRODUCTION_PUBLISHABLE_TEST_KEY` |
+
+Set the production secret on the `production` environment only. Restrict that environment to the `master` branch and require a reviewer, so no other branch can read the key. The production test project needs the same SDK configuration as the staging one (see Setup).
+
 ## Add a test
 
 A new `trackOnce` permutation is one test in `RadarTrackOncePermissionUITests`: call `run(.trackOnce, request:answers:form:)`, then `assertForegroundSuccess`. Pass `source:` when the form reports a source other than `FOREGROUND_LOCATION`, as `trackOnce(location:)` does. `testTrackOnceWithLowAccuracy` shows the pattern.
