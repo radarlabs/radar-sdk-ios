@@ -61,6 +61,7 @@ fi
 
 # Reads a build status on stdin; prints {report, failures} with one row per requested device.
 # A device passes only with a "passed" session that ran tests; one missing from the response failed.
+# A build whose own status isn't "passed" fails too.
 report() {
   jq --argjson devices "$DEVICES" '
     def cell: if . == null then "—" else tostring end;
@@ -80,7 +81,8 @@ report() {
          row: "| \($name) | \($f.os | cell) | \($result) | \($t.passed | cell) | \(
            [$t.failed, $t.error, $t.timedout] | map(values) | if length == 0 then null else add end | cell) |"}]
     | {report: (["| Device | iOS | Result | Passed | Failed |", "|---|---|---|---|---|"] + map(.row) | join("\n")),
-       failures: map(select(.result != "passed") | "\(.label): \(.result)")}'
+       failures: (map(select(.result != "passed") | "\(.label): \(.result)")
+         + (if $build.status == "passed" then [] else ["BrowserStack build status: \($build.status // "unknown")"] end))}'
 }
 
 deadline=$((SECONDS + TIMEOUT_SECONDS))
