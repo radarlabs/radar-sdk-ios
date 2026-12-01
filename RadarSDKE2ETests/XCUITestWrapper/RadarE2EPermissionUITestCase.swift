@@ -1,3 +1,4 @@
+import CoreLocation
 import XCTest
 
 /// Base class for UI tests that run a `RadarE2ETestHost` scenario behind the system location prompts.
@@ -12,6 +13,8 @@ class RadarE2EPermissionUITestCase: XCTestCase {
         case keepOnlyWhileUsing = "Keep Only While Using"
     }
 
+    /// The location the device reports. It matches `RadarE2EConfiguration.location`, which the host checks against.
+    private static let fixture = CLLocation(latitude: 40.78382, longitude: -73.97536)
     private static let promptTimeout: TimeInterval = 20
     private static let resultTimeout: TimeInterval = 60
 
@@ -33,6 +36,10 @@ class RadarE2EPermissionUITestCase: XCTestCase {
         let environment = ProcessInfo.processInfo.environment
         let host = XCUIApplication(bundleIdentifier: "io.radar.RadarE2ETestHost")
         host.resetAuthorizationStatus(for: .location)
+        // A device farm's GPS spoof misses the coarse fixes a low-accuracy request gets, so simulate every location source.
+        if #available(iOS 16.4, *) {
+            XCUIDevice.shared.location = XCUILocation(location: Self.fixture)
+        }
         host.launchEnvironment = [
             RadarE2EEnvironment.scenario: scenario.rawValue,
             RadarE2EEnvironment.permissionRequest: request.rawValue,
