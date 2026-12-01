@@ -144,36 +144,14 @@ jobs:
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID" -derivedDataPath .build/e2e \
             -parallel-testing-enabled NO test 2>&1 | xcpretty
 
-      # The App Store Connect API key lets Xcode's automatic signing fetch a cloud-managed
-      # development certificate and profiles, so CI keeps none. That only works with automatic signing.
+      # Unsigned: BrowserStack re-signs the app and runner for its devices.
       - name: Build RadarSDKE2EPermissionUITests for devices
         if: inputs.runner != 'simulator'
-        env:
-          ASC_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
-          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
         run: |
-          KEY_PATH="$RUNNER_TEMP/AuthKey.p8"
-          printf '%s\n' "$ASC_KEY" > "$KEY_PATH"
-          trap 'rm -f "$KEY_PATH"' EXIT
-          # A fresh runner lacks this folder, so Xcode can't save the profiles it downloads.
-          mkdir -p "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
-          build() {
-            xcodebuild -project RadarSDK.xcodeproj -scheme RadarSDKE2EPermissionUITests \
-              -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath .build/e2e \
-              -allowProvisioningUpdates -authenticationKeyPath "$KEY_PATH" \
-              -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-              CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM=96GHH65B9D build-for-testing \
-              > "$RUNNER_TEMP/build.log" 2>&1
-          }
-          if build; then exit 0; fi
-          grep -E 'error:' "$RUNNER_TEMP/build.log"
-          ls -la "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" \
-            "$HOME/Library/MobileDevice/Provisioning Profiles" || true
-          echo "Retrying the build"
-          if build; then exit 0; fi
-          grep -E 'error:' "$RUNNER_TEMP/build.log"
-          exit 1
+          set -o pipefail
+          xcodebuild -project RadarSDK.xcodeproj -scheme RadarSDKE2EPermissionUITests \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath .build/e2e \
+            CODE_SIGNING_ALLOWED=NO build-for-testing 2>&1 | xcpretty
 
       - name: Run RadarSDKE2EPermissionUITests on BrowserStack
         if: inputs.runner != 'simulator'

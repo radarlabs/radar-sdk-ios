@@ -19,10 +19,11 @@ TIMEOUT_SECONDS=1800
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
-# The credentials go to curl through a config file on stdin, so they never appear in argv.
+# The credentials reach curl through a config file descriptor, so they never appear in argv,
+# and stdin stays free for a request body.
 bs() {
-  printf 'user = "%s:%s"\n' "$BROWSERSTACK_USERNAME" "$BROWSERSTACK_ACCESS_KEY" \
-    | curl --silent --show-error --config - "$@"
+  curl --silent --show-error \
+    --config <(printf 'user = "%s:%s"\n' "$BROWSERSTACK_USERNAME" "$BROWSERSTACK_ACCESS_KEY") "$@"
 }
 
 # Prints field $1 of the JSON on stdin, or fails with BrowserStack's error message.
@@ -49,11 +50,7 @@ BUILD_ID=$(jq -n \
   '{app: $app, testSuite: $suite, devices: $devices, gpsLocation: $location,
     project: "radar-sdk-ios-e2e", buildName: $name, video: true, deviceLogs: true,
     setEnvVariables: {RADAR_E2E_BASE_URL: $url, RADAR_E2E_PUBLISHABLE_KEY: $key}}' \
-  | bs -X POST "$API/build" -H 'Content-Type: application/json' --data @- | field build_id) || {
-  # A plan without App Automate rejects every app with BROWSERSTACK_INVALID_APP_URL.
-  echo "::error::BrowserStack plan: $(bs https://api-cloud.browserstack.com/app-automate/plan.json | jq -r .automate_plan)"
-  exit 1
-}
+  | bs -X POST "$API/build" -H 'Content-Type: application/json' --data @- | field build_id)
 
 DASHBOARD_URL="https://app-automate.browserstack.com/dashboard/v2/builds/$BUILD_ID"
 echo "BrowserStack build: $DASHBOARD_URL"
