@@ -59,37 +59,42 @@ if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   printf 'BrowserStack build: [%s](%s)\n\n' "$BUILD_ID" "$DASHBOARD_URL" >>"$GITHUB_STEP_SUMMARY"
 fi
 
-# Reads a build status on stdin; prints {report, failures} with one row per requested device.
-# A device passes only with a "passed" session that ran tests; one missing from the response failed.
-# A build whose own status isn't "passed" fails too.
+# The requested matrix, not the response, decides coverage, so a device BrowserStack drops still fails.
 report() {
   jq --argjson devices "$DEVICES" '
     def cell: if . == null then "—" else tostring end;
     def find($name; $major):
-      [(.devices // [])[] | select(.device == $name and ((.os_version // "" | tostring | split(".")[0]) == $major))
-        | .os_version as $os | (.sessions // [])[] | {os: $os, s: .}] | first;
+      [(.devices // [])[] | select(.device == $name and ((.os_version // "" | tostring | split(".")[0]) == $major))];
     . as $build
     | [$devices[] | capture("^(?<name>.*)-(?<major>[0-9]+)$") as {$name, $major}
-      | ($build | find($name; $major)) as $f
-      | $f.s as $s
+      | ($build | find($name; $major)) as $found
+      | ($found | map(.sessions // []) | add | first) as $s
       | ($s.testcases.status // {}) as $t
       | (if $s == null then "not run"
          elif $s.status != "passed" then ($s.status // "unknown")
          elif (($s.testcases.count | numbers) // 0) > 0 then "passed"
          else "no tests ran" end) as $result
       | {result: $result, label: "\($name) (iOS \($major))",
-         row: "| \($name) | \($f.os | cell) | \($result) | \($t.passed | cell) | \(
+         row: "| \($name) | \($found[0].os_version | cell) | \($result) | \($t.passed | cell) | \(
            [$t.failed, $t.error, $t.timedout] | map(values) | if length == 0 then null else add end | cell) |"}]
     | {report: (["| Device | iOS | Result | Passed | Failed |", "|---|---|---|---|---|"] + map(.row) | join("\n")),
        failures: (map(select(.result != "passed") | "\(.label): \(.result)")
          + (if $build.status == "passed" then [] else ["BrowserStack build status: \($build.status // "unknown")"] end))}'
 }
 
+# Prints the build status minus input_capabilities, which echoes setEnvVariables, key included.
+# curl truncates an --output file on each retry, so jq never sees a retried body glued to a partial one.
+build_status() {
+  local raw=$WORK/status.json rc=0
+  bs --fail --retry 5 --retry-all-errors --retry-delay 5 --max-time 30 --output "$raw" "$API/builds/$BUILD_ID" || rc=$?
+  if [ "$rc" = 0 ]; then jq -e 'del(.input_capabilities)' "$raw" || rc=$?; fi
+  rm -f "$raw"
+  return "$rc"
+}
+
 deadline=$((SECONDS + TIMEOUT_SECONDS))
 while :; do
-  # input_capabilities echoes setEnvVariables, key included, so drop it before anything is kept.
-  if ! STATUS=$(bs --fail --retry 5 --retry-all-errors --retry-delay 5 --max-time 30 "$API/builds/$BUILD_ID" \
-    | jq 'del(.input_capabilities)'); then
+  if ! STATUS=$(build_status); then
     echo "::error::BrowserStack build $BUILD_ID status is unavailable: $DASHBOARD_URL"
     exit 1
   fi
