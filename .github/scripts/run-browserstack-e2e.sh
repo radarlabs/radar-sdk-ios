@@ -9,6 +9,7 @@ set -euo pipefail
 
 PRODUCTS=${1:?Pass the Debug-iphoneos products directory}
 : "${BROWSERSTACK_USERNAME:?}" "${BROWSERSTACK_ACCESS_KEY:?}" "${RADAR_E2E_BASE_URL:?}" "${RADAR_E2E_PUBLISHABLE_KEY:?}"
+export RADAR_E2E_BASE_URL RADAR_E2E_PUBLISHABLE_KEY # jq reads them from its environment, not argv
 
 API=https://api-cloud.browserstack.com/app-automate/xcuitest/v2
 DEVICES='["iPhone 13-15", "iPhone 14-16", "iPhone 15-17", "iPhone 17 Pro-26", "iPhone 18 Pro-27"]'
@@ -20,9 +21,9 @@ WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
 # The credentials reach curl through a config file descriptor, so they never appear in argv,
-# and stdin stays free for a request body.
+# and stdin stays free for a request body. -q must come first to skip ~/.curlrc.
 bs() {
-  curl --silent --show-error \
+  curl -q --silent --show-error \
     --config <(printf 'user = "%s:%s"\n' "$BROWSERSTACK_USERNAME" "$BROWSERSTACK_ACCESS_KEY") "$@"
 }
 
@@ -30,7 +31,7 @@ bs() {
 field() {
   local response
   response=$(cat)
-  jq -er ".$1" <<<"$response" 2>/dev/null && return
+  jq -er ".$1 | select(type == \"string\" and length > 0)" <<<"$response" 2>/dev/null && return
   echo "::error::BrowserStack: $(jq -r '.message // .error // "no response"' <<<"$response" 2>/dev/null)" >&2
   return 1
 }
@@ -40,25 +41,56 @@ cp -R "$PRODUCTS/RadarE2ETestHost.app" "$WORK/Payload/"
 (cd "$WORK" && zip -qr RadarE2ETestHost.ipa Payload)
 (cd "$PRODUCTS" && zip -qr --symlinks "$WORK/Runner.zip" RadarSDKE2EPermissionUITests-Runner.app)
 
-APP_URL=$(bs -X POST "$API/app" -F "file=@$WORK/RadarE2ETestHost.ipa" | field app_url)
-SUITE_URL=$(bs -X POST "$API/test-suite" -F "file=@$WORK/Runner.zip" | field test_suite_url)
+APP_URL=$(bs --max-time 600 -X POST "$API/app" -F "file=@$WORK/RadarE2ETestHost.ipa" | field app_url)
+SUITE_URL=$(bs --max-time 600 -X POST "$API/test-suite" -F "file=@$WORK/Runner.zip" | field test_suite_url)
 
 BUILD_ID=$(jq -n \
   --arg app "$APP_URL" --arg suite "$SUITE_URL" --argjson devices "$DEVICES" \
   --arg location "$FIXTURE_LOCATION" --arg name "${BUILD_NAME:-local}" \
-  --arg url "$RADAR_E2E_BASE_URL" --arg key "$RADAR_E2E_PUBLISHABLE_KEY" \
   '{app: $app, testSuite: $suite, devices: $devices, gpsLocation: $location,
     project: "radar-sdk-ios-e2e", buildName: $name, video: true, deviceLogs: true,
-    setEnvVariables: {RADAR_E2E_BASE_URL: $url, RADAR_E2E_PUBLISHABLE_KEY: $key}}' \
-  | bs -X POST "$API/build" -H 'Content-Type: application/json' --data @- | field build_id)
+    setEnvVariables: {RADAR_E2E_BASE_URL: env.RADAR_E2E_BASE_URL,
+                      RADAR_E2E_PUBLISHABLE_KEY: env.RADAR_E2E_PUBLISHABLE_KEY}}' \
+  | bs --max-time 60 -X POST "$API/build" -H 'Content-Type: application/json' --data @- | field build_id)
 
 DASHBOARD_URL="https://app-automate.browserstack.com/dashboard/v2/builds/$BUILD_ID"
 echo "BrowserStack build: $DASHBOARD_URL"
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+  printf 'BrowserStack build: [%s](%s)\n\n' "$BUILD_ID" "$DASHBOARD_URL" >>"$GITHUB_STEP_SUMMARY"
+fi
+
+# Reads a build status on stdin; prints {report, failures} with one row per requested device.
+# A device passes only with a "passed" session that ran tests; one missing from the response failed.
+report() {
+  jq --argjson devices "$DEVICES" '
+    def cell: if . == null then "—" else tostring end;
+    def find($name; $major):
+      [(.devices // [])[] | select(.device == $name and ((.os_version // "" | tostring | split(".")[0]) == $major))
+        | .os_version as $os | (.sessions // [])[] | {os: $os, s: .}] | first;
+    . as $build
+    | [$devices[] | capture("^(?<name>.*)-(?<major>[0-9]+)$") as {$name, $major}
+      | ($build | find($name; $major)) as $f
+      | $f.s as $s
+      | ($s.testcases.status // {}) as $t
+      | (if $s == null then "not run"
+         elif $s.status != "passed" then ($s.status // "unknown")
+         elif (($s.testcases.count | numbers) // 0) > 0 then "passed"
+         else "no tests ran" end) as $result
+      | {result: $result, label: "\($name) (iOS \($major))",
+         row: "| \($name) | \($f.os | cell) | \($result) | \($t.passed | cell) | \(
+           [$t.failed, $t.error, $t.timedout] | map(values) | if length == 0 then null else add end | cell) |"}]
+    | {report: (["| Device | iOS | Result | Passed | Failed |", "|---|---|---|---|---|"] + map(.row) | join("\n")),
+       failures: map(select(.result != "passed") | "\(.label): \(.result)")}'
+}
 
 deadline=$((SECONDS + TIMEOUT_SECONDS))
 while :; do
   # input_capabilities echoes setEnvVariables, key included, so drop it before anything is kept.
-  STATUS=$(bs "$API/builds/$BUILD_ID" | jq 'del(.input_capabilities)')
+  if ! STATUS=$(bs --fail --retry 5 --retry-all-errors --retry-delay 5 --max-time 30 "$API/builds/$BUILD_ID" \
+    | jq 'del(.input_capabilities)'); then
+    echo "::error::BrowserStack build $BUILD_ID status is unavailable: $DASHBOARD_URL"
+    exit 1
+  fi
   case $(jq -r .status <<<"$STATUS") in
     queued | running) ;;
     *) break ;;
@@ -70,21 +102,13 @@ while :; do
   sleep "$POLL_SECONDS"
 done
 
-REPORT=$(jq -r --arg url "$DASHBOARD_URL" '
-  "BrowserStack build: [\(.id)](\($url))\n",
-  "| Device | iOS | Result | Passed | Failed |",
-  "|---|---|---|---|---|",
-  (.devices[] | .device as $d | .os_version as $os | .sessions[]
-    | "| \($d) | \($os) | \(.status) | \(.testcases.status.passed) | \(.testcases.count - .testcases.status.passed) |")
-' <<<"$STATUS")
+RESULT=$(report <<<"$STATUS")
+REPORT=$(jq -r .report <<<"$RESULT")
 echo "$REPORT"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then echo "$REPORT" >>"$GITHUB_STEP_SUMMARY"; fi
 
-FAILED=$(jq -r '.devices[] | .device as $d | .os_version as $os | .sessions[]
-  | select(.status != "passed") | "\($d) (iOS \($os)): \(.status)"' <<<"$STATUS")
-if [ "$(jq -r .status <<<"$STATUS")" != passed ] || [ -n "$FAILED" ]; then
-  while IFS= read -r line; do
-    [ -n "$line" ] && echo "::error::$line. See $DASHBOARD_URL"
-  done <<<"$FAILED"
+FAILED=$(jq -r '.failures[]' <<<"$RESULT")
+if [ -n "$FAILED" ]; then
+  while IFS= read -r line; do echo "::error::$line. See $DASHBOARD_URL"; done <<<"$FAILED"
   exit 1
 fi
