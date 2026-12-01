@@ -528,6 +528,8 @@ RADAR_API_SURFACE NSString *_Nullable get_RadarTrackVerifiedOptions_reason(Radar
 RADAR_API_SURFACE void set_RadarTrackVerifiedOptions_reason(RadarTrackVerifiedOptions *obj, NSString *_Nullable value) { obj.reason = value; }
 RADAR_API_SURFACE NSString *_Nullable get_RadarTrackVerifiedOptions_transactionId(RadarTrackVerifiedOptions *obj) { return obj.transactionId; }
 RADAR_API_SURFACE void set_RadarTrackVerifiedOptions_transactionId(RadarTrackVerifiedOptions *obj, NSString *_Nullable value) { obj.transactionId = value; }
+RADAR_API_SURFACE RadarVerificationLevel get_RadarTrackVerifiedOptions_verificationLevel(RadarTrackVerifiedOptions *obj) { return obj.verificationLevel; }
+RADAR_API_SURFACE void set_RadarTrackVerifiedOptions_verificationLevel(RadarTrackVerifiedOptions *obj, RadarVerificationLevel value) { obj.verificationLevel = value; }
 RADAR_API_SURFACE RadarTrackVerifiedOptions *_Nonnull call_RadarTrackVerifiedOptions_init(void) { return [[RadarTrackVerifiedOptions alloc] init]; }
 
 #pragma mark - RadarVerifiedLocationToken

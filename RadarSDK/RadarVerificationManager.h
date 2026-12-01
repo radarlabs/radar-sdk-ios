@@ -9,6 +9,9 @@
 #import "Radar.h"
 @import Network;
 
+// Defined in Swift (RadarVerificationLevel.swift). Declared here so this header does not need RadarSDK-Swift.h.
+typedef NS_ENUM(NSInteger, RadarVerificationLevel);
+
 NS_ASSUME_NONNULL_BEGIN
 
 @interface RadarVerificationManager : NSObject
@@ -19,6 +22,15 @@ NS_ASSUME_NONNULL_BEGIN
 + (instancetype)sharedInstance;
 - (void)trackVerifiedWithCompletionHandler:(RadarTrackVerifiedCompletionHandler _Nullable)completionHandler;
 - (void)trackVerifiedWithBeacons:(BOOL)beacons desiredAccuracy:(RadarTrackingOptionsDesiredAccuracy)desiredAccuracy reason:(NSString *_Nullable)reason transactionId:(NSString *_Nullable)transactionId completionHandler:(RadarTrackVerifiedCompletionHandler _Nullable)completionHandler;
+
+// verificationLevel RadarVerificationLevelIp runs an IP-only check when the app has no location permission. Any other
+// value runs a precise check.
+- (void)trackVerifiedWithBeacons:(BOOL)beacons
+                 desiredAccuracy:(RadarTrackingOptionsDesiredAccuracy)desiredAccuracy
+                          reason:(NSString *_Nullable)reason
+                   transactionId:(NSString *_Nullable)transactionId
+               verificationLevel:(RadarVerificationLevel)verificationLevel
+               completionHandler:(RadarTrackVerifiedCompletionHandler _Nullable)completionHandler;
 - (void)startTrackingVerifiedWithInterval:(NSTimeInterval)interval beacons:(BOOL)beacons;
 - (void)stopTrackingVerified;
 - (void)updateMonitoringState;

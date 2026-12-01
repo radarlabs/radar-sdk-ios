@@ -483,11 +483,13 @@ BOOL _initialized = NO;
 }
 
 + (void)trackVerifiedWithOptions:(RadarTrackVerifiedOptions *)options completionHandler:(RadarTrackVerifiedCompletionHandler)completionHandler {
-    [self trackVerifiedWithBeacons:options.beacons
-                   desiredAccuracy:options.desiredAccuracy
-                            reason:options.reason
-                     transactionId:options.transactionId
-                 completionHandler:completionHandler];
+    [[RadarLogger sharedInstance] logWithLevel:RadarLogLevelInfo type:RadarLogTypeSDKCall message:@"trackVerified()"];
+    [[RadarVerificationManager sharedInstance] trackVerifiedWithBeacons:options.beacons
+                                                        desiredAccuracy:options.desiredAccuracy
+                                                                 reason:options.reason
+                                                          transactionId:options.transactionId
+                                                      verificationLevel:options.verificationLevel
+                                                      completionHandler:completionHandler];
 }
 
 + (void)revealRiskWithCompletionHandler:(RadarRevealRiskCompletionHandler)completionHandler {
