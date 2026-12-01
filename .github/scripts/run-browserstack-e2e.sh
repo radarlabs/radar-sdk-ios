@@ -49,7 +49,11 @@ BUILD_ID=$(jq -n \
   '{app: $app, testSuite: $suite, devices: $devices, gpsLocation: $location,
     project: "radar-sdk-ios-e2e", buildName: $name, video: true, deviceLogs: true,
     setEnvVariables: {RADAR_E2E_BASE_URL: $url, RADAR_E2E_PUBLISHABLE_KEY: $key}}' \
-  | bs -X POST "$API/build" -H 'Content-Type: application/json' --data @- | field build_id)
+  | bs -X POST "$API/build" -H 'Content-Type: application/json' --data @- | field build_id) || {
+  # A plan without App Automate rejects every app with BROWSERSTACK_INVALID_APP_URL.
+  echo "::error::BrowserStack plan: $(bs https://api-cloud.browserstack.com/app-automate/plan.json | jq -r .automate_plan)"
+  exit 1
+}
 
 DASHBOARD_URL="https://app-automate.browserstack.com/dashboard/v2/builds/$BUILD_ID"
 echo "BrowserStack build: $DASHBOARD_URL"
