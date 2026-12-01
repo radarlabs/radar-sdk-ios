@@ -158,16 +158,22 @@ jobs:
           trap 'rm -f "$KEY_PATH"' EXIT
           # A fresh runner lacks this folder, so Xcode can't save the profiles it downloads.
           mkdir -p "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
-          set -o pipefail
-          xcodebuild -project RadarSDK.xcodeproj -scheme RadarSDKE2EPermissionUITests \
-            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath .build/e2e \
-            -allowProvisioningUpdates -authenticationKeyPath "$KEY_PATH" \
-            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-            CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM=96GHH65B9D build-for-testing 2>&1 | tee "$RUNNER_TEMP/build.log" | xcpretty || {
-            # xcpretty drops signing and account errors, which come before any compile step.
-            grep -E 'error:' "$RUNNER_TEMP/build.log"
-            exit 1
+          build() {
+            xcodebuild -project RadarSDK.xcodeproj -scheme RadarSDKE2EPermissionUITests \
+              -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath .build/e2e \
+              -allowProvisioningUpdates -authenticationKeyPath "$KEY_PATH" \
+              -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+              CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM=96GHH65B9D build-for-testing \
+              > "$RUNNER_TEMP/build.log" 2>&1
           }
+          if build; then exit 0; fi
+          grep -E 'error:' "$RUNNER_TEMP/build.log"
+          ls -la "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" \
+            "$HOME/Library/MobileDevice/Provisioning Profiles" || true
+          echo "Retrying the build"
+          if build; then exit 0; fi
+          grep -E 'error:' "$RUNNER_TEMP/build.log"
+          exit 1
 
       - name: Run RadarSDKE2EPermissionUITests on BrowserStack
         if: inputs.runner != 'simulator'
