@@ -204,8 +204,11 @@ final class RadarTrackVerifiedIPModeTests: XCTestCase {
             RadarVerificationLevel.ip.rawValue
         )
     }
+}
 
-    // MARK: - Step-up link
+// MARK: - Step-up link
+
+extension RadarTrackVerifiedIPModeTests {
 
     /// Runs a check that succeeds with a response that has the given check `_id`, and returns the request body.
     private func check(
@@ -295,6 +298,18 @@ final class RadarTrackVerifiedIPModeTests: XCTestCase {
 
         RadarSettings.userId = "user-2"
         XCTAssertNil(try preciseCheck()["previousCheckId"])
+    }
+
+    func test_stepUp_linkBelongsToTheUserThatSentTheIPCheck() throws {
+        let trackURL = trackURL
+        helper.onRequest = { url in
+            if url == trackURL { RadarSettings.userId = "user-2" }
+        }
+        try ipCheck("ip-check-1")
+        helper.onRequest = nil
+
+        RadarSettings.userId = "user-1"
+        XCTAssertEqual(try preciseCheck()["previousCheckId"] as? String, "ip-check-1")
     }
 
     func test_stepUp_failedPreciseCheckKeepsTheLinkForTheRetry() throws {

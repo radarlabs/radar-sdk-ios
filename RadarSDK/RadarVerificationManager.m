@@ -279,6 +279,9 @@ static BOOL RadarStepUpValuesMatch(NSString *_Nullable a, NSString *_Nullable b)
                                                         return;
                                                     }
 
+                                                    // Save the link for the user that sends the request. The app can change the
+                                                    // user while the request is in flight.
+                                                    NSString *requestUserId = [RadarSettings userId];
                                                     RadarTrackAPICompletionHandler trackCompletion =
                                                         ^(RadarStatus status, NSDictionary *_Nullable res, NSArray<RadarEvent *> *_Nullable events,
                                                           RadarUser *_Nullable user, NSArray<RadarGeofence *> *_Nullable nearbyGeofences,
@@ -296,7 +299,7 @@ static BOOL RadarStepUpValuesMatch(NSString *_Nullable a, NSString *_Nullable b)
                                                                        } else if (token._id.length > 0 &&
                                                                                   token.requiredVerificationLevel == RadarVerificationLevelPrecise) {
                                                                            self.stepUpPreviousCheckId = token._id;
-                                                                           self.stepUpUserId = [RadarSettings userId];
+                                                                           self.stepUpUserId = requestUserId;
                                                                            self.stepUpReason = reason;
                                                                            self.stepUpTransactionId = transactionId;
                                                                        }
