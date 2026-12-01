@@ -161,7 +161,11 @@ jobs:
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath .build/e2e \
             -allowProvisioningUpdates -authenticationKeyPath "$KEY_PATH" \
             -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-            DEVELOPMENT_TEAM=96GHH65B9D build-for-testing 2>&1 | xcpretty
+            DEVELOPMENT_TEAM=96GHH65B9D build-for-testing 2>&1 | tee "$RUNNER_TEMP/build.log" | xcpretty || {
+            # xcpretty drops signing and account errors, which come before any compile step.
+            grep -E 'error:' "$RUNNER_TEMP/build.log"
+            exit 1
+          }
 
       - name: Run RadarSDKE2EPermissionUITests on BrowserStack
         if: inputs.runner != 'simulator'
