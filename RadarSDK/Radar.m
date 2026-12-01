@@ -479,7 +479,14 @@ BOOL _initialized = NO;
 
 + (void)trackVerifiedWithBeacons:(BOOL)beacons desiredAccuracy:(RadarTrackingOptionsDesiredAccuracy)desiredAccuracy reason:(NSString *)reason transactionId:(NSString *)transactionId completionHandler:(RadarTrackVerifiedCompletionHandler)completionHandler {
     [[RadarLogger sharedInstance] logWithLevel:RadarLogLevelInfo type:RadarLogTypeSDKCall message:@"trackVerified()"];
-    [[RadarVerificationManager sharedInstance] trackVerifiedWithBeacons:beacons desiredAccuracy:desiredAccuracy reason:reason transactionId:transactionId completionHandler:completionHandler];
+    // All public trackVerified calls use the step-up link, the same as on Android.
+    [[RadarVerificationManager sharedInstance] trackVerifiedWithBeacons:beacons
+                                                        desiredAccuracy:desiredAccuracy
+                                                                 reason:reason
+                                                          transactionId:transactionId
+                                                      verificationLevel:RadarVerificationLevelPrecise
+                                                             linkStepUp:YES
+                                                      completionHandler:completionHandler];
 }
 
 + (void)trackVerifiedWithOptions:(RadarTrackVerifiedOptions *)options completionHandler:(RadarTrackVerifiedCompletionHandler)completionHandler {

@@ -306,6 +306,24 @@ final class RadarTrackVerifiedIPModeTests: XCTestCase {
         XCTAssertEqual(try preciseCheck()["previousCheckId"] as? String, "ip-check-1")
     }
 
+    func test_stepUp_trackVerifiedWithoutOptionsSendsTheIdAndEndsTheLink() throws {
+        try ipCheck("ip-check-1")
+
+        permissions.mockLocationAuthorizationStatus = .authorizedWhenInUse
+        var response = Self.response
+        response["user"] = ["_id": "user-id", "location": ["coordinates": [-73.0, 40.0]]]
+        helper.mockResponse = response
+        let finished = expectation(description: "trackVerified(beacons:desiredAccuracy:reason:transactionId:) completes")
+        Radar.trackVerified(beacons: false, desiredAccuracy: .medium, reason: "trade", transactionId: "action-1") { status, _ in
+            XCTAssertEqual(status, .success)
+            finished.fulfill()
+        }
+        wait(for: [finished], timeout: 5)
+        XCTAssertEqual(try sealedTrackBody()["previousCheckId"] as? String, "ip-check-1")
+
+        XCTAssertNil(try preciseCheck()["previousCheckId"], "the link is used once")
+    }
+
     func test_stepUp_getVerifiedLocationTokenDoesNotUseOrEndTheLink() throws {
         try ipCheck("ip-check-1")
 
