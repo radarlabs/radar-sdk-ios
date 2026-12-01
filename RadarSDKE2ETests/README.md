@@ -86,7 +86,7 @@ To run it by hand, open the workflow in the Actions tab and choose **Run workflo
 
 ### BrowserStack
 
-The workflow builds the host app and test runner for devices without signing them; BrowserStack re-signs both. `.github/scripts/run-browserstack-e2e.sh` uploads both, starts one BrowserStack build on every device with the fixture location spoofed, and waits for it. The job summary lists each device's result and links to the BrowserStack build. BrowserStack's `gpsLocation` only replaces GPS fixes, so a low-accuracy request on a fresh launch would get the device's real, coarse location. On iOS 16.4 and later, each test also sets the fixture with `XCUIDevice.shared.location`, which covers every location source. The job fails unless every device passes.
+The workflow builds the host app and test runner for devices without signing them; BrowserStack re-signs both. `.github/scripts/run-browserstack-e2e.sh` uploads both, starts one BrowserStack build on every device with the fixture location spoofed, and waits for it. The job summary lists each device's result and links to the BrowserStack build. On a fresh launch, a low-accuracy (kilometre) `trackOnce` got either a real coarse fix from BrowserStack's lab, about 5 km accuracy, or no fix at all (`ERROR_LOCATION`). On iOS 16.4 and later, each test sets the fixture as the device location with `XCUIDevice.shared.location`. The job fails unless every device passes.
 
 It reads the BrowserStack App Automate credentials from the `BROWSERSTACK_USERNAME` and `BROWSERSTACK_ACCESS_KEY` repository secrets.
 
