@@ -489,6 +489,7 @@ BOOL _initialized = NO;
                                                                  reason:options.reason
                                                           transactionId:options.transactionId
                                                       verificationLevel:options.verificationLevel
+                                                             linkStepUp:YES
                                                       completionHandler:completionHandler];
 }
 

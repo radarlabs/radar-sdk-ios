@@ -63,6 +63,14 @@
 
 @property (nonatomic, retain) nw_path_monitor_t monitor;
 
+// The IP-only check that asked for a precise check (step-up), with the values of that call. The next precise
+// trackVerified call sends previousCheckId only if it has the same user ID, reason, and transaction ID. This is kept in
+// memory only, so it does not survive an app restart.
+@property (nonatomic, copy, nullable) NSString *stepUpPreviousCheckId;
+@property (nonatomic, copy, nullable) NSString *stepUpUserId;
+@property (nonatomic, copy, nullable) NSString *stepUpReason;
+@property (nonatomic, copy, nullable) NSString *stepUpTransactionId;
+
 @end
 
 @implementation RadarVerificationManager
@@ -120,7 +128,27 @@
                             reason:reason
                      transactionId:transactionId
                  verificationLevel:RadarVerificationLevelPrecise
+                        linkStepUp:NO
                  completionHandler:completionHandler];
+}
+
+- (void)clearStepUpLink {
+    self.stepUpPreviousCheckId = nil;
+    self.stepUpUserId = nil;
+    self.stepUpReason = nil;
+    self.stepUpTransactionId = nil;
+}
+
+// Two nil strings are equal.
+static BOOL RadarStepUpValuesMatch(NSString *_Nullable a, NSString *_Nullable b) {
+    return a == b || [a isEqualToString:b];
+}
+
+- (NSString *_Nullable)matchingPreviousCheckIdWithReason:(NSString *)reason transactionId:(NSString *_Nullable)transactionId {
+    BOOL matches = RadarStepUpValuesMatch(self.stepUpUserId, [RadarSettings userId]) &&
+                   RadarStepUpValuesMatch(self.stepUpReason, reason) &&
+                   RadarStepUpValuesMatch(self.stepUpTransactionId, transactionId);
+    return matches ? self.stepUpPreviousCheckId : nil;
 }
 
 // The same check that RadarLocationManager makes before it fails with RadarStatusErrorPermissions.
@@ -134,6 +162,7 @@
                           reason:(NSString *)reason
                    transactionId:(NSString *)transactionId
                verificationLevel:(RadarVerificationLevel)verificationLevel
+                      linkStepUp:(BOOL)linkStepUp
                completionHandler:(RadarTrackVerifiedCompletionHandler)completionHandler {
     if (!reason) {
         reason = @"manual";
@@ -259,6 +288,20 @@
                                                                        [[RadarLocationManager sharedInstance] updateTrackingFromMeta:config.meta];
                                                                    }
 
+                                                                   if (status == RadarStatusSuccess && linkStepUp) {
+                                                                       if (location) {
+                                                                           // A successful precise check ends the step-up attempt, also when
+                                                                           // the link did not match (the app started a new attempt).
+                                                                           [self clearStepUpLink];
+                                                                       } else if (token._id.length > 0 &&
+                                                                                  token.requiredVerificationLevel == RadarVerificationLevelPrecise) {
+                                                                           self.stepUpPreviousCheckId = token._id;
+                                                                           self.stepUpUserId = [RadarSettings userId];
+                                                                           self.stepUpReason = reason;
+                                                                           self.stepUpTransactionId = transactionId;
+                                                                       }
+                                                                   }
+
                                                                    // Only a precise token is cached, so getVerifiedLocationToken and
                                                                    // startTrackingVerified keep returning precise tokens.
                                                                    if (token && location) {
@@ -310,6 +353,7 @@
                                                                           reason:reason
                                                                    transactionId:transactionId
                                                                     revealRiskId:revealRiskId
+                                                                 previousCheckId:linkStepUp ? [self matchingPreviousCheckIdWithReason:reason transactionId:transactionId] : nil
                                                         useSecondaryVerifiedHost:useSecondaryVerifiedHost
                                                                        traceSpan:trace
                                                                completionHandler:trackCompletion];
@@ -386,6 +430,10 @@
         };
 
         if (verificationLevel == RadarVerificationLevelIp && ![self canGetLocationWithoutPromptWithLocationManager:locationManager]) {
+            // Each IP-only check starts a new step-up attempt.
+            if (linkStepUp) {
+                [self clearStepUpLink];
+            }
             continueWithLocation(RadarStatusSuccess, nil, NO);
             return;
         }
