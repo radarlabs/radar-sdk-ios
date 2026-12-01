@@ -156,6 +156,8 @@ jobs:
           KEY_PATH="$RUNNER_TEMP/AuthKey.p8"
           printf '%s\n' "$ASC_KEY" > "$KEY_PATH"
           trap 'rm -f "$KEY_PATH"' EXIT
+          # A fresh runner lacks this folder, so Xcode can't save the profiles it downloads.
+          mkdir -p "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
           set -o pipefail
           xcodebuild -project RadarSDK.xcodeproj -scheme RadarSDKE2EPermissionUITests \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath .build/e2e \
