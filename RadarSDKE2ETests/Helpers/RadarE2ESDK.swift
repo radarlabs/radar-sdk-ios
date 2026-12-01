@@ -32,7 +32,6 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
 
     private static let trackOnceTimeoutSeconds = 25
     private static let fixtureToleranceMeters: CLLocationDistance = 100
-    private static let foregroundSource = "FOREGROUND_LOCATION"
     private var trackLog: RadarE2ETrackLog
 
     init(configuration: RadarE2EConfiguration) {
@@ -58,9 +57,9 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
         }
     }
 
-    /// Calls `Radar.trackOnce`, waits for its callback, then for the SDK's pending log lines to reach the delegate.
+    /// Calls the `Radar.trackOnce` form, waits for its callback, then for the SDK's pending log lines to reach the delegate.
     /// Throws if the callback never arrives. A request or response the SDK did not log shows up in `trackExchanges`, not as a throw.
-    func trackOnce(desiredAccuracy: RadarTrackingOptionsDesiredAccuracy = .medium, beacons: Bool = false) async throws -> TrackOnceOutcome {
+    func trackOnce(form: RadarE2ETrackOnceForm) async throws -> TrackOnceOutcome {
         let exchangesBefore = trackLog.exchanges.count
         let (callbacks, callback) = AsyncStream<TrackOnceOutcome>.makeStream(bufferingPolicy: .bufferingNewest(1))
         // Not a sleeping Task: a cancelled `Task.sleep` throws CancellationError, and XCTest then reports that in place of the test's own failure.
@@ -68,9 +67,17 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(Self.trackOnceTimeoutSeconds), execute: timeout)
         defer { timeout.cancel() }
 
-        Radar.trackOnce(desiredAccuracy: desiredAccuracy, beacons: beacons) { status, location, events, user in
+        let completionHandler: RadarTrackCompletionHandler = { status, location, events, user in
             callback.yield(TrackOnceOutcome(status: status, location: location, events: events, user: user))
             callback.finish()
+        }
+        switch form {
+        case .plain:
+            Radar.trackOnce(completionHandler: completionHandler)
+        case .desiredAccuracy(let accuracy, let beacons):
+            Radar.trackOnce(desiredAccuracy: Self.radarAccuracy(accuracy), beacons: beacons, completionHandler: completionHandler)
+        case .location:
+            Radar.trackOnce(location: RadarE2EConfiguration.location, completionHandler: completionHandler)
         }
         var iterator = callbacks.makeAsyncIterator()
         guard var outcome = await iterator.next() else {
@@ -81,26 +88,27 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
         return outcome
     }
 
-    /// Throws unless `trackOnce` succeeded and the SDK callback, the logged track request and the logged server response all agree on a foreground update for this user at the fixture.
-    func assertForegroundSuccess(_ outcome: TrackOnceOutcome) throws {
-        try assertCallback(outcome)
+    /// Throws unless the SDK callback, the logged track request and the logged server response all agree on a foreground update for this user at the fixture, with the source `form` reports.
+    func assertForegroundSuccess(_ outcome: TrackOnceOutcome, form: RadarE2ETrackOnceForm) throws {
+        let source = Self.expectedSource(for: form)
+        try assertCallback(outcome, source: source)
         guard outcome.trackExchanges.count == 1, let exchange = outcome.trackExchanges.first else {
             throw RadarE2EFailure("Expected one track request, observed \(outcome.trackRequestCount).")
         }
-        try assertRequest(exchange)
-        try assertResponse(exchange)
+        try assertRequest(exchange, source: source)
+        try assertResponse(exchange, source: source)
     }
 
-    /// Runs a named scenario and summarizes it for a UI test. When `trackOnce` succeeds, a failed `assertForegroundSuccess` is reported in `failure`.
-    func run(_ scenario: RadarE2EScenario) async -> RadarE2EResult {
+    /// Runs a named scenario with the `trackOnce` form and summarizes it for a UI test. When `trackOnce` succeeds, a failed `assertForegroundSuccess` is reported in `failure`.
+    func run(_ scenario: RadarE2EScenario, form: RadarE2ETrackOnceForm) async -> RadarE2EResult {
         switch scenario {
         case .trackOnce:
             do {
-                let outcome = try await trackOnce()
+                let outcome = try await trackOnce(form: form)
                 var failure: String?
                 if outcome.status == .success {
                     do {
-                        try assertForegroundSuccess(outcome)
+                        try assertForegroundSuccess(outcome, form: form)
                     } catch {
                         failure = error.localizedDescription
                     }
@@ -119,27 +127,43 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
         RadarLogger.shared.logLevelOverride = RadarLogLevel.none
     }
 
-    private func assertCallback(_ outcome: TrackOnceOutcome) throws {
-        try check(outcome.status == .success, "trackOnce returned \(Radar.stringForStatus(outcome.status)).")
+    private static func radarAccuracy(_ accuracy: RadarE2EDesiredAccuracy) -> RadarTrackingOptionsDesiredAccuracy {
+        switch accuracy {
+        case .high: .high
+        case .medium: .medium
+        case .low: .low
+        }
+    }
+
+    /// The location source the server and SDK report for the form: a fix from the device, or the location the caller passed in.
+    private static func expectedSource(for form: RadarE2ETrackOnceForm) -> String {
+        switch form {
+        case .plain, .desiredAccuracy: "FOREGROUND_LOCATION"
+        case .location: "MANUAL_LOCATION"
+        }
+    }
+
+    private func assertCallback(_ outcome: TrackOnceOutcome, source: String) throws {
         guard let user = outcome.user else { throw RadarE2EFailure("trackOnce returned no user.") }
         try check(user.userId == userID, "The SDK user's userId was \(user.userId ?? "missing"), not \(userID).")
         try check(isNearFixture(user.location), "The SDK user's location was more than 100 m from the fixture.")
         try check(user.foreground, "The SDK user was not marked foreground.")
-        try check(user.source == .foregroundLocation, "The SDK user's source was \(Radar.stringForLocationSource(user.source)), not \(Self.foregroundSource).")
+        let callbackSource = Radar.stringForLocationSource(user.source)
+        try check(callbackSource == source, "The SDK user's source was \(callbackSource), not \(source).")
         try check(!Radar.isTracking(), "Background tracking was on after trackOnce.")
     }
 
-    private func assertRequest(_ exchange: RadarE2ETrackLog.Exchange) throws {
+    private func assertRequest(_ exchange: RadarE2ETrackLog.Exchange, source: String) throws {
         guard let request = exchange.request else { throw RadarE2EFailure("The SDK did not log the track request params.") }
         try check(request.foreground == true, "The track request foreground was \(describe(request.foreground)), not true.")
-        try check(request.source == Self.foregroundSource, "The track request source was \(describe(request.source)), not \(Self.foregroundSource).")
+        try check(request.source == source, "The track request source was \(describe(request.source)), not \(source).")
         try check(request.userId == userID, "The track request userId was \(describe(request.userId)), not \(userID).")
         try check(
             isNearFixture(latitude: request.latitude, longitude: request.longitude),
             "The track request location was \(describe(request.latitude)), \(describe(request.longitude)), more than 100 m from the fixture.")
     }
 
-    private func assertResponse(_ exchange: RadarE2ETrackLog.Exchange) throws {
+    private func assertResponse(_ exchange: RadarE2ETrackLog.Exchange, source: String) throws {
         guard let statusCode = exchange.statusCode else { throw RadarE2EFailure("The SDK logged the track request but no track response.") }
         try check(statusCode == 200, "The track response statusCode was \(statusCode), not 200.")
         guard let user = exchange.response?.user else { throw RadarE2EFailure("The SDK did not log a track response with a user.") }
@@ -148,7 +172,7 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
         }
         try check(user.userId == userID, "The track response user.userId was \(describe(user.userId)), not \(userID).")
         try check(user.foreground == true, "The track response user.foreground was \(describe(user.foreground)), not true.")
-        try check(user.source == Self.foregroundSource, "The track response user.source was \(describe(user.source)), not \(Self.foregroundSource).")
+        try check(user.source == source, "The track response user.source was \(describe(user.source)), not \(source).")
         let coordinates = user.location?.coordinates ?? []
         try check(
             coordinates.count == 2 && isNearFixture(latitude: coordinates[1], longitude: coordinates[0]),
