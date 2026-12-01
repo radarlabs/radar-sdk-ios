@@ -148,6 +148,8 @@ class RadarUtils: NSObject {  // swiftlint:disable:this type_body_length
 
     static let deviceType: String = "iOS"
     static let deviceMake: String = "Apple"
+    /// The cross-platform SDK type reported for apps that call the SDK directly instead of through a wrapper.
+    static let nativeXPlatformSDKType: String = "Native"
     static var networkType: RadarConnectionType {
         guard let reachability = SCNetworkReachabilityCreateWithName(nil, "google.com") else {
             return .unknown

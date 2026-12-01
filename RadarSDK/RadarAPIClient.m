@@ -91,7 +91,7 @@
         }];
     } else {
         [headers addEntriesFromDictionary:@{
-            @"X-Radar-X-Platform-SDK-Type": @"Native"
+            @"X-Radar-X-Platform-SDK-Type": [RadarUtils nativeXPlatformSDKType]
         }];
     }
     NSString *product = [RadarSettings product];
@@ -491,7 +491,7 @@
         params[@"xPlatformType"] = [RadarSettings xPlatformSDKType];
         params[@"xPlatformSDKVersion"] = [RadarSettings xPlatformSDKVersion];
     } else {
-        params[@"xPlatformType"] = @"Native";
+        params[@"xPlatformType"] = [RadarUtils nativeXPlatformSDKType];
     }
     params[@"pushNotificationToken"] = [RadarSettings pushNotificationToken];
     params[@"locationExtensionToken"] = [RadarSettings locationExtensionToken];
