@@ -51,6 +51,8 @@ jobs:
       deployment: false
     runs-on: macos-15
     timeout-minutes: 45
+    env:
+      JUNIT_DIR: .build/e2e-junit
 
     steps:
       - name: Checkout
@@ -142,7 +144,8 @@ jobs:
           set -o pipefail
           xcodebuild -project RadarSDK.xcodeproj -scheme RadarSDKE2EPermissionUITests \
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID" -derivedDataPath .build/e2e \
-            -parallel-testing-enabled NO test 2>&1 | xcpretty
+            -parallel-testing-enabled NO test 2>&1 \
+            | xcpretty --report junit --output "$JUNIT_DIR/iOS 26.2 Simulator.xml"
 
       # Unsigned: BrowserStack re-signs the app and runner for its devices.
       - name: Build RadarSDKE2EPermissionUITests for devices
@@ -162,3 +165,12 @@ jobs:
           RADAR_E2E_PUBLISHABLE_KEY: ${{ secrets[steps.target.outputs.secret_name] }}
           BUILD_NAME: ${{ github.event_name }} ${{ github.ref_name }} ${{ github.sha }}
         run: .github/scripts/run-browserstack-e2e.sh .build/e2e/Build/Products/Debug-iphoneos
+
+      # Runs after failed tests too, so Testmo records them.
+      - name: Report results to Testmo
+        if: ${{ !cancelled() && hashFiles('.build/e2e-junit/*.xml') != '' }}
+        env:
+          TESTMO_TOKEN: ${{ secrets.TESTMO_TOKEN }}
+          RUN_NAME: E2E ${{ inputs.runner || 'browserstack' }} ${{ inputs.target || 'staging' }} ${{ github.ref_name }} ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: .github/scripts/report-e2e-to-testmo.sh "$JUNIT_DIR"

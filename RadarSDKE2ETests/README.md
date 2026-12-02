@@ -109,6 +109,14 @@ The workflow builds the API URL itself and never takes a key or URL as an input,
 
 Set the production secret on the `production` environment only. Restrict that environment to the `master` branch and require a reviewer, so no other branch can read the key. The production test project needs the same SDK configuration as the staging one (see Setup).
 
+### Testmo
+
+Each CI run reports its results to the Native SDKs project in Testmo, after failed tests too. `.github/scripts/report-e2e-to-testmo.sh` creates one automation run with source `radar-sdk-ios-e2e`, the **iOS SDK** configuration, and a link to the Actions run. Each device is a thread, with its name in the **Device** field. BrowserStack doesn't return failure messages, so a failed test links to its BrowserStack session.
+
+The script then runs `testmo-link`, which links each test to the repository case named in the `@TestmoId:<case id>` comment above it (`.github/testmo-linking.yml`). When you add a test that covers a case, add that comment. A test with no comment still reports, unlinked.
+
+It reads a Testmo API token from the `TESTMO_TOKEN` repository secret.
+
 ## Add a test
 
 A new `trackOnce` permutation is one test in `RadarTrackOncePermissionUITests`: call `run(.trackOnce, request:answers:form:)`, then `assertForegroundSuccess`. Pass `source:` when the form reports a source other than `FOREGROUND_LOCATION`, as `trackOnce(location:)` does. `testTrackOnceWithLowAccuracy` shows the pattern.

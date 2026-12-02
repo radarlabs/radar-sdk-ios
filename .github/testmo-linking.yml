@@ -1,0 +1,5 @@
+# Links each E2E test to the Testmo repository case named in the @TestmoId comment above it.
+annotations:
+  enabled: true
+  paths:
+    - "RadarSDKE2ETests/**/*.swift"
