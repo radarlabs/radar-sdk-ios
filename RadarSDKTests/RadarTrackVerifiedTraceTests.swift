@@ -226,10 +226,11 @@ final class RadarTrackVerifiedTraceTests: XCTestCase {
 
         // The Objective-C RadarVerificationManager shares its name with a Swift class, so call the level method
         // through the runtime.
-        typealias TrackVerifiedWithLevel = @convention(c) (
-            NSObject, Selector, Bool, RadarTrackingOptionsDesiredAccuracy, NSString?, NSString?, RadarVerificationLevel, Bool,
-            @escaping @convention(block) (RadarStatus, RadarVerifiedLocationToken?) -> Void
-        ) -> Void
+        typealias TrackVerifiedWithLevel =
+            @convention(c) (
+                NSObject, Selector, Bool, RadarTrackingOptionsDesiredAccuracy, NSString?, NSString?, RadarVerificationLevel, Bool,
+                @escaping @convention(block) (RadarStatus, RadarVerifiedLocationToken?) -> Void
+            ) -> Void
         let selector = NSSelectorFromString(
             "trackVerifiedWithBeacons:desiredAccuracy:reason:transactionId:verificationLevel:linkStepUp:completionHandler:")
         let trackVerified = unsafeBitCast(manager.instance.method(for: selector), to: TrackVerifiedWithLevel.self)
