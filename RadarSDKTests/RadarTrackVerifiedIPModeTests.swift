@@ -39,34 +39,9 @@ final class RadarTrackVerifiedIPModeTests: XCTestCase {
 
     private var trackURL: String { "\(RadarSettings.verifiedHost)/v1/track" }
 
-    override func setUpWithError() throws {
-        try super.setUpWithError()
-        let client = RadarAPIClient.sharedInstance()
-        let originalHelper = client.apiHelper
-        let originalAnonymous = RadarSettings.anonymousTrackingEnabled
-        let originalKey = RadarSettings.publishableKey
-        let buffer = RadarReplayBuffer.sharedInstance
-        let originalReplays = buffer.mutableReplayBuffer
-        let manager = try XCTUnwrap(ObjCVerificationManager.shared)
-        self.manager = manager
-        restore = {
-            client.apiHelper = originalHelper
-            RadarSettings.anonymousTrackingEnabled = originalAnonymous
-            RadarSettings.publishableKey = originalKey
-            buffer.mutableReplayBuffer = originalReplays
-            manager.instance.setValue(nil, forKey: "trackVerifiedLocationManager")
-            manager.instance.setValue(nil, forKey: "trackVerifiedPayloadFactory")
-            manager.instance.setValue(nil, forKey: "lastToken")
-        }
-
-        RadarSettings.anonymousTrackingEnabled = false
-        RadarSettings.publishableKey = "prj_test_pk_radar_sdk_ios"
-        buffer.mutableReplayBuffer = []
-
-        // One response serves the config request and the track request.
-        helper = MainQueueAPIHelperMock()
-        helper.mockStatus = .success
-        helper.mockResponse = [
+    // One response serves the config request and the track request.
+    private static var response: [String: Any] {
+        [
             "meta": ["code": 200, "config": [:]],
             "nonce": "ip-mode-nonce",
             "_id": "evaluation-id",
@@ -76,6 +51,46 @@ final class RadarTrackVerifiedIPModeTests: XCTestCase {
             "passed": true,
             "events": [],
         ]
+    }
+    private static let stepUpKeys = ["stepUpPreviousCheckId", "stepUpUserId", "stepUpReason", "stepUpTransactionId"]
+
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        let client = RadarAPIClient.sharedInstance()
+        let originalHelper = client.apiHelper
+        let originalAnonymous = RadarSettings.anonymousTrackingEnabled
+        let originalKey = RadarSettings.publishableKey
+        let buffer = RadarReplayBuffer.sharedInstance
+        let originalReplays = buffer.mutableReplayBuffer
+        let originalUserId = RadarSettings.userId
+        let manager = try XCTUnwrap(ObjCVerificationManager.shared)
+        self.manager = manager
+        restore = {
+            client.apiHelper = originalHelper
+            RadarSettings.anonymousTrackingEnabled = originalAnonymous
+            RadarSettings.publishableKey = originalKey
+            buffer.mutableReplayBuffer = originalReplays
+            RadarSettings.userId = originalUserId
+            for key in Self.stepUpKeys {
+                manager.instance.setValue(nil, forKey: key)
+            }
+            manager.instance.setValue(nil, forKey: "trackVerifiedLocationManager")
+            manager.instance.setValue(nil, forKey: "trackVerifiedPayloadFactory")
+            manager.instance.setValue(nil, forKey: "lastToken")
+        }
+
+        RadarSettings.anonymousTrackingEnabled = false
+        RadarSettings.publishableKey = "prj_test_pk_radar_sdk_ios"
+        buffer.mutableReplayBuffer = []
+        RadarSettings.userId = "user-1"
+        // The shared manager keeps the step-up link in memory, so each test starts without one.
+        for key in Self.stepUpKeys {
+            manager.instance.setValue(nil, forKey: key)
+        }
+
+        helper = MainQueueAPIHelperMock()
+        helper.mockStatus = .success
+        helper.mockResponse = Self.response
         client.apiHelper = helper
 
         permissions = RadarPermissionsHelperMock()
@@ -100,10 +115,14 @@ final class RadarTrackVerifiedIPModeTests: XCTestCase {
 
     private func trackVerified(
         _ level: RadarVerificationLevel,
-        beacons: Bool = false
+        beacons: Bool = false,
+        reason: String? = nil,
+        transactionId: String? = nil
     ) -> (status: RadarStatus, token: RadarVerifiedLocationToken?) {
         let options = RadarTrackVerifiedOptions()
         options.beacons = beacons
+        options.reason = reason
+        options.transactionId = transactionId
         options.verificationLevel = level
         let finished = expectation(description: "trackVerified(options:) completes")
         var result: (RadarStatus, RadarVerifiedLocationToken?) = (.errorUnknown, nil)
@@ -115,10 +134,10 @@ final class RadarTrackVerifiedIPModeTests: XCTestCase {
         return result
     }
 
-    /// The plaintext track body that the fraud SDK sealed.
+    /// The plaintext body of the last track request that the fraud SDK sealed.
     private func sealedTrackBody() throws -> [String: Any] {
         let prepared = try XCTUnwrap(fraudInstance.result?["preparedPayload"] as? MockPreparedFraudPayloadInstance)
-        let context = try XCTUnwrap(prepared.capturedOptions.first)
+        let context = try XCTUnwrap(prepared.capturedOptions.last)
         return try XCTUnwrap(
             JSONSerialization.jsonObject(with: try XCTUnwrap(context["body"] as? Data)) as? [String: Any]
         )
@@ -151,6 +170,7 @@ final class RadarTrackVerifiedIPModeTests: XCTestCase {
         for field in ["latitude", "longitude", "accuracy", "locationMetadata"] {
             XCTAssertNil(body[field], "IP-only check must not send \(field)")
         }
+        XCTAssertEqual(body["verificationLevel"] as? String, "ip")
         XCTAssertNil(manager.instance.value(forKey: "lastToken"), "an IP token is not cached")
     }
 
@@ -183,5 +203,154 @@ final class RadarTrackVerifiedIPModeTests: XCTestCase {
             (options.value(forKey: "verificationLevel") as? NSNumber)?.intValue,
             RadarVerificationLevel.ip.rawValue
         )
+    }
+}
+
+// MARK: - Step-up link
+
+extension RadarTrackVerifiedIPModeTests {
+
+    /// Runs a check that succeeds with a response that has the given check `_id`, and returns the request body.
+    private func check(
+        _ level: RadarVerificationLevel,
+        permission: CLAuthorizationStatus,
+        id: String,
+        stepUp: Bool = false,
+        reason: String = "trade",
+        transactionId: String = "action-1"
+    ) throws -> [String: Any] {
+        permissions.mockLocationAuthorizationStatus = permission
+        var response = Self.response
+        response["_id"] = id
+        // A precise JWS response needs a user with a location.
+        response["user"] = ["_id": "user-id", "location": ["coordinates": [-73.0, 40.0]]]
+        if stepUp {
+            response["requiredVerificationLevel"] = "precise"
+        }
+        helper.mockResponse = response
+        let result = trackVerified(level, reason: reason, transactionId: transactionId)
+        XCTAssertEqual(result.status, .success)
+        return try sealedTrackBody()
+    }
+
+    /// An IP-only check (no permission). By default the server asks for a precise check.
+    @discardableResult
+    private func ipCheck(_ id: String, stepUp: Bool = true) throws -> [String: Any] {
+        let body = try check(.ip, permission: .denied, id: id, stepUp: stepUp)
+        XCTAssertNil(body["latitude"])
+        XCTAssertEqual(body["verificationLevel"] as? String, "ip")
+        return body
+    }
+
+    private func preciseCheck(reason: String = "trade", transactionId: String = "action-1") throws -> [String: Any] {
+        try check(.precise, permission: .authorizedWhenInUse, id: "precise-check", reason: reason, transactionId: transactionId)
+    }
+
+    func test_stepUp_preciseCheckSendsTheIPCheckIdOnce() throws {
+        try ipCheck("ip-check-1")
+
+        XCTAssertEqual(try preciseCheck()["previousCheckId"] as? String, "ip-check-1")
+        XCTAssertNil(try preciseCheck()["previousCheckId"], "the link is used once")
+    }
+
+    func test_stepUp_ipLevelWithPermissionIsAPreciseCheckAndSendsTheId() throws {
+        try ipCheck("ip-check-1")
+
+        let body = try check(.ip, permission: .authorizedWhenInUse, id: "precise-check")
+        XCTAssertNotNil(body["latitude"])
+        XCTAssertEqual(body["previousCheckId"] as? String, "ip-check-1")
+    }
+
+    func test_stepUp_ipResponseWithoutStepUpDoesNotLink() throws {
+        try ipCheck("ip-check-1", stepUp: false)
+
+        XCTAssertNil(try preciseCheck()["previousCheckId"])
+    }
+
+    func test_stepUp_ipRequestNeverSendsTheId() throws {
+        try ipCheck("ip-check-1")
+
+        XCTAssertNil(try ipCheck("ip-check-2")["previousCheckId"])
+    }
+
+    func test_stepUp_secondIPCheckWithoutStepUpResetsTheLink() throws {
+        try ipCheck("ip-check-1")
+        try ipCheck("ip-check-2", stepUp: false)
+
+        XCTAssertNil(try preciseCheck()["previousCheckId"])
+    }
+
+    func test_stepUp_differentReasonDoesNotLinkAndEndsTheAttempt() throws {
+        try ipCheck("ip-check-1")
+
+        XCTAssertNil(try preciseCheck(reason: "withdraw")["previousCheckId"])
+        XCTAssertNil(try preciseCheck()["previousCheckId"], "a new attempt started")
+    }
+
+    func test_stepUp_differentTransactionIdDoesNotLink() throws {
+        try ipCheck("ip-check-1")
+
+        XCTAssertNil(try preciseCheck(transactionId: "action-2")["previousCheckId"])
+    }
+
+    func test_stepUp_differentUserDoesNotLink() throws {
+        try ipCheck("ip-check-1")
+
+        RadarSettings.userId = "user-2"
+        XCTAssertNil(try preciseCheck()["previousCheckId"])
+    }
+
+    func test_stepUp_linkBelongsToTheUserThatSentTheIPCheck() throws {
+        let trackURL = trackURL
+        helper.onRequest = { url in
+            if url == trackURL { RadarSettings.userId = "user-2" }
+        }
+        try ipCheck("ip-check-1")
+        helper.onRequest = nil
+
+        RadarSettings.userId = "user-1"
+        XCTAssertEqual(try preciseCheck()["previousCheckId"] as? String, "ip-check-1")
+    }
+
+    func test_stepUp_failedPreciseCheckKeepsTheLinkForTheRetry() throws {
+        try ipCheck("ip-check-1")
+
+        permissions.mockLocationAuthorizationStatus = .denied
+        XCTAssertEqual(trackVerified(.precise, reason: "trade", transactionId: "action-1").status, .errorPermissions)
+
+        XCTAssertEqual(try preciseCheck()["previousCheckId"] as? String, "ip-check-1")
+    }
+
+    func test_stepUp_trackVerifiedWithoutOptionsSendsTheIdAndEndsTheLink() throws {
+        try ipCheck("ip-check-1")
+
+        permissions.mockLocationAuthorizationStatus = .authorizedWhenInUse
+        var response = Self.response
+        response["user"] = ["_id": "user-id", "location": ["coordinates": [-73.0, 40.0]]]
+        helper.mockResponse = response
+        let finished = expectation(description: "trackVerified(beacons:desiredAccuracy:reason:transactionId:) completes")
+        Radar.trackVerified(beacons: false, desiredAccuracy: .medium, reason: "trade", transactionId: "action-1") { status, _ in
+            XCTAssertEqual(status, .success)
+            finished.fulfill()
+        }
+        wait(for: [finished], timeout: 5)
+        XCTAssertEqual(try sealedTrackBody()["previousCheckId"] as? String, "ip-check-1")
+
+        XCTAssertNil(try preciseCheck()["previousCheckId"], "the link is used once")
+    }
+
+    func test_stepUp_getVerifiedLocationTokenDoesNotUseOrEndTheLink() throws {
+        try ipCheck("ip-check-1")
+
+        permissions.mockLocationAuthorizationStatus = .authorizedWhenInUse
+        var response = Self.response
+        response["user"] = ["_id": "user-id", "location": ["coordinates": [-73.0, 40.0]]]
+        helper.mockResponse = response
+        let finished = expectation(description: "getVerifiedLocationToken completes")
+        Radar.getVerifiedLocationToken { _, _ in finished.fulfill() }
+        wait(for: [finished], timeout: 5)
+        XCTAssertNil(try sealedTrackBody()["previousCheckId"])
+
+        XCTAssertEqual(try preciseCheck()["previousCheckId"] as? String, "ip-check-1")
     }
 }

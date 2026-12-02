@@ -50,6 +50,28 @@ NS_ASSUME_NONNULL_BEGIN
                 traceSpan:(RadarTraceSpan *_Nullable)traceSpan
         completionHandler:(RadarTrackAPICompletionHandler _Nonnull)completionHandler;
 
+// The same request, plus the step-up link: previousCheckId is the _id of the IP-only check that asked for this precise
+// check. The variant above sends none.
+- (void)trackWithLocation:(CLLocation *_Nonnull)location
+                  stopped:(BOOL)stopped
+               foreground:(BOOL)foreground
+                   source:(RadarLocationSource)source
+                 replayed:(BOOL)replayed
+                  beacons:(NSArray<RadarBeacon *> *_Nullable)beacons
+           indoorLocation:(CLLocation *_Nullable)indoorLocation
+                 verified:(BOOL)verified
+     preparedFraudPayload:(RadarPreparedFraudPayloadWrapper *_Nullable)preparedFraudPayload
+      expectedCountryCode:(NSString *_Nullable)expectedCountryCode
+        expectedStateCode:(NSString *_Nullable)expectedStateCode
+          expectedAddress:(NSString *_Nullable)expectedAddress
+                   reason:(NSString *_Nullable)reason
+            transactionId:(NSString *_Nullable)transactionId
+             revealRiskId:(NSString *_Nullable)revealRiskId
+          previousCheckId:(NSString *_Nullable)previousCheckId
+ useSecondaryVerifiedHost:(BOOL)useSecondaryVerifiedHost
+                traceSpan:(RadarTraceSpan *_Nullable)traceSpan
+        completionHandler:(RadarTrackAPICompletionHandler _Nonnull)completionHandler;
+
 // Sends an IP-only verified check: the request has no device location, and the response does not change location,
 // geofence, place, region, beacon, or trip state. The source is always foreground, so the request is never batched.
 - (void)trackIPWithStopped:(BOOL)stopped

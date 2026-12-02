@@ -15,6 +15,9 @@ private final class TrackResultCallback: @unchecked Sendable {
 }
 
 final class MainQueueAPIHelperMock: RadarAPIHelperMock {
+    /// Called with the URL of each request before the response. Use it to change SDK state while a request is in flight.
+    var onRequest: ((String) -> Void)?
+
     override func request(
         withMethod method: String,
         url: String,
@@ -28,6 +31,7 @@ final class MainQueueAPIHelperMock: RadarAPIHelperMock {
         trace: (any RadarAPIRequestTrace)?,
         completionHandler: RadarAPICompletionHandler?
     ) {
+        onRequest?(url)
         guard prepareRequest != nil else {
             super.request(
                 withMethod: method, url: url, headers: headers, params: params, sleep: sleep, logPayload: logPayload,

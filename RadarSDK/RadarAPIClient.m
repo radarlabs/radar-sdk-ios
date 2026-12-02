@@ -344,6 +344,46 @@
  useSecondaryVerifiedHost:(BOOL)useSecondaryVerifiedHost
                 traceSpan:(RadarTraceSpan *_Nullable)traceSpan
         completionHandler:(RadarTrackAPICompletionHandler _Nonnull)completionHandler {
+    [self trackWithLocation:location
+                    stopped:stopped
+                 foreground:foreground
+                     source:source
+                   replayed:replayed
+                    beacons:beacons
+             indoorLocation:indoorLocation
+                   verified:verified
+       preparedFraudPayload:preparedFraudPayload
+        expectedCountryCode:expectedCountryCode
+          expectedStateCode:expectedStateCode
+            expectedAddress:expectedAddress
+                     reason:reason
+              transactionId:transactionId
+               revealRiskId:revealRiskId
+            previousCheckId:nil
+   useSecondaryVerifiedHost:useSecondaryVerifiedHost
+                  traceSpan:traceSpan
+          completionHandler:completionHandler];
+}
+
+- (void)trackWithLocation:(CLLocation *_Nonnull)location
+                  stopped:(BOOL)stopped
+               foreground:(BOOL)foreground
+                   source:(RadarLocationSource)source
+                 replayed:(BOOL)replayed
+                  beacons:(NSArray<RadarBeacon *> *_Nullable)beacons
+           indoorLocation:(CLLocation *_Nullable)indoorLocation
+                 verified:(BOOL)verified
+     preparedFraudPayload:(RadarPreparedFraudPayloadWrapper *_Nullable)preparedFraudPayload
+      expectedCountryCode:(NSString *_Nullable)expectedCountryCode
+        expectedStateCode:(NSString *_Nullable)expectedStateCode
+          expectedAddress:(NSString *_Nullable)expectedAddress
+                   reason:(NSString *_Nullable)reason
+            transactionId:(NSString *_Nullable)transactionId
+             revealRiskId:(NSString *_Nullable)revealRiskId
+          previousCheckId:(NSString *_Nullable)previousCheckId
+ useSecondaryVerifiedHost:(BOOL)useSecondaryVerifiedHost
+                traceSpan:(RadarTraceSpan *_Nullable)traceSpan
+        completionHandler:(RadarTrackAPICompletionHandler _Nonnull)completionHandler {
     [self trackInternalWithLocation:location
                             stopped:stopped
                          foreground:foreground
@@ -359,6 +399,7 @@
                              reason:reason
                       transactionId:transactionId
                        revealRiskId:revealRiskId
+                    previousCheckId:previousCheckId
            useSecondaryVerifiedHost:useSecondaryVerifiedHost
                           traceSpan:traceSpan
                   completionHandler:completionHandler];
@@ -417,6 +458,8 @@
                              reason:reason
                       transactionId:transactionId
                        revealRiskId:revealRiskId
+                    // An IP-only check never links to an earlier check.
+                    previousCheckId:nil
            useSecondaryVerifiedHost:useSecondaryVerifiedHost
                           traceSpan:traceSpan
                   completionHandler:completionHandler];
@@ -438,6 +481,7 @@
                            reason:(NSString *_Nullable)reason
                     transactionId:(NSString *_Nullable)transactionId
                      revealRiskId:(NSString *_Nullable)revealRiskId
+                  previousCheckId:(NSString *_Nullable)previousCheckId
          useSecondaryVerifiedHost:(BOOL)useSecondaryVerifiedHost
                         traceSpan:(RadarTraceSpan *_Nullable)traceSpan
                 completionHandler:(RadarTrackAPICompletionHandler _Nonnull)completionHandler {
@@ -471,9 +515,12 @@
         sessionId = [RadarSettings sessionId];
         params[@"sessionId"] = sessionId;
     }
-    // Without a location, the server runs an IP-only check.
+    // The server runs an IP-only check only when the request has no location and asks for it with verificationLevel
+    // "ip". A request with a location is always a precise check.
     if (location) {
         [self addLocationParams:params location:location foreground:foreground sdkConfiguration:sdkConfiguration];
+    } else {
+        params[@"verificationLevel"] = @"ip";
     }
     params[@"foreground"] = @(foreground);
     params[@"stopped"] = @(stopped);
@@ -552,6 +599,10 @@
         }
         if (revealRiskId) {
             params[@"revealRiskId"] = revealRiskId;
+        }
+        // The IP-only check that asked for this precise check (step-up). The server has not confirmed the name yet.
+        if (previousCheckId) {
+            params[@"previousCheckId"] = previousCheckId;
         }
     }
 

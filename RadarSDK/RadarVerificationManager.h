@@ -24,12 +24,14 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)trackVerifiedWithBeacons:(BOOL)beacons desiredAccuracy:(RadarTrackingOptionsDesiredAccuracy)desiredAccuracy reason:(NSString *_Nullable)reason transactionId:(NSString *_Nullable)transactionId completionHandler:(RadarTrackVerifiedCompletionHandler _Nullable)completionHandler;
 
 // verificationLevel RadarVerificationLevelIp runs an IP-only check when the app has no location permission. Any other
-// value runs a precise check.
+// value runs a precise check. linkStepUp is YES only for the public trackVerified calls: they keep the step-up link
+// from an IP-only check to the next precise check. startTrackingVerified and getVerifiedLocationToken pass NO.
 - (void)trackVerifiedWithBeacons:(BOOL)beacons
                  desiredAccuracy:(RadarTrackingOptionsDesiredAccuracy)desiredAccuracy
                           reason:(NSString *_Nullable)reason
                    transactionId:(NSString *_Nullable)transactionId
                verificationLevel:(RadarVerificationLevel)verificationLevel
+                      linkStepUp:(BOOL)linkStepUp
                completionHandler:(RadarTrackVerifiedCompletionHandler _Nullable)completionHandler;
 - (void)startTrackingVerifiedWithInterval:(NSTimeInterval)interval beacons:(BOOL)beacons;
 - (void)stopTrackingVerified;
