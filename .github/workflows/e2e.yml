@@ -170,7 +170,7 @@ jobs:
       - name: Report results to Testmo
         if: ${{ !cancelled() && hashFiles('.build/e2e-junit/*.xml') != '' }}
         env:
-          TESTMO_TOKEN: ${{ secrets.TESTMO_TOKEN }}
+          TESTMO_TOKEN: ${{ secrets.TESTMO_API_KEY }}
           RUN_NAME: E2E ${{ inputs.runner || 'browserstack' }} ${{ inputs.target || 'staging' }} ${{ github.ref_name }} ${{ github.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: .github/scripts/report-e2e-to-testmo.sh "$JUNIT_DIR"

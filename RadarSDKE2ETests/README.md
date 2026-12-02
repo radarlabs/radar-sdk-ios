@@ -115,7 +115,7 @@ Each CI run reports its results to the Native SDKs project in Testmo, after fail
 
 The script then runs `testmo-link`, which links each test to the repository case named in the `@TestmoId:<case id>` comment above it (`.github/testmo-linking.yml`). When you add a test that covers a case, add that comment. A test with no comment still reports, unlinked.
 
-It reads a Testmo API token from the `TESTMO_TOKEN` repository secret.
+It reads a Testmo API token from the `TESTMO_API_KEY` repository secret.
 
 ## Add a test
 
