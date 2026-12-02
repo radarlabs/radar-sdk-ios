@@ -183,7 +183,14 @@ static BOOL RadarStepUpValuesMatch(NSString *_Nullable a, NSString *_Nullable b)
     // Every exit calls completionHandler on the main thread, so the wrapper ends the root on each of them. reason and
     // transactionId can come from the app, so they're never recorded.
     RadarTraceSpan *trace = [RadarTraceSpan startWithName:@"radar.track_verified"];
-    [trace recordTrackWithDesiredAccuracy:desiredAccuracy beacons:beacons foreground:foreground];
+    [trace setVerifiedRequestedLevel:verificationLevel];
+    if (verificationLevel == RadarVerificationLevelIp) {
+        // An IP-level call can run an IP-only check, where desiredAccuracy and beacons have no effect. Its span
+        // gets them only when a precise check runs.
+        [trace recordAppContextWithForeground:foreground];
+    } else {
+        [trace recordTrackWithDesiredAccuracy:desiredAccuracy beacons:beacons foreground:foreground];
+    }
     [trace setVerifiedFailover:NO];
     completionHandler = [trace endingTrackVerifiedHandler:completionHandler];
 
@@ -437,8 +444,14 @@ static BOOL RadarStepUpValuesMatch(NSString *_Nullable a, NSString *_Nullable b)
             if (linkStepUp) {
                 [self clearStepUpLink];
             }
+            [trace setVerifiedLevel:RadarVerificationLevelIp];
             continueWithLocation(RadarStatusSuccess, nil, NO);
             return;
+        }
+
+        [trace setVerifiedLevel:RadarVerificationLevelPrecise];
+        if (verificationLevel == RadarVerificationLevelIp) {
+            [trace recordLocationRequestWithDesiredAccuracy:desiredAccuracy beacons:beacons];
         }
 
         [locationManager getLocationWithDesiredAccuracy:desiredAccuracy
