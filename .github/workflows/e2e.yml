@@ -1,9 +1,9 @@
 name: E2E tests
 
-# Runs the E2E suite on a simulator. It is not a required check, so it never blocks merging.
-# On PRs it runs only with the `run-e2e` label; on master it runs after the merge queue merges,
-# not inside the queue. Both run against staging. A manual run can pick production, or a
-# radarlabs/server PR's preview API.
+# Runs the E2E suite on BrowserStack real devices, one per supported iOS version. It is not a
+# required check, so it never blocks merging. On PRs it runs only with the `run-e2e` label; on
+# master it runs after the merge queue merges, not inside the queue. Both run against staging. A
+# manual run can pick production, a radarlabs/server PR's preview API, or the CI simulator.
 on:
   pull_request:
     types: [opened, reopened, labeled, synchronize]
@@ -20,13 +20,18 @@ on:
         description: radarlabs/server PR number whose preview API to test against (staging only)
         type: string
         default: ''
+      runner:
+        description: Where to run the tests
+        type: choice
+        options: [browserstack, simulator]
+        default: browserstack
 
 permissions:
   contents: read
 
 jobs:
   e2e:
-    name: E2E tests (simulator)
+    name: E2E tests (${{ inputs.runner || 'browserstack' }})
     # PRs from forks don't get secrets. Adding a label other than run-e2e doesn't start a run.
     if: >-
       github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
@@ -59,29 +64,8 @@ jobs:
       - name: Use Xcode 26.3
         run: sudo xcode-select -switch /Applications/Xcode_26.3.app
 
-      # The tests tap permission prompts by their iOS 26.2 labels, so the shared setup-simulator
-      # action, which takes the first iPhone on any runtime, won't do.
-      - name: Pick and boot an iOS 26.2 iPhone simulator
-        run: |
-          SIM_ID=$(xcrun simctl list devices available --json \
-            | jq -r '
-                .devices
-                | to_entries[]
-                | select(.key | startswith("com.apple.CoreSimulator.SimRuntime.iOS-26-2"))
-                | .value[]
-                | select(.name | test("iPhone"))
-                | .udid
-              ' | head -n 1)
-          if [ -z "$SIM_ID" ]; then
-            echo "::error::No available iOS 26.2 iPhone simulator found"
-            exit 1
-          fi
-          echo "SIMULATOR_ID=$SIM_ID" >> "$GITHUB_ENV"
-          xcrun simctl list devices | grep "$SIM_ID"
-          xcrun simctl bootstatus "$SIM_ID" -b
-          xcrun simctl location "$SIM_ID" set 40.78382,-73.97536
-
-      - name: Run RadarSDKE2EPermissionUITests
+      - name: Resolve the Radar target
+        id: target
         env:
           TARGET: ${{ inputs.target || 'staging' }}
           SERVER_PR: ${{ inputs.server_pr }}
@@ -123,8 +107,58 @@ jobs:
             exit 1
           fi
           echo "Testing against $BASE_URL"
-          export TEST_RUNNER_RADAR_E2E_BASE_URL="$BASE_URL" TEST_RUNNER_RADAR_E2E_PUBLISHABLE_KEY="$KEY"
+          echo "base_url=$BASE_URL" >> "$GITHUB_OUTPUT"
+          echo "secret_name=$SECRET_NAME" >> "$GITHUB_OUTPUT"
+
+      # The tests tap permission prompts by their iOS 26.2 labels, so the shared setup-simulator
+      # action, which takes the first iPhone on any runtime, won't do.
+      - name: Pick and boot an iOS 26.2 iPhone simulator
+        if: inputs.runner == 'simulator'
+        run: |
+          SIM_ID=$(xcrun simctl list devices available --json \
+            | jq -r '
+                .devices
+                | to_entries[]
+                | select(.key | startswith("com.apple.CoreSimulator.SimRuntime.iOS-26-2"))
+                | .value[]
+                | select(.name | test("iPhone"))
+                | .udid
+              ' | head -n 1)
+          if [ -z "$SIM_ID" ]; then
+            echo "::error::No available iOS 26.2 iPhone simulator found"
+            exit 1
+          fi
+          echo "SIMULATOR_ID=$SIM_ID" >> "$GITHUB_ENV"
+          xcrun simctl list devices | grep "$SIM_ID"
+          xcrun simctl bootstatus "$SIM_ID" -b
+          xcrun simctl location "$SIM_ID" set 40.78382,-73.97536
+
+      - name: Run RadarSDKE2EPermissionUITests on the simulator
+        if: inputs.runner == 'simulator'
+        env:
+          TEST_RUNNER_RADAR_E2E_BASE_URL: ${{ steps.target.outputs.base_url }}
+          TEST_RUNNER_RADAR_E2E_PUBLISHABLE_KEY: ${{ secrets[steps.target.outputs.secret_name] }}
+        run: |
           set -o pipefail
           xcodebuild -project RadarSDK.xcodeproj -scheme RadarSDKE2EPermissionUITests \
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID" -derivedDataPath .build/e2e \
             -parallel-testing-enabled NO test 2>&1 | xcpretty
+
+      # Unsigned: BrowserStack re-signs the app and runner for its devices.
+      - name: Build RadarSDKE2EPermissionUITests for devices
+        if: inputs.runner != 'simulator'
+        run: |
+          set -o pipefail
+          xcodebuild -project RadarSDK.xcodeproj -scheme RadarSDKE2EPermissionUITests \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath .build/e2e \
+            CODE_SIGNING_ALLOWED=NO build-for-testing 2>&1 | xcpretty
+
+      - name: Run RadarSDKE2EPermissionUITests on BrowserStack
+        if: inputs.runner != 'simulator'
+        env:
+          BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
+          BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+          RADAR_E2E_BASE_URL: ${{ steps.target.outputs.base_url }}
+          RADAR_E2E_PUBLISHABLE_KEY: ${{ secrets[steps.target.outputs.secret_name] }}
+          BUILD_NAME: ${{ github.event_name }} ${{ github.ref_name }} ${{ github.sha }}
+        run: .github/scripts/run-browserstack-e2e.sh .build/e2e/Build/Products/Debug-iphoneos

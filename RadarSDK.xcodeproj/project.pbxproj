@@ -407,6 +407,7 @@
 		A3227000000000000000003D /* RadarE2ETrackLog.swift in Sources */ = { isa = PBXBuildFile; fileRef = A3227000000000000000003B /* RadarE2ETrackLog.swift */; };
 		A3227000000000000000003E /* RadarE2ETrackLog.swift in Sources */ = { isa = PBXBuildFile; fileRef = A3227000000000000000003B /* RadarE2ETrackLog.swift */; };
 		A3227000000000000000003F /* RadarE2ETrackLogTests.swift in Sources */ = { isa = PBXBuildFile; fileRef = A3227000000000000000003C /* RadarE2ETrackLogTests.swift */; };
+		A32270000000000000000040 /* RadarE2EConfiguration.swift in Sources */ = { isa = PBXBuildFile; fileRef = A32270000000000000000002 /* RadarE2EConfiguration.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1898,7 +1899,7 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		A32270000000000000000010 /* Sources */ = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A32270000000000000000005 /* RadarE2ETestHost.swift in Sources */, A32270000000000000000006 /* RadarE2EConfiguration.swift in Sources */, A32270000000000000000035 /* RadarE2ESDK.swift in Sources */, A32270000000000000000037 /* RadarE2EScenario.swift in Sources */, A3227000000000000000003D /* RadarE2ETrackLog.swift in Sources */, ); runOnlyForDeploymentPostprocessing = 0; };
-		A32270000000000000000026 /* Sources */ = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A32270000000000000000021 /* RadarTrackOncePermissionUITests.swift in Sources */, A3227000000000000000003A /* RadarE2EPermissionUITestCase.swift in Sources */, A32270000000000000000039 /* RadarE2EScenario.swift in Sources */, ); runOnlyForDeploymentPostprocessing = 0; };
+		A32270000000000000000026 /* Sources */ = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A32270000000000000000021 /* RadarTrackOncePermissionUITests.swift in Sources */, A3227000000000000000003A /* RadarE2EPermissionUITestCase.swift in Sources */, A32270000000000000000039 /* RadarE2EScenario.swift in Sources */, A32270000000000000000040 /* RadarE2EConfiguration.swift in Sources */, ); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */

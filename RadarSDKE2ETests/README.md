@@ -69,7 +69,7 @@ xcodebuild -project RadarSDK.xcodeproj -scheme RadarSDKE2EPermissionUITests \
 
 ## Run in CI
 
-`.github/workflows/e2e.yml` runs this scheme against staging on an iOS 26.2 simulator:
+`.github/workflows/e2e.yml` runs this scheme against staging on BrowserStack real devices, one each on iOS 15, 16, 17, 26 and 27:
 
 - on a PR with the `run-e2e` label, when the label is added and on each push after that
 - on each push to `master`, after the merge queue merges
@@ -82,6 +82,23 @@ To run it by hand, open the workflow in the Actions tab and choose **Run workflo
 |---|---|
 | `target` | `staging` (default) or `production`. |
 | `server_pr` | Optional. A `radarlabs/server` PR number. The tests run against that PR's preview API, `https://api-server-pr-<n>.use1.radar-staging.com`, with the staging key. Wait for the PR's preview deployment to finish first. Staging only. |
+| `runner` | `browserstack` (default) or `simulator`, which runs on an iOS 26.2 simulator on the CI runner. |
+
+### BrowserStack
+
+The workflow builds the host app and test runner for devices without signing them; BrowserStack re-signs both. `.github/scripts/run-browserstack-e2e.sh` uploads both, starts one BrowserStack build on every device with the fixture location spoofed, and waits for it. The job summary lists each device's result and links to the BrowserStack build. On a fresh launch, a low-accuracy (kilometre) `trackOnce` got either a real coarse fix from BrowserStack's lab, about 5 km accuracy, or no fix at all (`ERROR_LOCATION`). On iOS 16.4 and later, each test sets the fixture as the device location with `XCUIDevice.shared.location`. The job fails unless every device passes.
+
+It reads the BrowserStack App Automate credentials from the `BROWSERSTACK_USERNAME` and `BROWSERSTACK_ACCESS_KEY` repository secrets.
+
+To run it from your Mac, build for devices, then run the script with the four environment variables it lists at the top:
+
+```sh
+xcodebuild -project RadarSDK.xcodeproj -scheme RadarSDKE2EPermissionUITests \
+  -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath .build/e2e \
+  CODE_SIGNING_ALLOWED=NO build-for-testing
+
+.github/scripts/run-browserstack-e2e.sh .build/e2e/Build/Products/Debug-iphoneos
+```
 
 The workflow builds the API URL itself and never takes a key or URL as an input, because inputs are public in this repository. Each target reads its key from a secret:
 
