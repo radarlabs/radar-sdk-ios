@@ -1,5 +1,5 @@
 //
-//  RadarTrackVerifiedIPTests.swift
+//  RadarTrackVerifiedIPRequestTests.swift
 //  RadarSDK
 //
 //  Copyright © 2026 Radar Labs, Inc. All rights reserved.
@@ -34,7 +34,7 @@ private final class IPTrackDelegate: NSObject, RadarDelegate, RadarVerifiedDeleg
     }
 }
 
-final class RadarTrackVerifiedIPTests: XCTestCase {
+final class RadarTrackVerifiedIPRequestTests: XCTestCase {
     private var restore: (() -> Void)?
     private var helper: MainQueueAPIHelperMock!
     private var delegate: IPTrackDelegate!
@@ -47,8 +47,7 @@ final class RadarTrackVerifiedIPTests: XCTestCase {
 
     override func setUp() {
         super.setUp()
-        let client = RadarAPIClient.sharedInstance()
-        let originalHelper = client.apiHelper
+        let state = TrackVerifiedTestState.install()
         let holder = RadarDelegateHolder.sharedInstance()
         let originalDelegate = holder.delegate
         let originalVerifiedDelegate = holder.verifiedDelegate
@@ -58,7 +57,7 @@ final class RadarTrackVerifiedIPTests: XCTestCase {
         let buffer = RadarReplayBuffer.sharedInstance
         let originalReplays = buffer.mutableReplayBuffer
         restore = {
-            client.apiHelper = originalHelper
+            state.restore()
             holder.delegate = originalDelegate
             holder.verifiedDelegate = originalVerifiedDelegate
             buffer.mutableReplayBuffer = originalReplays
@@ -84,7 +83,7 @@ final class RadarTrackVerifiedIPTests: XCTestCase {
 
         helper = MainQueueAPIHelperMock()
         helper.mockStatus = .success
-        client.apiHelper = helper
+        RadarAPIClient.sharedInstance().apiHelper = helper
 
         delegate = IPTrackDelegate()
         holder.delegate = delegate

@@ -30,12 +30,12 @@ extension RadarVerifiedHostOverrideTests {
     func test_trackVerifiedManager_missingFraudSDKLogsPluginError() async throws {
         XCTAssertNil(NSClassFromString("RadarSDKFraud"))
         let client = RadarAPIClient.sharedInstance()
-        let originalHelper = client.apiHelper
+        let state = TrackVerifiedTestState.install()
         let logger = RadarLogger.shared
         let originalDelegate = logger.delegate
         let originalLogLevel = logger.logLevelOverride
         defer {
-            client.apiHelper = originalHelper
+            state.restore()
             logger.setDelegate(originalDelegate)
             logger.logLevelOverride = originalLogLevel
         }
@@ -88,13 +88,9 @@ extension RadarVerifiedHostOverrideTests {
 
     private func assertManagerRejectsPayload(result: [String: Any]?, anonymous: Bool = false) throws {
         let client = RadarAPIClient.sharedInstance()
-        let originalHelper = client.apiHelper
-        let originalAnonymous = RadarSettings.anonymousTrackingEnabled
+        let state = TrackVerifiedTestState.install()
         let originalReplayCount = RadarReplayBuffer.sharedInstance.mutableReplayBuffer.count
-        defer {
-            client.apiHelper = originalHelper
-            RadarSettings.anonymousTrackingEnabled = originalAnonymous
-        }
+        defer { state.restore() }
         RadarSettings.anonymousTrackingEnabled = anonymous
 
         let helper = MainQueueAPIHelperMock()
@@ -130,14 +126,12 @@ extension RadarVerifiedHostOverrideTests {
 
     func test_trackVerifiedManager_collectionSuccessForwardsPayloadAndContext() throws {
         let client = RadarAPIClient.sharedInstance()
-        let originalHelper = client.apiHelper
-        let originalAnonymous = RadarSettings.anonymousTrackingEnabled
+        let state = TrackVerifiedTestState.install()
         let originalProduct = RadarSettings.product
         let buffer = RadarReplayBuffer.sharedInstance
         let originalReplays = buffer.mutableReplayBuffer
         defer {
-            client.apiHelper = originalHelper
-            RadarSettings.anonymousTrackingEnabled = originalAnonymous
+            state.restore()
             RadarSettings.product = originalProduct
             buffer.mutableReplayBuffer = originalReplays
         }
@@ -173,15 +167,7 @@ extension RadarVerifiedHostOverrideTests {
     private func makeVerificationManager(instance: MockCollectingFraudInstance) throws -> ObjCVerificationManager {
         let fraudSDK = try XCTUnwrap(RadarSDKFraud(instance: instance))
         let manager = try XCTUnwrap(ObjCVerificationManager.makeFresh())
-        manager.instance.setValue(
-            TrackVerifiedLocationManagerMock(),
-            forKey: "trackVerifiedLocationManager"
-        )
-
-        let factory: @convention(block) ([String: Any]) -> NSObject = { options in
-            RadarTrackVerifiedRequestPreparer(fraudSDK: fraudSDK, options: options)
-        }
-        manager.instance.setValue(factory as AnyObject, forKey: "trackVerifiedPayloadFactory")
+        manager.inject(locationManager: TrackVerifiedLocationManagerMock(), fraudSDK: fraudSDK)
         return manager
     }
 
@@ -266,17 +252,14 @@ extension RadarVerifiedHostOverrideTests {
 
     func test_trackVerifiedOptions_forwardsReasonAndTransactionId() throws {
         let client = RadarAPIClient.sharedInstance()
-        let originalHelper = client.apiHelper
-        let originalAnonymous = RadarSettings.anonymousTrackingEnabled
+        let state = TrackVerifiedTestState.install()
         let buffer = RadarReplayBuffer.sharedInstance
         let originalReplays = buffer.mutableReplayBuffer
         let manager = try XCTUnwrap(ObjCVerificationManager.shared)
         defer {
-            client.apiHelper = originalHelper
-            RadarSettings.anonymousTrackingEnabled = originalAnonymous
+            state.restore()
             buffer.mutableReplayBuffer = originalReplays
-            manager.instance.setValue(nil, forKey: "trackVerifiedLocationManager")
-            manager.instance.setValue(nil, forKey: "trackVerifiedPayloadFactory")
+            manager.removeInjection()
         }
         RadarSettings.anonymousTrackingEnabled = false
         buffer.mutableReplayBuffer = []
@@ -290,11 +273,7 @@ extension RadarVerifiedHostOverrideTests {
 
         let instance = makeCollectedFraudInstance(result: ["payload": MockFraudEnvelope.payload])
         let fraudSDK = try XCTUnwrap(RadarSDKFraud(instance: instance))
-        manager.instance.setValue(TrackVerifiedLocationManagerMock(), forKey: "trackVerifiedLocationManager")
-        let factory: @convention(block) ([String: Any]) -> NSObject = { options in
-            RadarTrackVerifiedRequestPreparer(fraudSDK: fraudSDK, options: options)
-        }
-        manager.instance.setValue(factory as AnyObject, forKey: "trackVerifiedPayloadFactory")
+        manager.inject(locationManager: TrackVerifiedLocationManagerMock(), fraudSDK: fraudSDK)
 
         let options = RadarTrackVerifiedOptions()
         options.reason = "options reason"

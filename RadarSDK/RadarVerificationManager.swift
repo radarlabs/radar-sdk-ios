@@ -60,7 +60,7 @@ final class RadarVerificationManager: NSObject, @unchecked Sendable {
             apiClient: RadarAPIClient.shared,
             fraudSDK: RadarSDKFraud.shared,
             locationManagerHost: sharedLocationManager,
-            verificationmanagerHost: sharedVerificationManager,
+            verificationManagerHost: sharedVerificationManager,
         )
         sharedVerificationManager?.swiftInstance = instance
         return instance
@@ -96,12 +96,12 @@ final class RadarVerificationManager: NSObject, @unchecked Sendable {
         apiClient: RadarAPIClient,
         fraudSDK: RadarSDKFraud?,
         locationManagerHost: RadarLocationManagerSwiftHost?,
-        verificationmanagerHost: RadarVerificationManagerSwiftHost?
+        verificationManagerHost: RadarVerificationManagerSwiftHost?
     ) {
         self.apiClient = apiClient
         self.fraudSDK = fraudSDK
         self.locationManagerHost = locationManagerHost
-        self.verificationManagerHost = verificationmanagerHost
+        self.verificationManagerHost = verificationManagerHost
     }
 
     public func trackVerified() async -> (RadarStatus, RadarVerifiedLocationToken?) {

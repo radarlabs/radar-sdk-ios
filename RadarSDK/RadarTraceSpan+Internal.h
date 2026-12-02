@@ -123,10 +123,10 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)setVerifiedFailover:(BOOL)failover;
 
 // The verification level the app asked for (radar.verified.requested_level).
-- (void)setVerifiedRequestedLevel:(RadarVerificationLevel)level;
+- (void)setRequestedVerificationLevel:(RadarVerificationLevel)level;
 
 // The check that ran: ip or precise (radar.verified.level). Not set when trackVerified fails before it decides.
-- (void)setVerifiedLevel:(RadarVerificationLevel)level;
+- (void)setVerificationLevel:(RadarVerificationLevel)level;
 
 // Ends this span with the result's status, then calls handler. Returns handler unchanged when this span doesn't
 // record.

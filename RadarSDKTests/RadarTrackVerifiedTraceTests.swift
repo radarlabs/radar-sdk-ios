@@ -47,16 +47,11 @@ final class RadarTrackVerifiedTraceTests: XCTestCase {
     override func setUp() {
         super.setUp()
         harness = TraceTestHarness()
-        let client = RadarAPIClient.sharedInstance()
-        let originalHelper = client.apiHelper
-        let originalKey = RadarSettings.publishableKey
-        let originalAnonymous = RadarSettings.anonymousTrackingEnabled
+        let state = TrackVerifiedTestState.install()
         let originalOptions = RadarUserDefaults.object(forKey: .initializeOptions)
         restoreState = {
-            client.apiHelper = originalHelper
+            state.restore()
             RadarUserDefaults.set(originalOptions, forKey: .initializeOptions)
-            RadarSettings.publishableKey = originalKey
-            RadarSettings.anonymousTrackingEnabled = originalAnonymous
             RadarTraceSpan.defaultManager = .shared
         }
         RadarSettings.publishableKey = "prj_test_pk_radar_sdk_ios"
@@ -224,21 +219,7 @@ final class RadarTrackVerifiedTraceTests: XCTestCase {
         permissions.mockLocationAuthorizationStatus = permission
         let manager = try makeVerificationManager(result: ["payload": MockFraudEnvelope.payload], permissions: permissions)
 
-        // The Objective-C RadarVerificationManager shares its name with a Swift class, so call the level method
-        // through the runtime.
-        typealias TrackVerifiedWithLevel =
-            @convention(c) (
-                NSObject, Selector, Bool, RadarTrackingOptionsDesiredAccuracy, NSString?, NSString?, RadarVerificationLevel, Bool,
-                @escaping @convention(block) (RadarStatus, RadarVerifiedLocationToken?) -> Void
-            ) -> Void
-        let selector = NSSelectorFromString(
-            "trackVerifiedWithBeacons:desiredAccuracy:reason:transactionId:verificationLevel:linkStepUp:completionHandler:")
-        let trackVerified = unsafeBitCast(manager.instance.method(for: selector), to: TrackVerifiedWithLevel.self)
-        await withCheckedContinuation { continuation in
-            trackVerified(manager.instance, selector, false, .medium, nil, nil, level, false) { _, _ in
-                continuation.resume()
-            }
-        }
+        await manager.trackVerified(level: level, linkStepUp: false)
 
         try await harness.manager.flushAndWaitForTesting()
         return harness.spansByName()
@@ -254,11 +235,7 @@ final class RadarTrackVerifiedTraceTests: XCTestCase {
         if let permissions {
             locationManager.permissionsHelper = permissions
         }
-        manager.instance.setValue(locationManager, forKey: "trackVerifiedLocationManager")
-        let factory: @convention(block) ([String: Any]) -> NSObject = { options in
-            RadarTrackVerifiedRequestPreparer(fraudSDK: fraudSDK, options: options)
-        }
-        manager.instance.setValue(factory as AnyObject, forKey: "trackVerifiedPayloadFactory")
+        manager.inject(locationManager: locationManager, fraudSDK: fraudSDK)
         return manager
     }
 

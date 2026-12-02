@@ -17,12 +17,8 @@ final class RadarVerifiedHostOverrideTests: XCTestCase {
 
     override func setUp() {
         super.setUp()
-        let originalAPIHelper = RadarAPIClient.sharedInstance().apiHelper
-        let originalKey = RadarSettings.publishableKey
-        restoreState = {
-            RadarAPIClient.sharedInstance().apiHelper = originalAPIHelper
-            RadarSettings.publishableKey = originalKey
-        }
+        let state = TrackVerifiedTestState.install()
+        restoreState = { state.restore() }
         // Configure authentication without starting asynchronous SDK initialization.
         RadarSettings.publishableKey = "prj_test_pk_radar_sdk_ios"
 
@@ -96,16 +92,7 @@ final class RadarVerifiedHostOverrideTests: XCTestCase {
             replayed: false,
             beacons: nil,
             indoorLocation: nil,
-            verified: true,
-            preparedFraudPayload: nil,
-            expectedCountryCode: nil,
-            expectedStateCode: nil,
-            expectedAddress: nil,
-            reason: nil,
-            transactionId: nil,
-            revealRiskId: nil,
-            useSecondaryVerifiedHost: true
-        ) { _, _, _, _, _, _, _ in
+            verifiedContext: verifiedContext(secondary: true)) { _, _, _, _, _, _, _ in
             exp.fulfill()
         }
         wait(for: [exp], timeout: 1)
@@ -126,16 +113,7 @@ final class RadarVerifiedHostOverrideTests: XCTestCase {
             replayed: false,
             beacons: nil,
             indoorLocation: nil,
-            verified: true,
-            preparedFraudPayload: nil,
-            expectedCountryCode: nil,
-            expectedStateCode: nil,
-            expectedAddress: nil,
-            reason: nil,
-            transactionId: nil,
-            revealRiskId: nil,
-            useSecondaryVerifiedHost: false
-        ) { _, _, _, _, _, _, _ in
+            verifiedContext: verifiedContext(secondary: false)) { _, _, _, _, _, _, _ in
             exp.fulfill()
         }
         wait(for: [exp], timeout: 1)
@@ -154,16 +132,7 @@ final class RadarVerifiedHostOverrideTests: XCTestCase {
             source: .foregroundLocation,
             replayed: false,
             beacons: nil,
-            indoorLocation: nil,
-            verified: false,
-            preparedFraudPayload: nil,
-            expectedCountryCode: nil,
-            expectedStateCode: nil,
-            expectedAddress: nil,
-            reason: nil,
-            transactionId: nil,
-            revealRiskId: nil,
-            useSecondaryVerifiedHost: true
+            indoorLocation: nil
         ) { _, _, _, _, _, _, _ in
             exp.fulfill()
         }
@@ -172,6 +141,12 @@ final class RadarVerifiedHostOverrideTests: XCTestCase {
         let url = apiHelperMock.lastUrl ?? ""
         XCTAssertFalse(url.hasPrefix(RadarSettings.defaultVerifiedHostSecondary), "non-verified track must not use secondary; got \(url)")
         XCTAssertTrue(url.hasPrefix(RadarSettings.DefaultHost), "expected standard host for non-verified track, got \(url)")
+    }
+
+    private func verifiedContext(secondary: Bool) -> RadarVerifiedTrackContext {
+        let context = RadarVerifiedTrackContext()
+        context.useSecondaryVerifiedHost = secondary
+        return context
     }
 
     // MARK: - RadarInitializeOptions roundtrip
