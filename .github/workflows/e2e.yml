@@ -38,11 +38,11 @@ jobs:
       (github.event.pull_request.head.repo.full_name == github.repository &&
        contains(github.event.pull_request.labels.*.name, 'run-e2e') &&
        (github.event.action != 'labeled' || github.event.label.name == 'run-e2e'))
-    # Job-level so skipped runs never enter the group and cancel a live one; keyed by SHA on
-    # master so every merged commit gets its own run, and by run ID for manual runs.
+    # BrowserStack runs wait in one queue, since the plan's parallels fit one build at a time.
+    # Job-level so skipped runs never join it. queue: max rules out cancel-in-progress.
     concurrency:
-      group: e2e-${{ github.event.pull_request.number || (github.event_name == 'workflow_dispatch' && github.run_id) || github.sha }}
-      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+      group: ${{ inputs.runner == 'simulator' && format('e2e-simulator-{0}', github.run_id) || 'e2e-browserstack' }}
+      queue: max
     # Each environment holds its own key. Restrict `production` to master, with required
     # reviewers, so a branch can't read the production key. deployment: false keeps these runs
     # out of the deployments list.
