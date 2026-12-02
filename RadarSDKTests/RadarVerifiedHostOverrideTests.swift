@@ -92,7 +92,8 @@ final class RadarVerifiedHostOverrideTests: XCTestCase {
             replayed: false,
             beacons: nil,
             indoorLocation: nil,
-            verifiedContext: verifiedContext(secondary: true)) { _, _, _, _, _, _, _ in
+            verifiedContext: verifiedContext(secondary: true)
+        ) { _, _, _, _, _, _, _ in
             exp.fulfill()
         }
         wait(for: [exp], timeout: 1)
@@ -113,7 +114,8 @@ final class RadarVerifiedHostOverrideTests: XCTestCase {
             replayed: false,
             beacons: nil,
             indoorLocation: nil,
-            verifiedContext: verifiedContext(secondary: false)) { _, _, _, _, _, _, _ in
+            verifiedContext: verifiedContext(secondary: false)
+        ) { _, _, _, _, _, _, _ in
             exp.fulfill()
         }
         wait(for: [exp], timeout: 1)
