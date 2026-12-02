@@ -27,12 +27,25 @@ extension RadarTraceSpan {
         recordTrackAttributes(desiredAccuracy: desiredAccuracy, beacons: beacons, foreground: foreground)
     }
 
-    private func recordTrackAttributes(desiredAccuracy: RadarTrackingOptionsDesiredAccuracy, beacons: Bool, foreground: Bool?) {
+    /// The location request options of a track: the desired accuracy and whether it asks for beacons. A
+    /// `radar.track_verified` root that can run an IP-only check records them only when a precise check runs.
+    @objc(recordLocationRequestWithDesiredAccuracy:beacons:)
+    func recordLocationRequest(desiredAccuracy: RadarTrackingOptionsDesiredAccuracy, beacons: Bool) {
         recording { span in
             span.setString(RadarTrackingOptions.string(for: desiredAccuracy), forKey: "radar.location.desired_accuracy")
             span.setBool(beacons, forKey: "radar.beacons")
-            span.recordAppContext(foreground: foreground)
         }
+    }
+
+    /// The app context of a `radar.track_verified` root, with the app state the caller already read on the main thread.
+    @objc(recordAppContextWithForeground:)
+    func recordAppContextWithForeground(_ foreground: Bool) {
+        recordAppContext(foreground: foreground)
+    }
+
+    private func recordTrackAttributes(desiredAccuracy: RadarTrackingOptionsDesiredAccuracy, beacons: Bool, foreground: Bool?) {
+        recordLocationRequest(desiredAccuracy: desiredAccuracy, beacons: beacons)
+        recordAppContext(foreground: foreground)
     }
 
     /// App state that changes how long a track takes, for a root that doesn't call `recordTrack`. The app state is only

@@ -16,6 +16,22 @@ extension RadarTraceSpan {
         setBool(failover, forKey: "radar.verified.failover")
     }
 
+    /// The verification level the app asked for. With `ip`, the SDK runs a precise check when it can get a location.
+    @objc(setVerifiedRequestedLevel:)
+    func setVerifiedRequestedLevel(_ level: RadarVerificationLevel) {
+        if let value = level.traceValue {
+            setString(value, forKey: "radar.verified.requested_level")
+        }
+    }
+
+    /// The check that ran: `ip` (no location) or `precise`. Not set when trackVerified() fails before it decides.
+    @objc(setVerifiedLevel:)
+    func setVerifiedLevel(_ level: RadarVerificationLevel) {
+        if let value = level.traceValue {
+            setString(value, forKey: "radar.verified.level")
+        }
+    }
+
     /// Ends this span with the result's status, then calls `handler`. Returns `handler` unchanged when this span
     /// doesn't record, so a nil handler stays nil and untraced calls behave as before.
     @objc(endingTrackVerifiedHandler:)
@@ -42,6 +58,20 @@ extension RadarTraceSpan {
             let incomplete = payload == nil || error != nil
             span.end(status: status == .success && incomplete ? .errorUnknown : status)
             handler(status, payload, error)
+        }
+    }
+}
+
+extension RadarVerificationLevel {
+    /// The same string as the `verificationLevel` request field. `unknown` has none.
+    fileprivate var traceValue: String? {
+        switch self {
+        case .ip:
+            return "ip"
+        case .precise:
+            return "precise"
+        case .unknown:
+            return nil
         }
     }
 }
