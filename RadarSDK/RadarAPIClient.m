@@ -7,6 +7,7 @@
 
 #import "RadarAPIClient.h"
 #import "RadarAPIClient+Internal.h"
+#import "RadarVerifiedTrackContext.h"
 #import "RadarTrackVerifiedRequestPreparer.h"
 
 #import "Radar+Internal.h"
@@ -276,15 +277,7 @@
                    replayed:replayed
                     beacons:beacons
              indoorLocation:indoorLocation
-                   verified:NO
-              preparedFraudPayload:nil
-        expectedCountryCode:nil
-          expectedStateCode:nil
-            expectedAddress:nil
-                     reason:nil
-              transactionId:nil
-               revealRiskId:nil
-   useSecondaryVerifiedHost:NO
+            verifiedContext:nil
                   traceSpan:traceSpan
           completionHandler:completionHandler];
 }
@@ -296,15 +289,7 @@
                  replayed:(BOOL)replayed
                   beacons:(NSArray<RadarBeacon *> *_Nullable)beacons
            indoorLocation:(CLLocation *_Nullable)indoorLocation
-                 verified:(BOOL)verified
-             preparedFraudPayload:(RadarPreparedFraudPayloadWrapper * _Nullable)preparedFraudPayload
-      expectedCountryCode:(NSString * _Nullable)expectedCountryCode
-        expectedStateCode:(NSString * _Nullable)expectedStateCode
-          expectedAddress:(NSString *_Nullable)expectedAddress
-                   reason:(NSString * _Nullable)reason
-            transactionId:(NSString * _Nullable)transactionId
-             revealRiskId:(NSString * _Nullable)revealRiskId
- useSecondaryVerifiedHost:(BOOL)useSecondaryVerifiedHost
+          verifiedContext:(RadarVerifiedTrackContext *_Nullable)verifiedContext
         completionHandler:(RadarTrackAPICompletionHandler _Nonnull)completionHandler {
     [self trackWithLocation:location
                     stopped:stopped
@@ -313,15 +298,7 @@
                    replayed:replayed
                     beacons:beacons
              indoorLocation:indoorLocation
-                   verified:verified
-       preparedFraudPayload:preparedFraudPayload
-        expectedCountryCode:expectedCountryCode
-          expectedStateCode:expectedStateCode
-            expectedAddress:expectedAddress
-                     reason:reason
-              transactionId:transactionId
-               revealRiskId:revealRiskId
-   useSecondaryVerifiedHost:useSecondaryVerifiedHost
+            verifiedContext:verifiedContext
                   traceSpan:nil
           completionHandler:completionHandler];
 }
@@ -333,55 +310,7 @@
                  replayed:(BOOL)replayed
                   beacons:(NSArray<RadarBeacon *> *_Nullable)beacons
            indoorLocation:(CLLocation *_Nullable)indoorLocation
-                 verified:(BOOL)verified
-     preparedFraudPayload:(RadarPreparedFraudPayloadWrapper *_Nullable)preparedFraudPayload
-      expectedCountryCode:(NSString *_Nullable)expectedCountryCode
-        expectedStateCode:(NSString *_Nullable)expectedStateCode
-          expectedAddress:(NSString *_Nullable)expectedAddress
-                   reason:(NSString *_Nullable)reason
-            transactionId:(NSString *_Nullable)transactionId
-             revealRiskId:(NSString *_Nullable)revealRiskId
- useSecondaryVerifiedHost:(BOOL)useSecondaryVerifiedHost
-                traceSpan:(RadarTraceSpan *_Nullable)traceSpan
-        completionHandler:(RadarTrackAPICompletionHandler _Nonnull)completionHandler {
-    [self trackWithLocation:location
-                    stopped:stopped
-                 foreground:foreground
-                     source:source
-                   replayed:replayed
-                    beacons:beacons
-             indoorLocation:indoorLocation
-                   verified:verified
-       preparedFraudPayload:preparedFraudPayload
-        expectedCountryCode:expectedCountryCode
-          expectedStateCode:expectedStateCode
-            expectedAddress:expectedAddress
-                     reason:reason
-              transactionId:transactionId
-               revealRiskId:revealRiskId
-            previousCheckId:nil
-   useSecondaryVerifiedHost:useSecondaryVerifiedHost
-                  traceSpan:traceSpan
-          completionHandler:completionHandler];
-}
-
-- (void)trackWithLocation:(CLLocation *_Nonnull)location
-                  stopped:(BOOL)stopped
-               foreground:(BOOL)foreground
-                   source:(RadarLocationSource)source
-                 replayed:(BOOL)replayed
-                  beacons:(NSArray<RadarBeacon *> *_Nullable)beacons
-           indoorLocation:(CLLocation *_Nullable)indoorLocation
-                 verified:(BOOL)verified
-     preparedFraudPayload:(RadarPreparedFraudPayloadWrapper *_Nullable)preparedFraudPayload
-      expectedCountryCode:(NSString *_Nullable)expectedCountryCode
-        expectedStateCode:(NSString *_Nullable)expectedStateCode
-          expectedAddress:(NSString *_Nullable)expectedAddress
-                   reason:(NSString *_Nullable)reason
-            transactionId:(NSString *_Nullable)transactionId
-             revealRiskId:(NSString *_Nullable)revealRiskId
-          previousCheckId:(NSString *_Nullable)previousCheckId
- useSecondaryVerifiedHost:(BOOL)useSecondaryVerifiedHost
+          verifiedContext:(RadarVerifiedTrackContext *_Nullable)verifiedContext
                 traceSpan:(RadarTraceSpan *_Nullable)traceSpan
         completionHandler:(RadarTrackAPICompletionHandler _Nonnull)completionHandler {
     [self trackInternalWithLocation:location
@@ -391,55 +320,21 @@
                            replayed:replayed
                             beacons:beacons
                      indoorLocation:indoorLocation
-                           verified:verified
-               preparedFraudPayload:preparedFraudPayload
-                expectedCountryCode:expectedCountryCode
-                  expectedStateCode:expectedStateCode
-                    expectedAddress:expectedAddress
-                             reason:reason
-                      transactionId:transactionId
-                       revealRiskId:revealRiskId
-                    previousCheckId:previousCheckId
-           useSecondaryVerifiedHost:useSecondaryVerifiedHost
+                    verifiedContext:verifiedContext
                           traceSpan:traceSpan
                   completionHandler:completionHandler];
 }
 
 - (void)trackIPWithStopped:(BOOL)stopped
                 foreground:(BOOL)foreground
-      preparedFraudPayload:(RadarPreparedFraudPayloadWrapper *_Nullable)preparedFraudPayload
-       expectedCountryCode:(NSString *_Nullable)expectedCountryCode
-         expectedStateCode:(NSString *_Nullable)expectedStateCode
-           expectedAddress:(NSString *_Nullable)expectedAddress
-                    reason:(NSString *_Nullable)reason
-             transactionId:(NSString *_Nullable)transactionId
-              revealRiskId:(NSString *_Nullable)revealRiskId
-  useSecondaryVerifiedHost:(BOOL)useSecondaryVerifiedHost
+           verifiedContext:(RadarVerifiedTrackContext *_Nonnull)verifiedContext
          completionHandler:(RadarTrackAPICompletionHandler _Nonnull)completionHandler {
-    [self trackIPWithStopped:stopped
-                  foreground:foreground
-        preparedFraudPayload:preparedFraudPayload
-         expectedCountryCode:expectedCountryCode
-           expectedStateCode:expectedStateCode
-             expectedAddress:expectedAddress
-                      reason:reason
-               transactionId:transactionId
-                revealRiskId:revealRiskId
-    useSecondaryVerifiedHost:useSecondaryVerifiedHost
-                   traceSpan:nil
-           completionHandler:completionHandler];
+    [self trackIPWithStopped:stopped foreground:foreground verifiedContext:verifiedContext traceSpan:nil completionHandler:completionHandler];
 }
 
 - (void)trackIPWithStopped:(BOOL)stopped
                 foreground:(BOOL)foreground
-      preparedFraudPayload:(RadarPreparedFraudPayloadWrapper *_Nullable)preparedFraudPayload
-       expectedCountryCode:(NSString *_Nullable)expectedCountryCode
-         expectedStateCode:(NSString *_Nullable)expectedStateCode
-           expectedAddress:(NSString *_Nullable)expectedAddress
-                    reason:(NSString *_Nullable)reason
-             transactionId:(NSString *_Nullable)transactionId
-              revealRiskId:(NSString *_Nullable)revealRiskId
-  useSecondaryVerifiedHost:(BOOL)useSecondaryVerifiedHost
+           verifiedContext:(RadarVerifiedTrackContext *_Nonnull)verifiedContext
                  traceSpan:(RadarTraceSpan *_Nullable)traceSpan
          completionHandler:(RadarTrackAPICompletionHandler _Nonnull)completionHandler {
     // A foreground source also keeps the request out of the track batch.
@@ -450,17 +345,7 @@
                            replayed:NO
                             beacons:nil
                      indoorLocation:nil
-                           verified:YES
-               preparedFraudPayload:preparedFraudPayload
-                expectedCountryCode:expectedCountryCode
-                  expectedStateCode:expectedStateCode
-                    expectedAddress:expectedAddress
-                             reason:reason
-                      transactionId:transactionId
-                       revealRiskId:revealRiskId
-                    // An IP-only check never links to an earlier check.
-                    previousCheckId:nil
-           useSecondaryVerifiedHost:useSecondaryVerifiedHost
+                    verifiedContext:verifiedContext
                           traceSpan:traceSpan
                   completionHandler:completionHandler];
 }
@@ -473,16 +358,7 @@
                          replayed:(BOOL)replayed
                           beacons:(NSArray<RadarBeacon *> *_Nullable)beacons
                    indoorLocation:(CLLocation *_Nullable)indoorLocation
-                         verified:(BOOL)verified
-             preparedFraudPayload:(RadarPreparedFraudPayloadWrapper *_Nullable)preparedFraudPayload
-              expectedCountryCode:(NSString *_Nullable)expectedCountryCode
-                expectedStateCode:(NSString *_Nullable)expectedStateCode
-                  expectedAddress:(NSString *_Nullable)expectedAddress
-                           reason:(NSString *_Nullable)reason
-                    transactionId:(NSString *_Nullable)transactionId
-                     revealRiskId:(NSString *_Nullable)revealRiskId
-                  previousCheckId:(NSString *_Nullable)previousCheckId
-         useSecondaryVerifiedHost:(BOOL)useSecondaryVerifiedHost
+                  verifiedContext:(RadarVerifiedTrackContext *_Nullable)verifiedContext
                         traceSpan:(RadarTraceSpan *_Nullable)traceSpan
                 completionHandler:(RadarTrackAPICompletionHandler _Nonnull)completionHandler {
     NSString *publishableKey = [RadarSettings publishableKey];
@@ -580,30 +456,10 @@
     BOOL usingRemoteTrackingOptions = RadarSettings.tracking && RadarSettings.remoteTrackingOptions;
     params[@"usingRemoteTrackingOptions"] = @(usingRemoteTrackingOptions);
 
+    BOOL verified = verifiedContext != nil;
     params[@"verified"] = @(verified);
-    if (verified) {
-        if (expectedCountryCode) {
-            params[@"expectedCountryCode"] = expectedCountryCode;
-        }
-        if (expectedStateCode) {
-            params[@"expectedStateCode"] = expectedStateCode;
-        }
-        if (expectedAddress) {
-            params[@"expectedAddress"] = expectedAddress;
-        }
-        if (reason) {
-            params[@"reason"] = reason;
-        }
-        if (transactionId) {
-            params[@"transactionId"] = transactionId;
-        }
-        if (revealRiskId) {
-            params[@"revealRiskId"] = revealRiskId;
-        }
-        // The IP-only check that asked for this precise check (step-up). The server has not confirmed the name yet.
-        if (previousCheckId) {
-            params[@"previousCheckId"] = previousCheckId;
-        }
+    if (verifiedContext) {
+        [self addVerifiedParams:params verifiedContext:verifiedContext];
     }
 
     params[@"appId"] = [[NSBundle mainBundle] bundleIdentifier];
@@ -654,19 +510,43 @@
 
         [[RadarAPIClient sharedInstance] makeTrackRequestWithParams:params
                                                          sessionId:sessionId
-                                            preparedFraudPayload:preparedFraudPayload
+                                                   verifiedContext:verifiedContext
                                                             options:options
                                                             stopped:stopped
                                                         location:location
                                                             source:source
-                                                        verified:verified
-                                          useSecondaryVerifiedHost:useSecondaryVerifiedHost
                                                     publishableKey:publishableKey
                                             notificationsRemaining:notificationsRemaining
                                             locationMetadata:locationMetadata
                                                          traceSpan:traceSpan
                                                 completionHandler:completionHandler];
     }];
+}
+
+// Writes the verified fields of a track request.
+- (void)addVerifiedParams:(NSMutableDictionary *)params verifiedContext:(RadarVerifiedTrackContext *)verifiedContext {
+    if (verifiedContext.expectedCountryCode) {
+        params[@"expectedCountryCode"] = verifiedContext.expectedCountryCode;
+    }
+    if (verifiedContext.expectedStateCode) {
+        params[@"expectedStateCode"] = verifiedContext.expectedStateCode;
+    }
+    if (verifiedContext.expectedAddress) {
+        params[@"expectedAddress"] = verifiedContext.expectedAddress;
+    }
+    if (verifiedContext.reason) {
+        params[@"reason"] = verifiedContext.reason;
+    }
+    if (verifiedContext.transactionId) {
+        params[@"transactionId"] = verifiedContext.transactionId;
+    }
+    if (verifiedContext.revealRiskId) {
+        params[@"revealRiskId"] = verifiedContext.revealRiskId;
+    }
+    // The IP-only check that asked for this precise check (step-up). The server has not confirmed the name yet.
+    if (verifiedContext.previousCheckId) {
+        params[@"previousCheckId"] = verifiedContext.previousCheckId;
+    }
 }
 
 // Writes the device location fields of a track request. An IP-only request has none of them.
@@ -758,6 +638,18 @@
     }
 }
 
+// The tracking options from the offline location after a failed track, or nil. Only with useOfflineRTOUpdates.
++ (RadarConfig *_Nullable)offlineConfigAfterTrackFailureAtLocation:(CLLocation *_Nullable)location {
+    if (![RadarSettings sdkConfiguration].useOfflineRTOUpdates) {
+        return nil;
+    }
+    RadarTrackingOptions *offlineOptions = [RadarOfflineEventManager updateTrackingOptionsFor:location];
+    if (!offlineOptions) {
+        return nil;
+    }
+    return [RadarConfig fromDictionary:@{@"meta": @{@"trackingOptions": [offlineOptions dictionaryValue]}}];
+}
+
 // Sends status to the delegate as a failure, then completes the track request with it.
 - (void)failTrack:(RadarStatus)status completionHandler:(RadarTrackAPICompletionHandler _Nonnull)completionHandler {
     [[RadarDelegateHolder sharedInstance] didFailWithStatus:status];
@@ -788,19 +680,19 @@
 
 - (void)makeTrackRequestWithParams:(NSDictionary *)params
                          sessionId:(NSString *_Nullable)sessionId
-            preparedFraudPayload:(RadarPreparedFraudPayloadWrapper *_Nullable)preparedFraudPayload
+                   verifiedContext:(RadarVerifiedTrackContext *_Nullable)verifiedContext
                         options:(RadarTrackingOptions *)options
                         stopped:(BOOL)stopped
                         location:(CLLocation *_Nullable)location
                         source:(RadarLocationSource)source
-                        verified:(BOOL)verified
-        useSecondaryVerifiedHost:(BOOL)useSecondaryVerifiedHost
                 publishableKey:(NSString *)publishableKey
                 notificationsRemaining:(NSArray *)notificationsRemaining
                 locationMetadata:(NSDictionary *)locationMetadata
                        traceSpan:(RadarTraceSpan *_Nullable)traceSpan
             completionHandler:(RadarTrackAPICompletionHandler)completionHandler {
     
+    BOOL verified = verifiedContext != nil;
+    RadarPreparedFraudPayloadWrapper *preparedFraudPayload = verifiedContext.preparedFraudPayload;
     BOOL batchingEnabled = (options.batchSize > 0 || options.batchInterval > 0);
 
     if (batchingEnabled && source != RadarLocationSourceManualLocation && source != RadarLocationSourceForegroundLocation) {
@@ -821,7 +713,7 @@
         return;
     }
 
-    NSString *host = verified ? (useSecondaryVerifiedHost ? [RadarSettings defaultVerifiedHostSecondary] : [RadarSettings verifiedHost]) : [RadarSettings host];
+    NSString *host = verified ? (verifiedContext.useSecondaryVerifiedHost ? [RadarSettings defaultVerifiedHostSecondary] : [RadarSettings verifiedHost]) : [RadarSettings host];
     NSString *url = [NSString stringWithFormat:@"%@/v1/track", host];
     url = [url stringByAddingPercentEncodingWithAllowedCharacters:[NSCharacterSet URLQueryAllowedCharacterSet]];
 
@@ -844,16 +736,7 @@
                 // Generate offline events on track failure (gated internally by offlineEventGenerationEnabled)
                 [RadarOfflineEventManager handleTrackFailure:location];
                 
-                // Update tracking options from offline location (only if useOfflineRTOUpdates)
-                RadarConfig *offlineConfig = nil;
-                if ([RadarSettings sdkConfiguration].useOfflineRTOUpdates) {
-                    RadarTrackingOptions *offlineOptions = [RadarOfflineEventManager updateTrackingOptionsFor:location];
-                    if (offlineOptions) {
-                        offlineConfig = [RadarConfig fromDictionary:@{@"meta": @{@"trackingOptions": [offlineOptions dictionaryValue]}}];
-                    }
-                }
-                
-                completionHandler(status, nil, nil, nil, nil, offlineConfig, nil);
+                completionHandler(status, nil, nil, nil, nil, [RadarAPIClient offlineConfigAfterTrackFailureAtLocation:location], nil);
             } else {
                 [[RadarLogger sharedInstance] logWithLevel:RadarLogLevelDebug message:[NSString stringWithFormat:@"Successfully flushed replays"]];
                 [RadarState.shared setLastFailedStoppedLocation:nil];
@@ -903,16 +786,7 @@
                                 // Generate offline events on track failure (gated internally by offlineEventGenerationEnabled)
                                 [RadarOfflineEventManager handleTrackFailure:location];
 
-                                // Update tracking options from offline location (only if useOfflineRTOUpdates)
-                                RadarConfig *offlineConfig = nil;
-                                if ([RadarSettings sdkConfiguration].useOfflineRTOUpdates) {
-                                    RadarTrackingOptions *offlineOptions = [RadarOfflineEventManager updateTrackingOptionsFor:location];
-                                    if (offlineOptions) {
-                                        offlineConfig = [RadarConfig fromDictionary:@{@"meta": @{@"trackingOptions": [offlineOptions dictionaryValue]}}];
-                                    }
-                                }
-                                
-                                return completionHandler(status, nil, nil, nil, nil, offlineConfig, nil);
+                                return completionHandler(status, nil, nil, nil, nil, [RadarAPIClient offlineConfigAfterTrackFailureAtLocation:location], nil);
                             }
             
                             [[RadarReplayBuffer sharedInstance] clearBuffer];
@@ -1050,9 +924,7 @@
 
                                 [RadarSettings setUserDebug:user.debug];
 
-                                if (location) {
-                                    [[RadarDelegateHolder sharedInstance] didUpdateLocation:location user:user];
-                                }
+                                [[RadarDelegateHolder sharedInstance] didUpdateLocation:location user:user];
 
                                 if (events.count) {
                                     [[RadarDelegateHolder sharedInstance] didReceiveEvents:events user:user];

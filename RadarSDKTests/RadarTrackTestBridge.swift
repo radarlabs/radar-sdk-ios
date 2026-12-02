@@ -28,19 +28,15 @@ enum RadarTrackTestBridge {
     ) {
         let callback = TrackCompletion(completion)
         let client = RadarAPIClient.sharedInstance()
-        let payload = payload as? RadarPreparedFraudPayloadWrapper
+        let context = RadarVerifiedTrackContext()
+        context.preparedFraudPayload = payload as? RadarPreparedFraudPayloadWrapper
+        context.reason = reason
+        context.useSecondaryVerifiedHost = secondary
         guard let location else {
             client.trackIP(
                 withStopped: false,
                 foreground: true,
-                preparedFraudPayload: payload,
-                expectedCountryCode: nil,
-                expectedStateCode: nil,
-                expectedAddress: nil,
-                reason: reason,
-                transactionId: nil,
-                revealRiskId: nil,
-                useSecondaryVerifiedHost: secondary,
+                verifiedContext: context,
                 completionHandler: { callback.invoke($0, $1, $2, $3, $4, $5, $6) }
             )
             return
@@ -53,15 +49,7 @@ enum RadarTrackTestBridge {
             replayed: false,
             beacons: nil,
             indoorLocation: nil,
-            verified: verified,
-            preparedFraudPayload: payload,
-            expectedCountryCode: nil,
-            expectedStateCode: nil,
-            expectedAddress: nil,
-            reason: reason,
-            transactionId: nil,
-            revealRiskId: nil,
-            useSecondaryVerifiedHost: secondary,
+            verifiedContext: verified ? context : nil,
             completionHandler: { callback.invoke($0, $1, $2, $3, $4, $5, $6) }
         )
     }

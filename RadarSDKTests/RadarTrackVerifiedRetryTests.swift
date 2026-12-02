@@ -99,7 +99,7 @@ extension RadarVerifiedHostOverrideTests {
     ) throws {
         try withIsolatedReplayState {
             let client = RadarAPIClient.sharedInstance()
-            let originalHelper = client.apiHelper
+            let state = TrackVerifiedTestState.install()
             TrackRetryProtocol.state.reset(failures: failures)
             let configuration = URLSessionConfiguration.ephemeral
             configuration.protocolClasses = [TrackRetryProtocol.self]
@@ -108,7 +108,7 @@ extension RadarVerifiedHostOverrideTests {
             helper.setValue(session, forKey: "standardSession")
             client.apiHelper = helper
             defer {
-                client.apiHelper = originalHelper
+                state.restore()
                 session.invalidateAndCancel()
                 TrackRetryProtocol.state.reset(failures: [])
             }

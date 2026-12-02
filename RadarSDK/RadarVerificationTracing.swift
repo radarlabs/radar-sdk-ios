@@ -17,16 +17,16 @@ extension RadarTraceSpan {
     }
 
     /// The verification level the app asked for. With `ip`, the SDK runs a precise check when it can get a location.
-    @objc(setVerifiedRequestedLevel:)
-    func setVerifiedRequestedLevel(_ level: RadarVerificationLevel) {
+    @objc(setRequestedVerificationLevel:)
+    func setRequestedVerificationLevel(_ level: RadarVerificationLevel) {
         if let value = level.traceValue {
             setString(value, forKey: "radar.verified.requested_level")
         }
     }
 
     /// The check that ran: `ip` (no location) or `precise`. Not set when trackVerified() fails before it decides.
-    @objc(setVerifiedLevel:)
-    func setVerifiedLevel(_ level: RadarVerificationLevel) {
+    @objc(setVerificationLevel:)
+    func setVerificationLevel(_ level: RadarVerificationLevel) {
         if let value = level.traceValue {
             setString(value, forKey: "radar.verified.level")
         }

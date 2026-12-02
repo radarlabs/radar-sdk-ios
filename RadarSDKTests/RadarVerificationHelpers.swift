@@ -170,7 +170,7 @@ enum RadarVerificationManagerSwiftTestHelpers {
             apiClient: RadarAPIClient.shared,
             fraudSDK: RadarSDKFraud.shared,
             locationManagerHost: nil as RadarLocationManagerSwiftHost?,
-            verificationmanagerHost: host
+            verificationManagerHost: host
         )
     }
 
