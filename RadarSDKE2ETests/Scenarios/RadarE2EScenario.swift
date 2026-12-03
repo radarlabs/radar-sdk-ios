@@ -51,7 +51,7 @@ enum RadarE2ETrackingPreset: String, Codable {
 enum RadarE2ETrackingScript: String, Codable {
     /// Tracks until the app ends.
     case keepTracking
-    /// Calls `stopTracking` once, right after the first track's response is logged, and keeps reporting.
+    /// Calls `stopTracking` once, when a track has a response and the app monitors a region of the SDK's, and keeps reporting.
     case stopAfterFirstTrack
 }
 
@@ -82,6 +82,8 @@ struct RadarE2EResult: Codable {
     var elapsed: Double?
     /// The SDK config's `useSwiftLocationManager`, which tells which location manager the run exercised. Set for tracking scenarios.
     var useSwiftLocationManager: Bool?
+    /// What the host had logged and monitored when `stopAfterFirstTrack` called `stopTracking`. Nil until then.
+    var stoppedWith: StoppedWith?
 
     /// One logged track exchange: the request the SDK sent and the status of its response.
     struct Track: Codable {
@@ -92,6 +94,12 @@ struct RadarE2EResult: Codable {
         let longitude: Double?
         /// Nil until the SDK logs the response.
         let statusCode: Int?
+    }
+
+    /// The track requests and regions at the moment the host called `stopTracking`.
+    struct StoppedWith: Codable {
+        let trackRequestCount: Int
+        let regions: [Region]
     }
 
     /// One region the app monitors. The center and radius are nil for a region that isn't circular, such as a beacon region.

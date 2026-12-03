@@ -37,6 +37,7 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
     private var trackLog: RadarE2ETrackLog
     private let regionMonitor = CLLocationManager()
     private var firstFailureStatus: RadarStatus?
+    private var stoppedWith: RadarE2EResult.StoppedWith?
 
     /// With `resume`, keeps the settings, regions and user ID an earlier run left, so the SDK starts tracking again by itself. Throws when that run left no user ID.
     /// Without it, throws when regions from an earlier run are still monitored after 10 s.
@@ -256,11 +257,10 @@ extension RadarE2ESDK {
             guard configArrived else { return .failed("The SDK config never arrived.") }
             Radar.startTracking(trackingOptions: options)
         }
-        var hasStopped = false
         while !Task.isCancelled {
-            if !hasStopped, shouldStop(for: form.script) {
+            if stoppedWith == nil, shouldStop(for: form.script) {
+                stoppedWith = RadarE2EResult.StoppedWith(trackRequestCount: trackLog.exchanges.count, regions: monitoredRegions())
                 Radar.stopTracking()
-                hasStopped = true
             }
             progress(trackingResult(requestedOptions: options, startedAt: startedAt))
             try? await Task.sleep(nanoseconds: NSEC_PER_SEC)
@@ -281,7 +281,8 @@ extension RadarE2ESDK {
     private func shouldStop(for script: RadarE2ETrackingScript) -> Bool {
         switch script {
         case .keepTracking: false
-        case .stopAfterFirstTrack: trackLog.exchanges.contains { $0.statusCode != nil }
+        case .stopAfterFirstTrack:
+            trackLog.exchanges.contains { $0.statusCode != nil } && regionMonitor.monitoredRegions.contains { $0.identifier.hasPrefix("radar_") }
         }
     }
 
@@ -297,8 +298,9 @@ extension RadarE2ESDK {
         return RadarE2EResult(
             status: firstFailureStatus.map(Radar.stringForStatus) ?? "SUCCESS", userIdMatches: tracks.allSatisfy(\.userIdMatches), foreground: nil, source: nil, trackRequestCount: tracks.count,
             failure: ranWithOtherOptions ? "Tracking used options other than the requested preset: the project returned remote tracking options." : nil,
-            isTracking: isTracking, tracks: tracks, regions: regionMonitor.monitoredRegions.map(Self.region),
-            elapsed: ProcessInfo.processInfo.systemUptime - startedAt, useSwiftLocationManager: RadarSettings.sdkConfiguration?.useSwiftLocationManager)
+            isTracking: isTracking, tracks: tracks, regions: monitoredRegions(),
+            elapsed: ProcessInfo.processInfo.systemUptime - startedAt, useSwiftLocationManager: RadarSettings.sdkConfiguration?.useSwiftLocationManager,
+            stoppedWith: stoppedWith)
     }
 
     private static func trackingOptions(for form: RadarE2ETrackingForm) -> RadarTrackingOptions {
@@ -313,9 +315,11 @@ extension RadarE2ESDK {
         return options
     }
 
-    private static func region(_ region: CLRegion) -> RadarE2EResult.Region {
-        let circle = region as? CLCircularRegion
-        return RadarE2EResult.Region(
-            identifier: region.identifier, latitude: circle?.center.latitude, longitude: circle?.center.longitude, radius: circle?.radius)
+    private func monitoredRegions() -> [RadarE2EResult.Region] {
+        regionMonitor.monitoredRegions.map { region in
+            let circle = region as? CLCircularRegion
+            return RadarE2EResult.Region(
+                identifier: region.identifier, latitude: circle?.center.latitude, longitude: circle?.center.longitude, radius: circle?.radius)
+        }
     }
 }

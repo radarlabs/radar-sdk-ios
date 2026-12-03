@@ -5,7 +5,13 @@ private extension RadarE2EResult {
     /// The tracks whose server response the host has logged.
     var respondedTracks: [Track] { (tracks ?? []).filter { $0.statusCode != nil } }
     /// The regions the SDK's bubble geofence made.
-    var bubbleRegions: [Region] { (regions ?? []).filter { $0.identifier.hasPrefix("radar_bubble_") } }
+    var bubbleRegions: [Region] { (regions ?? []).bubbles }
+}
+
+private extension [RadarE2EResult.Region] {
+    var bubbles: [Element] { filter { $0.identifier.hasPrefix("radar_bubble_") } }
+    /// Every region the SDK registers: its bubble, synced geofences and beacons.
+    var sdkRegions: [Element] { filter { $0.identifier.hasPrefix("radar_") } }
 }
 
 final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
@@ -99,18 +105,21 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
 
     func testStopTrackingStopsTracks() throws {
         let host = try launchTracking(
-            RadarE2ETrackingForm(preset: .continuous, script: .stopAfterFirstTrack), request: .whenInUse, answers: [.allowWhileUsing])
+            RadarE2ETrackingForm(preset: .responsive, script: .stopAfterFirstTrack, movingUpdateInterval: 30), request: .always,
+            answers: [.allowWhileUsing, .changeToAlwaysAllow])
 
         let stopped = try XCTUnwrap(
-            try result(of: host, within: Self.firstTrackTimeout) {
-                !$0.respondedTracks.isEmpty && $0.isTracking == false && $0.regions?.isEmpty == true
-            },
-            "Tracking did not stop, with its regions cleared, within \(Self.firstTrackTimeout) s.")
+            try result(of: host, within: Self.firstTrackTimeout) { $0.stoppedWith != nil },
+            "stopTracking was not called within \(Self.firstTrackTimeout) s: no track got a response while a region was monitored.")
+        let atStop = try XCTUnwrap(stopped.stoppedWith)
+        XCTAssertEqual(stopped.respondedTracks.first?.statusCode, 200)
+        XCTAssertFalse(atStop.regions.bubbles.isEmpty, "No bubble geofence was monitored when stopTracking was called.")
 
         let later = try laterResult(of: host, after: stopped, seconds: Self.quietWindow)
-        XCTAssertEqual(later.trackRequestCount, stopped.trackRequestCount, "A track was sent within \(Self.quietWindow) s after stopTracking.")
         XCTAssertEqual(later.isTracking, false)
-        XCTAssertEqual(later.regions?.isEmpty, true)
+        XCTAssertTrue(try XCTUnwrap(later.regions).sdkRegions.isEmpty, "A region of the SDK's was still monitored \(Self.quietWindow) s after stopTracking.")
+        XCTAssertEqual(later.trackRequestCount, atStop.trackRequestCount, "A track was sent within \(Self.quietWindow) s after stopTracking.")
+        XCTAssertNil(later.failure)
     }
 
     func testStartTrackingResponsiveWithAlwaysSetsBubbleGeofence() throws {
