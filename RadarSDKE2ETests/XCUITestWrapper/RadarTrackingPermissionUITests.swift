@@ -13,6 +13,10 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
     private static let secondTrackTimeout: TimeInterval = 90
     /// One more 30 s tick after the device moves, plus margin for the fix and the round trip.
     private static let trackAfterMoveTimeout: TimeInterval = 45
+    /// More than one 30 s interval: a timer that still ran would send a track in it.
+    private static let quietWindow: TimeInterval = 45
+    /// The host publishes about once a second.
+    private static let snapshotTimeout: TimeInterval = 5
     private static let fixtureTolerance: CLLocationDistance = 100
     /// About 500 m north of the fixture.
     private static let movedLocation = CLLocation(latitude: 40.78832, longitude: -73.97536)
@@ -75,5 +79,24 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
         XCTAssertLessThan(
             distance(of: track, from: Self.movedLocation), Self.fixtureTolerance,
             "The track after the move was at \(String(describing: track.latitude)), \(String(describing: track.longitude)), more than 100 m from the moved location.")
+    }
+
+    func testStopTrackingStopsTracks() throws {
+        let host = try launchTracking(
+            RadarE2ETrackingForm(preset: .continuous, script: .stopAfterFirstTrack), request: .whenInUse, answers: [.allowWhileUsing])
+
+        let stopped = try XCTUnwrap(
+            try result(of: host, within: Self.firstTrackTimeout) {
+                !$0.respondedTracks.isEmpty && $0.isTracking == false && $0.regions?.isEmpty == true
+            },
+            "Tracking did not stop, with its regions cleared, within \(Self.firstTrackTimeout) s.")
+        let tracksAtStop = stopped.trackRequestCount
+
+        XCTAssertNil(
+            try result(of: host, within: Self.quietWindow) { $0.trackRequestCount > tracksAtStop },
+            "A track was sent within \(Self.quietWindow) s after stopTracking.")
+        let final = try XCTUnwrap(try result(of: host, within: Self.snapshotTimeout) { _ in true })
+        XCTAssertEqual(final.isTracking, false)
+        XCTAssertEqual(final.regions?.isEmpty, true)
     }
 }

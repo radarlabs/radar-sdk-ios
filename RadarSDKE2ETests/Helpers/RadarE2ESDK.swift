@@ -222,11 +222,23 @@ extension RadarE2ESDK {
     private func track(_ form: RadarE2ETrackingForm, progress: (RadarE2EResult) -> Void) async -> RadarE2EResult {
         let options = Self.trackingOptions(for: form.preset)
         Radar.startTracking(trackingOptions: options)
+        var hasStopped = false
         while !Task.isCancelled {
+            if !hasStopped, shouldStop(for: form.script) {
+                Radar.stopTracking()
+                hasStopped = true
+            }
             progress(trackingResult(requestedOptions: options))
             try? await Task.sleep(nanoseconds: NSEC_PER_SEC)
         }
         return trackingResult(requestedOptions: options)
+    }
+
+    private func shouldStop(for script: RadarE2ETrackingScript) -> Bool {
+        switch script {
+        case .keepTracking: false
+        case .stopAfterFirstTrack: trackLog.exchanges.contains { $0.statusCode != nil }
+        }
     }
 
     /// What the SDK has sent and monitors so far. `failure` names a harness precondition that broke.

@@ -46,6 +46,8 @@ enum RadarE2ETrackingPreset: String, Codable {
 enum RadarE2ETrackingScript: String, Codable {
     /// Tracks until the app ends.
     case keepTracking
+    /// Calls `stopTracking` once, right after the first track's response is logged, and keeps reporting.
+    case stopAfterFirstTrack
 }
 
 /// The location permission the host app requests before it runs a scenario.
