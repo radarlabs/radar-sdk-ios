@@ -63,6 +63,15 @@ jobs:
           token: ${{ secrets.SUBMODULESTOKEN }}
           persist-credentials: false
 
+      # BrowserStack and Testmo share this name. BrowserStack turns '#' and parentheses into spaces.
+      - name: Name the run
+        env:
+          PROD_TAG: ${{ inputs.target == 'production' && '[PROD] ' || '' }}
+          RUN_REF: ${{ github.event.pull_request.number && format('PR {0}', github.event.pull_request.number) || github.ref_name }}
+          # On a PR, github.sha is the merge commit, which isn't on the branch.
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: echo "RUN_NAME=iOS SDK E2E ${PROD_TAG}[$RUN_REF] [${COMMIT:0:7}]" >> "$GITHUB_ENV"
+
       - name: Use Xcode 26.3
         run: sudo xcode-select -switch /Applications/Xcode_26.3.app
 
@@ -163,7 +172,7 @@ jobs:
           BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
           RADAR_E2E_BASE_URL: ${{ steps.target.outputs.base_url }}
           RADAR_E2E_PUBLISHABLE_KEY: ${{ secrets[steps.target.outputs.secret_name] }}
-          BUILD_NAME: ${{ github.event_name }} ${{ github.ref_name }} ${{ github.sha }}
+          BUILD_NAME: ${{ env.RUN_NAME }}
         run: .github/scripts/run-browserstack-e2e.sh .build/e2e/Build/Products/Debug-iphoneos
 
       # Runs after failed tests too, so Testmo records them.
@@ -171,9 +180,5 @@ jobs:
         if: ${{ !cancelled() && hashFiles('.build/e2e-junit/*.xml') != '' }}
         env:
           TESTMO_TOKEN: ${{ secrets.TESTMO_API_KEY }}
-          PROD_TAG: ${{ inputs.target == 'production' && '(PROD) ' || '' }}
-          RUN_REF: "${{ github.event.pull_request.number && format('PR #{0}', github.event.pull_request.number) || github.ref_name }}"
-          # On a PR, github.sha is the merge commit, which isn't on the branch.
-          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: RUN_NAME="iOS SDK E2E $PROD_TAG($RUN_REF) (${COMMIT:0:7})" .github/scripts/report-e2e-to-testmo.sh "$JUNIT_DIR"
+        run: .github/scripts/report-e2e-to-testmo.sh "$JUNIT_DIR"
