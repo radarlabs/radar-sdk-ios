@@ -37,6 +37,7 @@ class RadarE2EPermissionUITestCase: XCTestCase {
     }
 
     /// Resets the host's location permission, launches it with `environment` added to the variables it reads, and answers each prompt in order.
+    /// A key in `environment` never replaces the scenario, permission request, base URL or key.
     /// The host is terminated when the test ends.
     func launch(
         _ scenario: RadarE2EScenario, request: RadarE2EPermissionRequest, answers: [PromptAnswer], environment: [String: String] = [:]
@@ -53,7 +54,7 @@ class RadarE2EPermissionUITestCase: XCTestCase {
             RadarE2EEnvironment.permissionRequest: request.rawValue,
             "RADAR_E2E_BASE_URL": try XCTUnwrap(processEnvironment["RADAR_E2E_BASE_URL"], "Set RADAR_E2E_BASE_URL."),
             "RADAR_E2E_PUBLISHABLE_KEY": try XCTUnwrap(processEnvironment["RADAR_E2E_PUBLISHABLE_KEY"], "Set RADAR_E2E_PUBLISHABLE_KEY."),
-        ].merging(environment) { _, new in new }
+        ].merging(environment) { current, _ in current }
         host.launch()
         addTeardownBlock { @MainActor in host.terminate() }
 
