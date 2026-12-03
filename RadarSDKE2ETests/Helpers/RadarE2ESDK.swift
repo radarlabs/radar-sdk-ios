@@ -39,15 +39,14 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
     private var firstFailureStatus: RadarStatus?
     private var stoppedWith: RadarE2EResult.StoppedWith?
 
-    /// With `resume`, keeps the settings, regions and user ID an earlier run left, so the SDK starts tracking again by itself. Throws when that run left no user ID.
+    /// With `resume`, keeps the settings and regions an earlier run left, so the SDK starts tracking again by itself. Throws unless the persisted user ID is the configured one.
     /// Without it, throws when regions from an earlier run are still monitored after 10 s.
     init(configuration: RadarE2EConfiguration, resume: Bool) async throws {
-        if resume {
-            guard let persistedUserID = Radar.getUserId() else { throw RadarE2EFailure("No persisted userId to resume.") }
-            userID = persistedUserID
-        } else {
-            userID = "ios-e2e-" + UUID().uuidString
+        let persistedUserID = Radar.getUserId()
+        if resume, persistedUserID != configuration.userID {
+            throw RadarE2EFailure("The persisted userId was \(persistedUserID ?? "missing"), not \(configuration.userID).")
         }
+        userID = configuration.userID
         let absoluteString = configuration.baseURL.absoluteString
         let host = absoluteString.hasSuffix("/") ? String(absoluteString.dropLast()) : absoluteString
         trackLog = RadarE2ETrackLog(host: host)

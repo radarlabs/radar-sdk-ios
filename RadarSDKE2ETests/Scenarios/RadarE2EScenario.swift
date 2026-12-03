@@ -8,6 +8,8 @@ enum RadarE2EEnvironment {
     static let trackOnceForm = "RADAR_E2E_TRACK_ONCE_FORM"
     /// The JSON-encoded `RadarE2ETrackingForm`. When absent, the host tracks with `presetContinuous` and `.keepTracking`.
     static let trackingForm = "RADAR_E2E_TRACKING_FORM"
+    /// The user ID the UI test generated. The host sets it, or on `resumeTracking` checks the persisted one against it.
+    static let userID = "RADAR_E2E_USER_ID"
 }
 
 /// A journey the host app can run, named by `RadarE2EEnvironment.scenario`.

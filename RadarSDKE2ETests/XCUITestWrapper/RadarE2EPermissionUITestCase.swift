@@ -52,6 +52,7 @@ class RadarE2EPermissionUITestCase: XCTestCase {
         host.launchEnvironment = [
             RadarE2EEnvironment.scenario: scenario.rawValue,
             RadarE2EEnvironment.permissionRequest: request.rawValue,
+            RadarE2EEnvironment.userID: "ios-e2e-" + UUID().uuidString,
             "RADAR_E2E_BASE_URL": try XCTUnwrap(processEnvironment["RADAR_E2E_BASE_URL"], "Set RADAR_E2E_BASE_URL."),
             "RADAR_E2E_PUBLISHABLE_KEY": try XCTUnwrap(processEnvironment["RADAR_E2E_PUBLISHABLE_KEY"], "Set RADAR_E2E_PUBLISHABLE_KEY."),
         ].merging(environment) { current, _ in current }
