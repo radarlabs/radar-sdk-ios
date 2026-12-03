@@ -34,6 +34,14 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
         return try launch(.startTracking, request: request, answers: answers, environment: [RadarE2EEnvironment.trackingForm: formJSON])
     }
 
+    /// Waits for a result the host published `seconds` after `result`, by the host's own clock. A host that stopped publishing fails this wait.
+    private func laterResult(of host: XCUIApplication, after earlier: RadarE2EResult, seconds: TimeInterval) throws -> RadarE2EResult {
+        let target = try XCTUnwrap(earlier.elapsed, "The host published no elapsed time.") + seconds
+        return try XCTUnwrap(
+            try result(of: host, within: seconds + Self.snapshotTimeout) { ($0.elapsed ?? 0) >= target },
+            "The host published no result \(seconds) s later within \(seconds + Self.snapshotTimeout) s.")
+    }
+
     private func distance(of track: RadarE2EResult.Track, from location: CLLocation) -> CLLocationDistance {
         guard let latitude = track.latitude, let longitude = track.longitude else { return .infinity }
         return CLLocation(latitude: latitude, longitude: longitude).distance(from: location)
@@ -96,14 +104,11 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
                 !$0.respondedTracks.isEmpty && $0.isTracking == false && $0.regions?.isEmpty == true
             },
             "Tracking did not stop, with its regions cleared, within \(Self.firstTrackTimeout) s.")
-        let tracksAtStop = stopped.trackRequestCount
 
-        XCTAssertNil(
-            try result(of: host, within: Self.quietWindow) { $0.trackRequestCount > tracksAtStop },
-            "A track was sent within \(Self.quietWindow) s after stopTracking.")
-        let final = try XCTUnwrap(try result(of: host, within: Self.snapshotTimeout) { _ in true })
-        XCTAssertEqual(final.isTracking, false)
-        XCTAssertEqual(final.regions?.isEmpty, true)
+        let later = try laterResult(of: host, after: stopped, seconds: Self.quietWindow)
+        XCTAssertEqual(later.trackRequestCount, stopped.trackRequestCount, "A track was sent within \(Self.quietWindow) s after stopTracking.")
+        XCTAssertEqual(later.isTracking, false)
+        XCTAssertEqual(later.regions?.isEmpty, true)
     }
 
     func testStartTrackingResponsiveWithAlwaysSetsBubbleGeofence() throws {
@@ -131,15 +136,13 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
             RadarE2ETrackingForm(preset: .responsive, script: .keepTracking, movingUpdateInterval: 30), request: .whenInUse,
             answers: [.allowWhileUsing])
 
-        _ = try XCTUnwrap(
+        let started = try XCTUnwrap(
             try result(of: host, within: Self.trackingStartTimeout) { $0.isTracking == true },
             "Tracking did not start within \(Self.trackingStartTimeout) s.")
-        XCTAssertNil(
-            try result(of: host, within: Self.quietWindow) { $0.trackRequestCount > 1 },
-            "More than one track was sent within \(Self.quietWindow) s, so a timer ran.")
-        let final = try XCTUnwrap(try result(of: host, within: Self.snapshotTimeout) { _ in true })
-        XCTAssertEqual(final.locationAuthorization, "authorizedWhenInUse")
-        XCTAssertNil(final.failure)
+        let later = try laterResult(of: host, after: started, seconds: Self.quietWindow)
+        XCTAssertLessThanOrEqual(later.trackRequestCount, 1, "More than one track was sent within \(Self.quietWindow) s, so a timer ran.")
+        XCTAssertEqual(later.locationAuthorization, "authorizedWhenInUse")
+        XCTAssertNil(later.failure)
     }
 
     func testTrackingResumesAfterRelaunch() throws {
@@ -174,9 +177,8 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
             try result(of: host, within: Self.trackingStartTimeout) { $0.status == "ERROR_PERMISSIONS" && $0.isTracking == false },
             "startTracking did not fail with ERROR_PERMISSIONS within \(Self.trackingStartTimeout) s.")
 
-        XCTAssertNil(
-            try result(of: host, within: Self.quietWindow) { $0.trackRequestCount > 0 },
-            "A track was sent within \(Self.quietWindow) s without location permission.")
-        XCTAssertEqual(failed.locationAuthorization, "denied")
+        let later = try laterResult(of: host, after: failed, seconds: Self.quietWindow)
+        XCTAssertEqual(later.trackRequestCount, 0, "A track was sent within \(Self.quietWindow) s without location permission.")
+        XCTAssertEqual(later.locationAuthorization, "denied")
     }
 }

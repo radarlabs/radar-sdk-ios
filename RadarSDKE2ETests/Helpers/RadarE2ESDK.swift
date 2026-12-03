@@ -241,6 +241,7 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
 extension RadarE2ESDK {
     /// Starts tracking with the form's preset unless `resume`, then calls `progress` with a snapshot about every second until the task is cancelled.
     private func track(_ form: RadarE2ETrackingForm, resume: Bool, progress: (RadarE2EResult) -> Void) async -> RadarE2EResult {
+        let startedAt = ProcessInfo.processInfo.systemUptime
         let options = Self.trackingOptions(for: form)
         if !resume {
             Radar.startTracking(trackingOptions: options)
@@ -251,10 +252,10 @@ extension RadarE2ESDK {
                 Radar.stopTracking()
                 hasStopped = true
             }
-            progress(trackingResult(requestedOptions: options))
+            progress(trackingResult(requestedOptions: options, startedAt: startedAt))
             try? await Task.sleep(nanoseconds: NSEC_PER_SEC)
         }
-        return trackingResult(requestedOptions: options)
+        return trackingResult(requestedOptions: options, startedAt: startedAt)
     }
 
     private func shouldStop(for script: RadarE2ETrackingScript) -> Bool {
@@ -265,7 +266,7 @@ extension RadarE2ESDK {
     }
 
     /// What the SDK has sent and monitors so far. `status` is the first failure the delegate got. `failure` names a harness precondition that broke.
-    private func trackingResult(requestedOptions: RadarTrackingOptions) -> RadarE2EResult {
+    private func trackingResult(requestedOptions: RadarTrackingOptions, startedAt: TimeInterval) -> RadarE2EResult {
         let tracks = trackLog.exchanges.map { exchange in
             RadarE2EResult.Track(
                 userIdMatches: exchange.request?.userId == userID, foreground: exchange.request?.foreground, source: exchange.request?.source,
@@ -276,7 +277,8 @@ extension RadarE2ESDK {
         return RadarE2EResult(
             status: firstFailureStatus.map(Radar.stringForStatus) ?? "SUCCESS", userIdMatches: tracks.allSatisfy(\.userIdMatches), foreground: nil, source: nil, trackRequestCount: tracks.count,
             failure: ranWithOtherOptions ? "Tracking used options other than the requested preset: the project returned remote tracking options." : nil,
-            isTracking: isTracking, tracks: tracks, regions: regionMonitor.monitoredRegions.map(Self.region))
+            isTracking: isTracking, tracks: tracks, regions: regionMonitor.monitoredRegions.map(Self.region),
+            elapsed: ProcessInfo.processInfo.systemUptime - startedAt)
     }
 
     private static func trackingOptions(for form: RadarE2ETrackingForm) -> RadarTrackingOptions {
