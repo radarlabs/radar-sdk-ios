@@ -37,6 +37,13 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
     /// About 500 m north of the fixture.
     private static let movedLocation = CLLocation(latitude: 40.78832, longitude: -73.97536)
 
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        if #unavailable(iOS 16.4) {
+            throw XCTSkip("The tracking tests need XCUIDevice.shared.location, which needs iOS 16.4.")
+        }
+    }
+
     private func launchTracking(
         _ form: RadarE2ETrackingForm, request: RadarE2EPermissionRequest, answers: [PromptAnswer]
     ) throws -> XCUIApplication {
@@ -85,7 +92,6 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
     }
 
     func testTimerTrackSendsCurrentLocation() throws {
-        guard #available(iOS 16.4, *) else { throw XCTSkip("XCUIDevice.shared.location needs iOS 16.4.") }
         let host = try launchTracking(
             RadarE2ETrackingForm(preset: .continuous, script: .keepTracking), request: .whenInUse, answers: [.allowWhileUsing])
 
@@ -93,8 +99,11 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
             try result(of: host, within: Self.firstTrackTimeout) { !$0.respondedTracks.isEmpty },
             "No track got a response within \(Self.firstTrackTimeout) s.")
         let respondedBeforeMove = first.respondedTracks.count
-        XCUIDevice.shared.location = XCUILocation(location: Self.movedLocation)
-        addTeardownBlock { @MainActor in XCUIDevice.shared.location = XCUILocation(location: RadarE2EConfiguration.location) }
+        // setUpWithError already skips below iOS 16.4. This only satisfies the compiler.
+        if #available(iOS 16.4, *) {
+            XCUIDevice.shared.location = XCUILocation(location: Self.movedLocation)
+            addTeardownBlock { @MainActor in XCUIDevice.shared.location = XCUILocation(location: RadarE2EConfiguration.location) }
+        }
         let afterMove = try XCTUnwrap(
             try result(of: host, within: Self.trackAfterMoveTimeout) { $0.respondedTracks.count > respondedBeforeMove },
             "No track got a response within \(Self.trackAfterMoveTimeout) s of the move.")
