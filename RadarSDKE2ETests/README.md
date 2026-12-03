@@ -41,14 +41,14 @@ The SDK doesn't send the desired accuracy to the server, so the accuracy tests s
 
 ## Tracking scenario
 
-The `startTracking` scenario calls `Radar.startTracking(trackingOptions:)` and never finishes. The host republishes its result about once a second, and the result label stays `Running`. A `trackOnce` run publishes once and changes the label to `Done`. The host runs until the UI test terminates or relaunches it. The UI test calls `launch`, then `result(of:within:where:)`, which polls the published result until a condition holds or its deadline passes.
+The `startTracking` scenario calls `Radar.startTracking(trackingOptions:)` and never finishes. The host republishes its result about once a second, and the result label stays `Running`. A `trackOnce` run publishes once and changes the label to `Done`. The host runs until the UI test terminates or relaunches it. The UI test calls `launch`, then `result(of:within:where:)`, which polls the published result until a condition holds or its deadline passes. It throws if the host publishes a `failure` first.
 
-The UI test passes the form to the host as JSON in `RADAR_E2E_TRACKING_FORM`. When the variable is absent, the host tracks with `continuous` and `keepTracking`.
+The UI test passes the form to the host as JSON in `RADAR_E2E_TRACKING_FORM`. When the variable is absent, the host tracks with `continuous` and `keepTracking`. It also generates the user ID and passes it in `RADAR_E2E_USER_ID`, which the host always uses.
 
 | Field | Values |
 |---|---|
 | `preset` | `continuous` is `presetContinuous`. `responsive` is `presetResponsive`. |
-| `script` | `keepTracking` tracks until the app ends. `stopAfterFirstTrack` calls `stopTracking` once, right after the first track's response is logged, and keeps publishing. |
+| `script` | `keepTracking` tracks until the app ends. `stopAfterFirstTrack` calls `stopTracking` once, when a track has a response and the app monitors a region of the SDK's, and keeps publishing. |
 | `movingUpdateInterval` | Optional, in seconds. Overrides the preset's `desiredMovingUpdateInterval`, so a test doesn't wait minutes for a timer tick. |
 
 Each published result carries:
@@ -59,14 +59,18 @@ Each published result carries:
 | `tracks` | One `Track` for each track request the SDK logged since launch: whether the user ID matches, `foreground`, `source`, `latitude` and `longitude` from the request, and the response `statusCode`, which is nil until the response is logged. |
 | `regions` | One `Region` for each region the app monitors: its `identifier`, and its center and radius, which are nil for a beacon region. |
 | `status` | The first `didFail(status:)` the delegate got, otherwise `SUCCESS`. |
-| `failure` | A broken precondition. It reports remote tracking options, which replace the preset. |
+| `failure` | A broken precondition: remote tracking options, which replace the preset, or a fresh launch that couldn't start cleanly (the SDK config never arrived, or regions from an earlier run were still monitored). |
+| `elapsed` | Seconds since the scenario started, on a monotonic clock. |
+| `stoppedWith` | The track request count and regions at the moment `stopAfterFirstTrack` called `stopTracking`. Nil until then. |
+| `useSwiftLocationManager` | The SDK config's flag, which tells which location manager the run exercised. Tests don't assert on it. |
 
 What the tracking tests rely on:
 
 - Tracking sends `BACKGROUND_LOCATION` with `foreground: true` while the host is open.
 - `startTracking` sends no track at once. Under While Using with `continuous`, the first track comes on the first 30 s timer tick, and the next one 30 s later.
-- `resumeTracking` is the scenario `relaunch` starts after it terminates the host. It keeps the settings, regions and user ID the earlier run left, and never calls `startTracking`. The SDK starts tracking again from its stored settings. `relaunch` doesn't reset the permission or set the device location.
-- Every other launch wipes the host's stored settings and stops monitoring every region the app still has. Regions outlive the process, so without this a tracking test's regions would reach the next test's region checks.
+- `resumeTracking` is the scenario `relaunch` starts after it terminates the host. It keeps the settings and regions the earlier run left, fails unless the persisted user ID is `RADAR_E2E_USER_ID`, and never calls `startTracking`. The SDK starts tracking again from its stored settings. `relaunch` doesn't reset the permission or set the device location.
+- Every other launch wipes the host's stored settings and stops monitoring every region the app still has, then waits until none is listed. Regions outlive the process, so without this a tracking test's regions would reach the next test's region checks.
+- A fresh tracking launch calls `startTracking` only once the SDK has stored its config, because the config selects the location manager `startTracking` uses.
 
 ## Setup
 
@@ -157,4 +161,4 @@ To add a tracking journey, follow these steps:
 
 1. Add a case to `RadarE2ETrackingPreset` or `RadarE2ETrackingScript`, and handle it in `RadarE2ESDK`.
 2. In `RadarTrackingPermissionUITests`, call `launch(_:request:answers:environment:)` with the form in `RADAR_E2E_TRACKING_FORM`, then `result(of:within:where:)` for each thing the test waits for.
-3. Wait on a condition with a deadline. To show something never happens, use a quiet window longer than one tracking interval. Never sleep.
+3. Wait on a condition with a deadline. To show something never happens, call `laterResult(of:after:seconds:)` with a window longer than one tracking interval, and assert on the snapshot it returns. The wait is on the host's `elapsed`, so a host that stopped publishing fails it. Never sleep.
