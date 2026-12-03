@@ -66,6 +66,14 @@ class RadarE2EPermissionUITestCase: XCTestCase {
         return host
     }
 
+    /// Terminates the host and launches it again with `resumeTracking`. It neither resets the permission nor sets the device location.
+    func relaunch(_ host: XCUIApplication) {
+        host.terminate()
+        host.launchEnvironment[RadarE2EEnvironment.scenario] = RadarE2EScenario.resumeTracking.rawValue
+        host.launchEnvironment[RadarE2EEnvironment.permissionRequest] = RadarE2EPermissionRequest.noRequest.rawValue
+        host.launch()
+    }
+
     /// Polls the host's result until `condition` holds, and returns that result. Returns nil when `timeout` passes first.
     /// A scenario that finishes publishes one result, so the first one decoded is the final one. A tracking scenario publishes about once a second.
     func result(

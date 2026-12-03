@@ -15,6 +15,8 @@ enum RadarE2EScenario: String {
     case trackOnce
     /// Calls `startTracking` and keeps reporting what the SDK sent and monitors until the app ends.
     case startTracking
+    /// Keeps the settings and monitored regions a `startTracking` run left, never calls `startTracking`, and reports like `startTracking`.
+    case resumeTracking
 }
 
 /// The public `trackOnce` call the host app makes.

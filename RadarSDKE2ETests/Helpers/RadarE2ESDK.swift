@@ -28,32 +28,43 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
         var trackRequestCount: Int { trackExchanges.count }
     }
 
-    let userID = "ios-e2e-" + UUID().uuidString
+    let userID: String
 
     private static let trackOnceTimeoutSeconds = 25
     private static let fixtureToleranceMeters: CLLocationDistance = 100
     private var trackLog: RadarE2ETrackLog
     private let regionMonitor = CLLocationManager()
 
-    init(configuration: RadarE2EConfiguration) {
+    /// With `resume`, keeps the settings, regions and user ID an earlier run left, so the SDK starts tracking again by itself. Throws when that run left no user ID.
+    init(configuration: RadarE2EConfiguration, resume: Bool) throws {
+        if resume {
+            guard let persistedUserID = Radar.getUserId() else { throw RadarE2EFailure("No persisted userId to resume.") }
+            userID = persistedUserID
+        } else {
+            userID = "ios-e2e-" + UUID().uuidString
+        }
         let absoluteString = configuration.baseURL.absoluteString
         let host = absoluteString.hasSuffix("/") ? String(absoluteString.dropLast()) : absoluteString
         trackLog = RadarE2ETrackLog(host: host)
         super.init()
         // The SDK persists its cached location permission, log level and config across launches. Start each run clean.
-        if let domain = Bundle.main.bundleIdentifier {
+        if !resume, let domain = Bundle.main.bundleIdentifier {
             UserDefaults.standard.removePersistentDomain(forName: domain)
         }
         UserDefaults.standard.set(host, forKey: "radar-host")
         // Monitored regions outlive the process and the wipe above, so clear the ones an earlier tracking run left behind.
-        for region in regionMonitor.monitoredRegions {
-            regionMonitor.stopMonitoring(for: region)
+        if !resume {
+            for region in regionMonitor.monitoredRegions {
+                regionMonitor.stopMonitoring(for: region)
+            }
         }
         // The override forces debug logs regardless of the server's config and keeps the SDK from printing them, headers and key included, to the console.
         RadarLogger.shared.logLevelOverride = .debug
         Radar.setDelegate(self)
         Radar.initialize(publishableKey: configuration.publishableKey)
-        Radar.setUserId(userID)
+        if !resume {
+            Radar.setUserId(userID)
+        }
     }
 
     nonisolated func didLog(message: String) {
@@ -126,7 +137,9 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
                 return .failed(error.localizedDescription)
             }
         case .startTracking:
-            return await track(trackingForm, progress: progress)
+            return await track(trackingForm, resume: false, progress: progress)
+        case .resumeTracking:
+            return await track(trackingForm, resume: true, progress: progress)
         }
     }
 
@@ -218,10 +231,12 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
 }
 
 extension RadarE2ESDK {
-    /// Starts tracking with the form's preset, then calls `progress` with a snapshot about every second until the task is cancelled.
-    private func track(_ form: RadarE2ETrackingForm, progress: (RadarE2EResult) -> Void) async -> RadarE2EResult {
+    /// Starts tracking with the form's preset unless `resume`, then calls `progress` with a snapshot about every second until the task is cancelled.
+    private func track(_ form: RadarE2ETrackingForm, resume: Bool, progress: (RadarE2EResult) -> Void) async -> RadarE2EResult {
         let options = Self.trackingOptions(for: form)
-        Radar.startTracking(trackingOptions: options)
+        if !resume {
+            Radar.startTracking(trackingOptions: options)
+        }
         var hasStopped = false
         while !Task.isCancelled {
             if !hasStopped, shouldStop(for: form.script) {

@@ -11,6 +11,8 @@ private extension RadarE2EResult {
 final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
     /// `startTracking` sends nothing at once. It schedules the 30 s timer, so the first track comes on the first tick.
     private static let firstTrackTimeout: TimeInterval = 45
+    /// After a relaunch: one 30 s tick, plus margin for the launch and the round trip.
+    private static let resumeTimeout: TimeInterval = 75
     /// Counted from launch: the second track is one more 30 s tick after the first.
     private static let secondTrackTimeout: TimeInterval = 90
     /// One more 30 s tick after the device moves, plus margin for the fix and the round trip.
@@ -138,5 +140,29 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
         let final = try XCTUnwrap(try result(of: host, within: Self.snapshotTimeout) { _ in true })
         XCTAssertEqual(final.locationAuthorization, "authorizedWhenInUse")
         XCTAssertNil(final.failure)
+    }
+
+    func testTrackingResumesAfterRelaunch() throws {
+        let host = try launchTracking(
+            RadarE2ETrackingForm(preset: .continuous, script: .keepTracking), request: .whenInUse, answers: [.allowWhileUsing])
+        _ = try XCTUnwrap(
+            try result(of: host, within: Self.firstTrackTimeout) { !$0.respondedTracks.isEmpty },
+            "No track got a response within \(Self.firstTrackTimeout) s.")
+
+        relaunch(host)
+
+        let resumed = try XCTUnwrap(
+            try result(of: host, within: Self.resumeTimeout) { $0.failure != nil || ($0.isTracking == true && !$0.respondedTracks.isEmpty) },
+            "The relaunched host did not track and get a response within \(Self.resumeTimeout) s.")
+        XCTAssertNil(resumed.failure)
+        XCTAssertEqual(resumed.isTracking, true)
+        for track in resumed.respondedTracks {
+            XCTAssertTrue(track.userIdMatches)
+            XCTAssertEqual(track.foreground, true)
+            XCTAssertEqual(track.statusCode, 200)
+            XCTAssertLessThan(
+                distance(of: track, from: RadarE2EConfiguration.location), Self.fixtureTolerance,
+                "A track location was \(String(describing: track.latitude)), \(String(describing: track.longitude)), more than 100 m from the fixture.")
+        }
     }
 }
