@@ -34,6 +34,7 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
     private static let fixtureToleranceMeters: CLLocationDistance = 100
     private var trackLog: RadarE2ETrackLog
     private let regionMonitor = CLLocationManager()
+    private var firstFailureStatus: RadarStatus?
 
     /// With `resume`, keeps the settings, regions and user ID an earlier run left, so the SDK starts tracking again by itself. Throws when that run left no user ID.
     init(configuration: RadarE2EConfiguration, resume: Bool) throws {
@@ -70,6 +71,13 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
     nonisolated func didLog(message: String) {
         MainActor.assumeIsolated {
             trackLog.record(message)
+        }
+    }
+
+    nonisolated func didFail(status: RadarStatus) {
+        // The SDK may call from any thread.
+        Task { @MainActor in
+            firstFailureStatus = firstFailureStatus ?? status
         }
     }
 
@@ -256,7 +264,7 @@ extension RadarE2ESDK {
         }
     }
 
-    /// What the SDK has sent and monitors so far. `failure` names a harness precondition that broke.
+    /// What the SDK has sent and monitors so far. `status` is the first failure the delegate got. `failure` names a harness precondition that broke.
     private func trackingResult(requestedOptions: RadarTrackingOptions) -> RadarE2EResult {
         let tracks = trackLog.exchanges.map { exchange in
             RadarE2EResult.Track(
@@ -266,7 +274,7 @@ extension RadarE2ESDK {
         let isTracking = Radar.isTracking()
         let ranWithOtherOptions = isTracking && !Radar.getTrackingOptions().isEqual(requestedOptions)
         return RadarE2EResult(
-            status: "SUCCESS", userIdMatches: tracks.allSatisfy(\.userIdMatches), foreground: nil, source: nil, trackRequestCount: tracks.count,
+            status: firstFailureStatus.map(Radar.stringForStatus) ?? "SUCCESS", userIdMatches: tracks.allSatisfy(\.userIdMatches), foreground: nil, source: nil, trackRequestCount: tracks.count,
             failure: ranWithOtherOptions ? "Tracking used options other than the requested preset: the project returned remote tracking options." : nil,
             isTracking: isTracking, tracks: tracks, regions: regionMonitor.monitoredRegions.map(Self.region))
     }

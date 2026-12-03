@@ -165,4 +165,18 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
                 "A track location was \(String(describing: track.latitude)), \(String(describing: track.longitude)), more than 100 m from the fixture.")
         }
     }
+
+    func testStartTrackingAfterDontAllowFails() throws {
+        let host = try launchTracking(
+            RadarE2ETrackingForm(preset: .continuous, script: .keepTracking), request: .whenInUse, answers: [.dontAllow])
+
+        let failed = try XCTUnwrap(
+            try result(of: host, within: Self.trackingStartTimeout) { $0.status == "ERROR_PERMISSIONS" && $0.isTracking == false },
+            "startTracking did not fail with ERROR_PERMISSIONS within \(Self.trackingStartTimeout) s.")
+
+        XCTAssertNil(
+            try result(of: host, within: Self.quietWindow) { $0.trackRequestCount > 0 },
+            "A track was sent within \(Self.quietWindow) s without location permission.")
+        XCTAssertEqual(failed.locationAuthorization, "denied")
+    }
 }
