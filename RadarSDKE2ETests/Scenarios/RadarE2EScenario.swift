@@ -35,11 +35,14 @@ enum RadarE2EDesiredAccuracy: String, Codable {
 struct RadarE2ETrackingForm: Codable, Equatable {
     let preset: RadarE2ETrackingPreset
     let script: RadarE2ETrackingScript
+    /// Overrides the preset's `desiredMovingUpdateInterval`, in seconds, so a journey needs no wait of minutes for a timer tick.
+    var movingUpdateInterval: Int?
 }
 
 /// The `RadarTrackingOptions` preset passed to `startTracking`.
 enum RadarE2ETrackingPreset: String, Codable {
     case continuous
+    case responsive
 }
 
 /// What the host does once tracking has started.

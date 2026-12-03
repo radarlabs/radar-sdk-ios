@@ -220,7 +220,7 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
 extension RadarE2ESDK {
     /// Starts tracking with the form's preset, then calls `progress` with a snapshot about every second until the task is cancelled.
     private func track(_ form: RadarE2ETrackingForm, progress: (RadarE2EResult) -> Void) async -> RadarE2EResult {
-        let options = Self.trackingOptions(for: form.preset)
+        let options = Self.trackingOptions(for: form)
         Radar.startTracking(trackingOptions: options)
         var hasStopped = false
         while !Task.isCancelled {
@@ -256,10 +256,16 @@ extension RadarE2ESDK {
             isTracking: isTracking, tracks: tracks, regions: regionMonitor.monitoredRegions.map(Self.region))
     }
 
-    private static func trackingOptions(for preset: RadarE2ETrackingPreset) -> RadarTrackingOptions {
-        switch preset {
-        case .continuous: .presetContinuous
+    private static func trackingOptions(for form: RadarE2ETrackingForm) -> RadarTrackingOptions {
+        let options: RadarTrackingOptions
+        switch form.preset {
+        case .continuous: options = .presetContinuous
+        case .responsive: options = .presetResponsive
         }
+        if let interval = form.movingUpdateInterval {
+            options.desiredMovingUpdateInterval = Int32(interval)
+        }
+        return options
     }
 
     private static func region(_ region: CLRegion) -> RadarE2EResult.Region {

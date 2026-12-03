@@ -4,6 +4,8 @@ import XCTest
 private extension RadarE2EResult {
     /// The tracks whose server response the host has logged.
     var respondedTracks: [Track] { (tracks ?? []).filter { $0.statusCode != nil } }
+    /// The regions the SDK's bubble geofence made.
+    var bubbleRegions: [Region] { (regions ?? []).filter { $0.identifier.hasPrefix("radar_bubble_") } }
 }
 
 final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
@@ -98,5 +100,25 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
         let final = try XCTUnwrap(try result(of: host, within: Self.snapshotTimeout) { _ in true })
         XCTAssertEqual(final.isTracking, false)
         XCTAssertEqual(final.regions?.isEmpty, true)
+    }
+
+    func testStartTrackingResponsiveWithAlwaysSetsBubbleGeofence() throws {
+        let host = try launchTracking(
+            RadarE2ETrackingForm(preset: .responsive, script: .keepTracking, movingUpdateInterval: 30), request: .always,
+            answers: [.allowWhileUsing, .changeToAlwaysAllow])
+
+        let snapshot = try XCTUnwrap(
+            try result(of: host, within: Self.firstTrackTimeout) { !$0.respondedTracks.isEmpty && !$0.bubbleRegions.isEmpty },
+            "No track got a response, with a bubble geofence set, within \(Self.firstTrackTimeout) s.")
+
+        let bubble = try XCTUnwrap(snapshot.bubbleRegions.first)
+        XCTAssertEqual(snapshot.bubbleRegions.count, 1)
+        XCTAssertEqual(bubble.radius, 100)
+        let center = CLLocation(latitude: try XCTUnwrap(bubble.latitude), longitude: try XCTUnwrap(bubble.longitude))
+        XCTAssertLessThan(
+            center.distance(from: RadarE2EConfiguration.location), Self.fixtureTolerance,
+            "The bubble geofence was centered at \(center.coordinate.latitude), \(center.coordinate.longitude), more than 100 m from the fixture.")
+        XCTAssertEqual(snapshot.locationAuthorization, "authorizedAlways")
+        XCTAssertNil(snapshot.failure)
     }
 }
