@@ -64,6 +64,7 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
         return CLLocation(latitude: latitude, longitude: longitude).distance(from: location)
     }
 
+    // @TestmoId:1784
     func testStartTrackingContinuousSendsTracks() throws {
         let host = try launchTracking(
             RadarE2ETrackingForm(preset: .continuous, script: .keepTracking), request: .whenInUse, answers: [.allowWhileUsing])
@@ -91,6 +92,7 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
         XCTAssertNil(snapshot.failure)
     }
 
+    // @TestmoId:1784
     func testTimerTrackSendsCurrentLocation() throws {
         let host = try launchTracking(
             RadarE2ETrackingForm(preset: .continuous, script: .keepTracking), request: .whenInUse, answers: [.allowWhileUsing])
@@ -116,6 +118,7 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
             "The track after the move was at \(String(describing: track.latitude)), \(String(describing: track.longitude)), more than 100 m from the moved location.")
     }
 
+    // @TestmoId:1794
     func testStopTrackingStopsTracks() throws {
         let host = try launchTracking(
             RadarE2ETrackingForm(preset: .responsive, script: .stopAfterFirstTrack, movingUpdateInterval: 30), request: .always,
@@ -135,6 +138,7 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
         XCTAssertNil(later.failure)
     }
 
+    // @TestmoId:1785
     func testStartTrackingResponsiveWithAlwaysSetsBubbleGeofence() throws {
         let host = try launchTracking(
             RadarE2ETrackingForm(preset: .responsive, script: .keepTracking, movingUpdateInterval: 30), request: .always,
@@ -158,6 +162,7 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
         XCTAssertNil(snapshot.failure)
     }
 
+    // @TestmoId:1785
     func testStartTrackingResponsiveWhileInUseStartsNoUpdates() throws {
         let host = try launchTracking(
             RadarE2ETrackingForm(preset: .responsive, script: .keepTracking, movingUpdateInterval: 30), request: .whenInUse,
@@ -172,6 +177,7 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
         XCTAssertNil(later.failure)
     }
 
+    // @TestmoId:1790
     func testTrackingResumesAfterRelaunch() throws {
         let host = try launchTracking(
             RadarE2ETrackingForm(preset: .continuous, script: .keepTracking), request: .whenInUse, answers: [.allowWhileUsing])
@@ -196,6 +202,7 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
         }
     }
 
+    // @TestmoId:2022
     func testStartTrackingAfterDontAllowFails() throws {
         let host = try launchTracking(
             RadarE2ETrackingForm(preset: .continuous, script: .keepTracking), request: .whenInUse, answers: [.dontAllow])
