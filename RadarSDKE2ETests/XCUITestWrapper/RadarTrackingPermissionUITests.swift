@@ -27,6 +27,8 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
     private static let quietWindow: TimeInterval = 45
     /// A bubble that a later fix replaces is listed twice, or not at all, for a moment. Check the set again after it.
     private static let bubbleSettleWindow: TimeInterval = 10
+    /// Two 30 s ticks. A timer that ran would send a track on each, and one track is allowed from the SDK's location monitoring.
+    private static let timerQuietWindow: TimeInterval = 75
     /// How long a slow device may take to start tracking once the permission prompts close.
     private static let trackingStartTimeout: TimeInterval = 30
     /// The host publishes about once a second.
@@ -153,8 +155,8 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
         let started = try XCTUnwrap(
             try result(of: host, within: Self.trackingStartTimeout) { $0.isTracking == true },
             "Tracking did not start within \(Self.trackingStartTimeout) s.")
-        let later = try laterResult(of: host, after: started, seconds: Self.quietWindow)
-        XCTAssertLessThanOrEqual(later.trackRequestCount, 1, "More than one track was sent within \(Self.quietWindow) s, so a timer ran.")
+        let later = try laterResult(of: host, after: started, seconds: Self.timerQuietWindow)
+        XCTAssertLessThanOrEqual(later.trackRequestCount, 1, "More than one track was sent within \(Self.timerQuietWindow) s, so a timer ran.")
         XCTAssertEqual(later.locationAuthorization, "authorizedWhenInUse")
         XCTAssertNil(later.failure)
     }
