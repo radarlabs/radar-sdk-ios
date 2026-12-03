@@ -94,12 +94,14 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
             "No track got a response within \(Self.firstTrackTimeout) s.")
         let respondedBeforeMove = first.respondedTracks.count
         XCUIDevice.shared.location = XCUILocation(location: Self.movedLocation)
+        addTeardownBlock { @MainActor in XCUIDevice.shared.location = XCUILocation(location: RadarE2EConfiguration.location) }
         let afterMove = try XCTUnwrap(
             try result(of: host, within: Self.trackAfterMoveTimeout) { $0.respondedTracks.count > respondedBeforeMove },
             "No track got a response within \(Self.trackAfterMoveTimeout) s of the move.")
 
         let track = try XCTUnwrap(afterMove.respondedTracks.last)
         XCTAssertEqual(track.statusCode, 200)
+        XCTAssertEqual(track.source, "BACKGROUND_LOCATION")
         XCTAssertLessThan(
             distance(of: track, from: Self.movedLocation), Self.fixtureTolerance,
             "The track after the move was at \(String(describing: track.latitude)), \(String(describing: track.longitude)), more than 100 m from the moved location.")
