@@ -171,6 +171,9 @@ jobs:
         if: ${{ !cancelled() && hashFiles('.build/e2e-junit/*.xml') != '' }}
         env:
           TESTMO_TOKEN: ${{ secrets.TESTMO_API_KEY }}
-          RUN_NAME: E2E ${{ inputs.runner || 'browserstack' }} ${{ inputs.target || 'staging' }} ${{ github.ref_name }} ${{ github.sha }}
+          PROD_TAG: ${{ inputs.target == 'production' && '(PROD) ' || '' }}
+          RUN_REF: "${{ github.event.pull_request.number && format('PR #{0}', github.event.pull_request.number) || github.ref_name }}"
+          # On a PR, github.sha is the merge commit, which isn't on the branch.
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: .github/scripts/report-e2e-to-testmo.sh "$JUNIT_DIR"
+        run: RUN_NAME="iOS SDK E2E $PROD_TAG($RUN_REF) (${COMMIT:0:7})" .github/scripts/report-e2e-to-testmo.sh "$JUNIT_DIR"
