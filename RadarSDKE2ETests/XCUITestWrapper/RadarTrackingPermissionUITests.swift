@@ -15,12 +15,12 @@ private extension [RadarE2EResult.Region] {
 }
 
 final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
-    /// `startTracking` sends nothing at once. It schedules the 30 s timer, so the first track comes on the first tick.
-    private static let firstTrackTimeout: TimeInterval = 45
+    /// `startTracking` sends nothing at once. The timer starts once the SDK config is stored (up to 15 s), so the first track comes 30 s after that.
+    private static let firstTrackTimeout: TimeInterval = 60
     /// After a relaunch: one 30 s tick, plus margin for the launch and the round trip.
     private static let resumeTimeout: TimeInterval = 75
-    /// Counted from launch: the second track is one more 30 s tick after the first.
-    private static let secondTrackTimeout: TimeInterval = 90
+    /// Counted from launch: the timer starts once the SDK config is stored (up to 15 s), and the second track is one more 30 s tick after the first.
+    private static let secondTrackTimeout: TimeInterval = 105
     /// One more 30 s tick after the device moves, plus margin for the fix and the round trip.
     private static let trackAfterMoveTimeout: TimeInterval = 45
     /// More than one 30 s interval: a timer that still ran would send a track in it.
