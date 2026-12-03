@@ -31,6 +31,7 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
     let userID: String
 
     private static let trackOnceTimeoutSeconds = 25
+    private static let configTimeoutSeconds: TimeInterval = 15
     private static let fixtureToleranceMeters: CLLocationDistance = 100
     private var trackLog: RadarE2ETrackLog
     private let regionMonitor = CLLocationManager()
@@ -244,6 +245,10 @@ extension RadarE2ESDK {
         let startedAt = ProcessInfo.processInfo.systemUptime
         let options = Self.trackingOptions(for: form)
         if !resume {
+            // The config arrives after initialize and picks the location manager that startTracking uses, so start only once it is stored.
+            // RadarSettings.sdkConfiguration is never nil: it falls back to defaults.
+            let configArrived = await Self.wait(seconds: Self.configTimeoutSeconds) { RadarUserDefaults.dictionary(forKey: .sdkConfiguration) != nil }
+            guard configArrived else { return .failed("The SDK config never arrived.") }
             Radar.startTracking(trackingOptions: options)
         }
         var hasStopped = false
@@ -256,6 +261,16 @@ extension RadarE2ESDK {
             try? await Task.sleep(nanoseconds: NSEC_PER_SEC)
         }
         return trackingResult(requestedOptions: options, startedAt: startedAt)
+    }
+
+    /// Polls `condition` on the main actor every 100 ms. Returns false when `seconds` pass first.
+    private static func wait(seconds: TimeInterval, until condition: () -> Bool) async -> Bool {
+        let deadline = ProcessInfo.processInfo.systemUptime + seconds
+        while !condition() {
+            guard ProcessInfo.processInfo.systemUptime < deadline else { return false }
+            try? await Task.sleep(nanoseconds: 100 * NSEC_PER_MSEC)
+        }
+        return true
     }
 
     private func shouldStop(for script: RadarE2ETrackingScript) -> Bool {
@@ -278,7 +293,7 @@ extension RadarE2ESDK {
             status: firstFailureStatus.map(Radar.stringForStatus) ?? "SUCCESS", userIdMatches: tracks.allSatisfy(\.userIdMatches), foreground: nil, source: nil, trackRequestCount: tracks.count,
             failure: ranWithOtherOptions ? "Tracking used options other than the requested preset: the project returned remote tracking options." : nil,
             isTracking: isTracking, tracks: tracks, regions: regionMonitor.monitoredRegions.map(Self.region),
-            elapsed: ProcessInfo.processInfo.systemUptime - startedAt)
+            elapsed: ProcessInfo.processInfo.systemUptime - startedAt, useSwiftLocationManager: RadarSettings.sdkConfiguration?.useSwiftLocationManager)
     }
 
     private static func trackingOptions(for form: RadarE2ETrackingForm) -> RadarTrackingOptions {

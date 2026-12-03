@@ -155,7 +155,7 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
         relaunch(host)
 
         let resumed = try XCTUnwrap(
-            try result(of: host, within: Self.resumeTimeout) { $0.failure != nil || ($0.isTracking == true && !$0.respondedTracks.isEmpty) },
+            try result(of: host, within: Self.resumeTimeout) { $0.isTracking == true && !$0.respondedTracks.isEmpty },
             "The relaunched host did not track and get a response within \(Self.resumeTimeout) s.")
         XCTAssertNil(resumed.failure)
         XCTAssertEqual(resumed.isTracking, true)

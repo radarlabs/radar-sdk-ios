@@ -77,19 +77,24 @@ class RadarE2EPermissionUITestCase: XCTestCase {
 
     /// Polls the host's result until `condition` holds, and returns that result. Returns nil when `timeout` passes first.
     /// A scenario that finishes publishes one result, so the first one decoded is the final one. A tracking scenario publishes about once a second.
+    /// Throws when the host publishes a failure before the condition holds, because it can then never hold.
     /// Wait for something that happens, never for something that doesn't: a host that stopped publishing would pass that wait.
     func result(
         of host: XCUIApplication, within timeout: TimeInterval, where condition: @escaping @Sendable (RadarE2EResult) -> Bool
     ) throws -> RadarE2EResult? {
         let label = host.staticTexts["radar-e2e-result"]
         let matches = XCTNSPredicateExpectation(
-            predicate: NSPredicate { element, _ in Self.decodedResult(of: element).map(condition) ?? false }, object: label)
+            predicate: NSPredicate { element, _ in Self.decodedResult(of: element).map { condition($0) || $0.failure != nil } ?? false }, object: label)
         switch XCTWaiter.wait(for: [matches], timeout: timeout) {
         case .completed: break
         case .timedOut: return nil
         case let outcome: throw WaitError(errorDescription: "The wait for the host's result ended early: \(outcome).")
         }
-        return try XCTUnwrap(Self.decodedResult(of: label), "The host reported no result value.")
+        let latest = try XCTUnwrap(Self.decodedResult(of: label), "The host reported no result value.")
+        if let failure = latest.failure, !condition(latest) {
+            throw WaitError(errorDescription: "The host reported a failure: \(failure)")
+        }
+        return latest
     }
 
     private struct WaitError: LocalizedError {
