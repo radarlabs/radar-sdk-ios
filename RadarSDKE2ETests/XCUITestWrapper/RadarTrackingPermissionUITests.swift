@@ -11,7 +11,11 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
     private static let firstTrackTimeout: TimeInterval = 45
     /// Counted from launch: the second track is one more 30 s tick after the first.
     private static let secondTrackTimeout: TimeInterval = 90
+    /// One more 30 s tick after the device moves, plus margin for the fix and the round trip.
+    private static let trackAfterMoveTimeout: TimeInterval = 45
     private static let fixtureTolerance: CLLocationDistance = 100
+    /// About 500 m north of the fixture.
+    private static let movedLocation = CLLocation(latitude: 40.78832, longitude: -73.97536)
 
     private func launchTracking(
         _ form: RadarE2ETrackingForm, request: RadarE2EPermissionRequest, answers: [PromptAnswer]
@@ -50,5 +54,26 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
         }
         XCTAssertEqual(snapshot.isTracking, true)
         XCTAssertNil(snapshot.failure)
+    }
+
+    func testTimerTrackSendsCurrentLocation() throws {
+        guard #available(iOS 16.4, *) else { throw XCTSkip("XCUIDevice.shared.location needs iOS 16.4.") }
+        let host = try launchTracking(
+            RadarE2ETrackingForm(preset: .continuous, script: .keepTracking), request: .whenInUse, answers: [.allowWhileUsing])
+
+        let first = try XCTUnwrap(
+            try result(of: host, within: Self.firstTrackTimeout) { !$0.respondedTracks.isEmpty },
+            "No track got a response within \(Self.firstTrackTimeout) s.")
+        let respondedBeforeMove = first.respondedTracks.count
+        XCUIDevice.shared.location = XCUILocation(location: Self.movedLocation)
+        let afterMove = try XCTUnwrap(
+            try result(of: host, within: Self.trackAfterMoveTimeout) { $0.respondedTracks.count > respondedBeforeMove },
+            "No track got a response within \(Self.trackAfterMoveTimeout) s of the move.")
+
+        let track = try XCTUnwrap(afterMove.respondedTracks.last)
+        XCTAssertEqual(track.statusCode, 200)
+        XCTAssertLessThan(
+            distance(of: track, from: Self.movedLocation), Self.fixtureTolerance,
+            "The track after the move was at \(String(describing: track.latitude)), \(String(describing: track.longitude)), more than 100 m from the moved location.")
     }
 }
