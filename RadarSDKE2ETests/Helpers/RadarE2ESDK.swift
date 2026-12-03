@@ -33,6 +33,7 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
     private static let trackOnceTimeoutSeconds = 25
     private static let fixtureToleranceMeters: CLLocationDistance = 100
     private var trackLog: RadarE2ETrackLog
+    private let regionMonitor = CLLocationManager()
 
     init(configuration: RadarE2EConfiguration) {
         let absoluteString = configuration.baseURL.absoluteString
@@ -44,6 +45,10 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
             UserDefaults.standard.removePersistentDomain(forName: domain)
         }
         UserDefaults.standard.set(host, forKey: "radar-host")
+        // Monitored regions outlive the process and the wipe above, so clear the ones an earlier tracking run left behind.
+        for region in regionMonitor.monitoredRegions {
+            regionMonitor.stopMonitoring(for: region)
+        }
         // The override forces debug logs regardless of the server's config and keeps the SDK from printing them, headers and key included, to the console.
         RadarLogger.shared.logLevelOverride = .debug
         Radar.setDelegate(self)
@@ -99,8 +104,11 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
         try assertResponse(exchange, source: source)
     }
 
-    /// Runs a named scenario with the `trackOnce` form and summarizes it for a UI test. When `trackOnce` succeeds, a failed `assertForegroundSuccess` is reported in `failure`.
-    func run(_ scenario: RadarE2EScenario, form: RadarE2ETrackOnceForm) async -> RadarE2EResult {
+    /// Runs a named scenario and summarizes it for a UI test. When `trackOnce` succeeds, a failed `assertForegroundSuccess` is reported in `failure`.
+    /// A tracking scenario returns only when its task is cancelled. It passes `progress` a snapshot about every second.
+    func run(
+        _ scenario: RadarE2EScenario, form: RadarE2ETrackOnceForm, trackingForm: RadarE2ETrackingForm, progress: (RadarE2EResult) -> Void
+    ) async -> RadarE2EResult {
         switch scenario {
         case .trackOnce:
             do {
@@ -117,6 +125,8 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
             } catch {
                 return .failed(error.localizedDescription)
             }
+        case .startTracking:
+            return await track(trackingForm, progress: progress)
         }
     }
 
@@ -204,5 +214,45 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
 
     private func check(_ condition: Bool, _ message: @autoclosure () -> String) throws {
         guard condition else { throw RadarE2EFailure(message()) }
+    }
+}
+
+extension RadarE2ESDK {
+    /// Starts tracking with the form's preset, then calls `progress` with a snapshot about every second until the task is cancelled.
+    private func track(_ form: RadarE2ETrackingForm, progress: (RadarE2EResult) -> Void) async -> RadarE2EResult {
+        let options = Self.trackingOptions(for: form.preset)
+        Radar.startTracking(trackingOptions: options)
+        while !Task.isCancelled {
+            progress(trackingResult(requestedOptions: options))
+            try? await Task.sleep(nanoseconds: NSEC_PER_SEC)
+        }
+        return trackingResult(requestedOptions: options)
+    }
+
+    /// What the SDK has sent and monitors so far. `failure` names a harness precondition that broke.
+    private func trackingResult(requestedOptions: RadarTrackingOptions) -> RadarE2EResult {
+        let tracks = trackLog.exchanges.map { exchange in
+            RadarE2EResult.Track(
+                userIdMatches: exchange.request?.userId == userID, foreground: exchange.request?.foreground, source: exchange.request?.source,
+                latitude: exchange.request?.latitude, longitude: exchange.request?.longitude, statusCode: exchange.statusCode)
+        }
+        let isTracking = Radar.isTracking()
+        let ranWithOtherOptions = isTracking && !Radar.getTrackingOptions().isEqual(requestedOptions)
+        return RadarE2EResult(
+            status: "SUCCESS", userIdMatches: tracks.allSatisfy(\.userIdMatches), foreground: nil, source: nil, trackRequestCount: tracks.count,
+            failure: ranWithOtherOptions ? "Tracking used options other than the requested preset: the project returned remote tracking options." : nil,
+            isTracking: isTracking, tracks: tracks, regions: regionMonitor.monitoredRegions.map(Self.region))
+    }
+
+    private static func trackingOptions(for preset: RadarE2ETrackingPreset) -> RadarTrackingOptions {
+        switch preset {
+        case .continuous: .presetContinuous
+        }
+    }
+
+    private static func region(_ region: CLRegion) -> RadarE2EResult.Region {
+        let circle = region as? CLCircularRegion
+        return RadarE2EResult.Region(
+            identifier: region.identifier, latitude: circle?.center.latitude, longitude: circle?.center.longitude, radius: circle?.radius)
     }
 }

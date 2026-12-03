@@ -6,11 +6,15 @@ enum RadarE2EEnvironment {
     static let permissionRequest = "RADAR_E2E_PERMISSION_REQUEST"
     /// The JSON-encoded `RadarE2ETrackOnceForm`. When absent, the host runs `.plain`.
     static let trackOnceForm = "RADAR_E2E_TRACK_ONCE_FORM"
+    /// The JSON-encoded `RadarE2ETrackingForm`. When absent, the host tracks with `presetContinuous` and `.keepTracking`.
+    static let trackingForm = "RADAR_E2E_TRACKING_FORM"
 }
 
 /// A journey the host app can run, named by `RadarE2EEnvironment.scenario`.
 enum RadarE2EScenario: String {
     case trackOnce
+    /// Calls `startTracking` and keeps reporting what the SDK sent and monitors until the app ends.
+    case startTracking
 }
 
 /// The public `trackOnce` call the host app makes.
@@ -25,6 +29,23 @@ enum RadarE2ETrackOnceForm: Codable, Equatable {
 
 enum RadarE2EDesiredAccuracy: String, Codable {
     case high, medium, low
+}
+
+/// The tracking options and the script the host runs for `.startTracking`.
+struct RadarE2ETrackingForm: Codable, Equatable {
+    let preset: RadarE2ETrackingPreset
+    let script: RadarE2ETrackingScript
+}
+
+/// The `RadarTrackingOptions` preset passed to `startTracking`.
+enum RadarE2ETrackingPreset: String, Codable {
+    case continuous
+}
+
+/// What the host does once tracking has started.
+enum RadarE2ETrackingScript: String, Codable {
+    /// Tracks until the app ends.
+    case keepTracking
 }
 
 /// The location permission the host app requests before it runs a scenario.
@@ -44,6 +65,31 @@ struct RadarE2EResult: Codable {
     let failure: String?
     /// The host's location authorization when the run ended, such as `authorizedWhenInUse`. The host app sets it.
     var locationAuthorization: String?
+    /// `Radar.isTracking()`. Set for tracking scenarios.
+    var isTracking: Bool?
+    /// Every track exchange the SDK logged since the run started. Set for tracking scenarios.
+    var tracks: [Track]?
+    /// Every region the app monitors. Set for tracking scenarios.
+    var regions: [Region]?
+
+    /// One logged track exchange: the request the SDK sent and the status of its response.
+    struct Track: Codable {
+        let userIdMatches: Bool
+        let foreground: Bool?
+        let source: String?
+        let latitude: Double?
+        let longitude: Double?
+        /// Nil until the SDK logs the response.
+        let statusCode: Int?
+    }
+
+    /// One region the app monitors. The center and radius are nil for a region that isn't circular, such as a beacon region.
+    struct Region: Codable {
+        let identifier: String
+        let latitude: Double?
+        let longitude: Double?
+        let radius: Double?
+    }
 
     static func failed(_ message: String) -> RadarE2EResult {
         RadarE2EResult(status: "FAILED", userIdMatches: false, foreground: nil, source: nil, trackRequestCount: 0, failure: message)
