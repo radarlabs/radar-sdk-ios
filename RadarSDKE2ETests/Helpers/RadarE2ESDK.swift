@@ -32,13 +32,15 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
 
     private static let trackOnceTimeoutSeconds = 25
     private static let configTimeoutSeconds: TimeInterval = 15
+    private static let regionsClearedTimeoutSeconds: TimeInterval = 10
     private static let fixtureToleranceMeters: CLLocationDistance = 100
     private var trackLog: RadarE2ETrackLog
     private let regionMonitor = CLLocationManager()
     private var firstFailureStatus: RadarStatus?
 
     /// With `resume`, keeps the settings, regions and user ID an earlier run left, so the SDK starts tracking again by itself. Throws when that run left no user ID.
-    init(configuration: RadarE2EConfiguration, resume: Bool) throws {
+    /// Without it, throws when regions from an earlier run are still monitored after 10 s.
+    init(configuration: RadarE2EConfiguration, resume: Bool) async throws {
         if resume {
             guard let persistedUserID = Radar.getUserId() else { throw RadarE2EFailure("No persisted userId to resume.") }
             userID = persistedUserID
@@ -55,10 +57,13 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
         }
         UserDefaults.standard.set(host, forKey: "radar-host")
         // Monitored regions outlive the process and the wipe above, so clear the ones an earlier tracking run left behind.
+        // Core Location lists them until the removal lands, so wait until none is listed.
         if !resume {
             for region in regionMonitor.monitoredRegions {
                 regionMonitor.stopMonitoring(for: region)
             }
+            let cleared = await Self.wait(seconds: Self.regionsClearedTimeoutSeconds) { regionMonitor.monitoredRegions.isEmpty }
+            guard cleared else { throw RadarE2EFailure("Regions from an earlier run were still monitored.") }
         }
         // The override forces debug logs regardless of the server's config and keeps the SDK from printing them, headers and key included, to the console.
         RadarLogger.shared.logLevelOverride = .debug

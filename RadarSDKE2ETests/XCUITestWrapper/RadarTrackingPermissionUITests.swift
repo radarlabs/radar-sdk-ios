@@ -19,6 +19,8 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
     private static let trackAfterMoveTimeout: TimeInterval = 45
     /// More than one 30 s interval: a timer that still ran would send a track in it.
     private static let quietWindow: TimeInterval = 45
+    /// A bubble that a later fix replaces is listed twice, or not at all, for a moment. Check the set again after it.
+    private static let bubbleSettleWindow: TimeInterval = 10
     /// How long a slow device may take to start tracking once the permission prompts close.
     private static let trackingStartTimeout: TimeInterval = 30
     /// The host publishes about once a second.
@@ -116,12 +118,15 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
             RadarE2ETrackingForm(preset: .responsive, script: .keepTracking, movingUpdateInterval: 30), request: .always,
             answers: [.allowWhileUsing, .changeToAlwaysAllow])
 
-        let snapshot = try XCTUnwrap(
-            try result(of: host, within: Self.firstTrackTimeout) { !$0.respondedTracks.isEmpty && !$0.bubbleRegions.isEmpty },
-            "No track got a response, with a bubble geofence set, within \(Self.firstTrackTimeout) s.")
+        let bubbled = try XCTUnwrap(
+            try result(of: host, within: Self.firstTrackTimeout) {
+                $0.respondedTracks.contains { $0.statusCode == 200 } && $0.bubbleRegions.count == 1
+            },
+            "No track got a 200 response, with one bubble geofence set, within \(Self.firstTrackTimeout) s.")
 
-        let bubble = try XCTUnwrap(snapshot.bubbleRegions.first)
+        let snapshot = try laterResult(of: host, after: bubbled, seconds: Self.bubbleSettleWindow)
         XCTAssertEqual(snapshot.bubbleRegions.count, 1)
+        let bubble = try XCTUnwrap(snapshot.bubbleRegions.first)
         XCTAssertEqual(bubble.radius, 100)
         let center = CLLocation(latitude: try XCTUnwrap(bubble.latitude), longitude: try XCTUnwrap(bubble.longitude))
         XCTAssertLessThan(

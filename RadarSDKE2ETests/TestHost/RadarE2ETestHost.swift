@@ -144,7 +144,7 @@ private final class TestHostSceneDelegate: UIResponder, UIWindowSceneDelegate, C
         runStarted = true
         Task { @MainActor in
             do {
-                let sdk = try RadarE2ESDK(configuration: RadarE2EConfiguration(), resume: run.scenario == .resumeTracking)
+                let sdk = try await RadarE2ESDK(configuration: RadarE2EConfiguration(), resume: run.scenario == .resumeTracking)
                 defer { sdk.reset() }
                 show(await sdk.run(run.scenario, form: run.form, trackingForm: run.trackingForm) { show($0, finished: false) })
             } catch {
