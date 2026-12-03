@@ -17,6 +17,8 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
     private static let trackAfterMoveTimeout: TimeInterval = 45
     /// More than one 30 s interval: a timer that still ran would send a track in it.
     private static let quietWindow: TimeInterval = 45
+    /// How long a slow device may take to start tracking once the permission prompts close.
+    private static let trackingStartTimeout: TimeInterval = 30
     /// The host publishes about once a second.
     private static let snapshotTimeout: TimeInterval = 5
     private static let fixtureTolerance: CLLocationDistance = 100
@@ -120,5 +122,21 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
             "The bubble geofence was centered at \(center.coordinate.latitude), \(center.coordinate.longitude), more than 100 m from the fixture.")
         XCTAssertEqual(snapshot.locationAuthorization, "authorizedAlways")
         XCTAssertNil(snapshot.failure)
+    }
+
+    func testStartTrackingResponsiveWhileInUseStartsNoUpdates() throws {
+        let host = try launchTracking(
+            RadarE2ETrackingForm(preset: .responsive, script: .keepTracking, movingUpdateInterval: 30), request: .whenInUse,
+            answers: [.allowWhileUsing])
+
+        _ = try XCTUnwrap(
+            try result(of: host, within: Self.trackingStartTimeout) { $0.isTracking == true },
+            "Tracking did not start within \(Self.trackingStartTimeout) s.")
+        XCTAssertNil(
+            try result(of: host, within: Self.quietWindow) { $0.trackRequestCount > 1 },
+            "More than one track was sent within \(Self.quietWindow) s, so a timer ran.")
+        let final = try XCTUnwrap(try result(of: host, within: Self.snapshotTimeout) { _ in true })
+        XCTAssertEqual(final.locationAuthorization, "authorizedWhenInUse")
+        XCTAssertNil(final.failure)
     }
 }
