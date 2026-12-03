@@ -5,6 +5,7 @@
 # Usage: run-browserstack-e2e.sh <Debug-iphoneos products dir from build-for-testing>
 # Env:   BROWSERSTACK_USERNAME, BROWSERSTACK_ACCESS_KEY, RADAR_E2E_BASE_URL, RADAR_E2E_PUBLISHABLE_KEY
 #        BUILD_NAME (optional), GITHUB_STEP_SUMMARY (optional, set by Actions)
+#        JUNIT_DIR (optional): writes one JUnit file per device there
 set -euo pipefail
 
 PRODUCTS=${1:?Pass the Debug-iphoneos products directory}
@@ -48,7 +49,7 @@ BUILD_ID=$(jq -n \
   --arg app "$APP_URL" --arg suite "$SUITE_URL" --argjson devices "$DEVICES" \
   --arg location "$FIXTURE_LOCATION" --arg name "${BUILD_NAME:-local}" \
   '{app: $app, testSuite: $suite, devices: $devices, gpsLocation: $location,
-    project: "radar-sdk-ios-e2e", buildName: $name, video: true, deviceLogs: true,
+    project: "radar-sdk-ios-e2e", customBuildName: $name, video: true, deviceLogs: true,
     setEnvVariables: {RADAR_E2E_BASE_URL: env.RADAR_E2E_BASE_URL,
                       RADAR_E2E_PUBLISHABLE_KEY: env.RADAR_E2E_PUBLISHABLE_KEY}}' \
   | bs --max-time 60 -X POST "$API/build" -H 'Content-Type: application/json' --data @- | field build_id)
@@ -108,6 +109,32 @@ while :; do
   fi
   sleep "$POLL_SECONDS"
 done
+
+# BrowserStack gives no failure message, so a failed test points at its session instead.
+# The classname matches xcpretty's, so simulator and device runs report the same Testmo tests.
+junit() {
+  jq -r --arg url "$1" '
+    "<?xml version=\"1.0\" encoding=\"UTF-8\"?>",
+    "<testsuites><testsuite name=\"RadarSDKE2EPermissionUITests\">",
+    (.testcases.data[]? | .class as $class | .testcases[]?
+      | @html "<testcase classname=\"RadarSDKE2EPermissionUITests.\($class)\" name=\"\(.name)\" time=\"\(.duration // 0)\">"
+        + (if .status == "passed" then ""
+           elif .status == "skipped" then "<skipped/>"
+           else @html "<failure message=\"\(.status // "unknown") on BrowserStack\">\($url)</failure>" end)
+        + "</testcase>"),
+    "</testsuite></testsuites>"'
+}
+
+if [ -n "${JUNIT_DIR:-}" ]; then
+  mkdir -p "$JUNIT_DIR"
+  for session in $(jq -r '.devices[]?.sessions[]?.id' <<<"$STATUS"); do
+    if ! SESSION=$(bs --fail --retry 5 --retry-all-errors --retry-delay 5 --max-time 30 "$API/builds/$BUILD_ID/sessions/$session"); then
+      echo "::warning::BrowserStack session $session results are unavailable, so Testmo won't get them."
+      continue
+    fi
+    junit "$DASHBOARD_URL/sessions/$session" <<<"$SESSION" >"$JUNIT_DIR/$(jq -r '"\(.device) (iOS \(.os_version))"' <<<"$SESSION").xml"
+  done
+fi
 
 RESULT=$(report <<<"$STATUS")
 REPORT=$(jq -r .report <<<"$RESULT")
