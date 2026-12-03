@@ -122,6 +122,8 @@ To run it by hand, open the workflow in the Actions tab and choose **Run workflo
 
 The workflow builds the host app and test runner for devices without signing them; BrowserStack re-signs both. `.github/scripts/run-browserstack-e2e.sh` uploads both, starts one BrowserStack build on every device with the fixture location spoofed, and waits for it. The job summary lists each device's result and links to the BrowserStack build. On a fresh launch, a low-accuracy (kilometre) `trackOnce` got either a real coarse fix from BrowserStack's lab, about 5 km accuracy, or no fix at all (`ERROR_LOCATION`). On iOS 16.4 and later, each test sets the fixture as the device location with `XCUIDevice.shared.location`. The tracking tests skip below iOS 16.4, because they need it too, so those devices run only the `trackOnce` tests. The job fails unless every device passes.
 
+The plan's parallels fit one build at a time, so BrowserStack runs wait in one queue (`queue: max`) and start one at a time, oldest first. A new push to a PR doesn't cancel its earlier run; both run in turn.
+
 It reads the BrowserStack App Automate credentials from the `BROWSERSTACK_USERNAME` and `BROWSERSTACK_ACCESS_KEY` repository secrets.
 
 To run it from your Mac, build for devices, then run the script with the four environment variables it lists at the top:
@@ -142,6 +144,14 @@ The workflow builds the API URL itself and never takes a key or URL as an input,
 | `production` | `production` | `RADAR_E2E_PRODUCTION_PUBLISHABLE_TEST_KEY` |
 
 Set the production secret on the `production` environment only. Restrict that environment to the `master` branch and require a reviewer, so no other branch can read the key. The production test project needs the same SDK configuration as the staging one (see Setup).
+
+### Testmo
+
+Each CI run reports its results to the Native SDKs project in Testmo, after failed tests too. `.github/scripts/report-e2e-to-testmo.sh` creates one automation run with source `radar-sdk-ios-e2e`, the **iOS SDK** configuration, and a link to the Actions run. Each device is a thread, with its name in the **Device** field. BrowserStack doesn't return failure messages, so a failed test links to its BrowserStack session.
+
+The script then runs `testmo-link`, which links each test to the repository case named in the `@TestmoId:<case id>` comment above it (`.github/testmo-linking.yml`). When you add a test that covers a case, add that comment. A test with no comment still reports, unlinked.
+
+It reads a Testmo API token from the `TESTMO_API_KEY` repository secret.
 
 ## Add a test
 

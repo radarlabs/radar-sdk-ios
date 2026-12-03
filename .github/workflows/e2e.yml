@@ -38,11 +38,11 @@ jobs:
       (github.event.pull_request.head.repo.full_name == github.repository &&
        contains(github.event.pull_request.labels.*.name, 'run-e2e') &&
        (github.event.action != 'labeled' || github.event.label.name == 'run-e2e'))
-    # Job-level so skipped runs never enter the group and cancel a live one; keyed by SHA on
-    # master so every merged commit gets its own run, and by run ID for manual runs.
+    # BrowserStack runs wait in one queue, since the plan's parallels fit one build at a time.
+    # Job-level so skipped runs never join it. queue: max rules out cancel-in-progress.
     concurrency:
-      group: e2e-${{ github.event.pull_request.number || (github.event_name == 'workflow_dispatch' && github.run_id) || github.sha }}
-      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+      group: ${{ inputs.runner == 'simulator' && format('e2e-simulator-{0}', github.run_id) || 'e2e-browserstack' }}
+      queue: max
     # Each environment holds its own key. Restrict `production` to master, with required
     # reviewers, so a branch can't read the production key. deployment: false keeps these runs
     # out of the deployments list.
@@ -51,6 +51,8 @@ jobs:
       deployment: false
     runs-on: macos-15
     timeout-minutes: 45
+    env:
+      JUNIT_DIR: .build/e2e-junit
 
     steps:
       - name: Checkout
@@ -60,6 +62,15 @@ jobs:
           # Org level secret
           token: ${{ secrets.SUBMODULESTOKEN }}
           persist-credentials: false
+
+      # BrowserStack and Testmo share this name. BrowserStack turns '#' and parentheses into spaces.
+      - name: Name the run
+        env:
+          PROD_TAG: ${{ inputs.target == 'production' && '[PROD] ' || '' }}
+          RUN_REF: ${{ github.event.pull_request.number && format('PR {0}', github.event.pull_request.number) || github.ref_name }}
+          # On a PR, github.sha is the merge commit, which isn't on the branch.
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: echo "RUN_NAME=iOS SDK E2E ${PROD_TAG}[$RUN_REF] [${COMMIT:0:7}]" >> "$GITHUB_ENV"
 
       - name: Use Xcode 26.3
         run: sudo xcode-select -switch /Applications/Xcode_26.3.app
@@ -142,7 +153,8 @@ jobs:
           set -o pipefail
           xcodebuild -project RadarSDK.xcodeproj -scheme RadarSDKE2EPermissionUITests \
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID" -derivedDataPath .build/e2e \
-            -parallel-testing-enabled NO test 2>&1 | xcpretty
+            -parallel-testing-enabled NO test 2>&1 \
+            | xcpretty --report junit --output "$JUNIT_DIR/iOS 26.2 Simulator.xml"
 
       # Unsigned: BrowserStack re-signs the app and runner for its devices.
       - name: Build RadarSDKE2EPermissionUITests for devices
@@ -160,5 +172,13 @@ jobs:
           BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
           RADAR_E2E_BASE_URL: ${{ steps.target.outputs.base_url }}
           RADAR_E2E_PUBLISHABLE_KEY: ${{ secrets[steps.target.outputs.secret_name] }}
-          BUILD_NAME: ${{ github.event_name }} ${{ github.ref_name }} ${{ github.sha }}
+          BUILD_NAME: ${{ env.RUN_NAME }}
         run: .github/scripts/run-browserstack-e2e.sh .build/e2e/Build/Products/Debug-iphoneos
+
+      # Runs after failed tests too, so Testmo records them.
+      - name: Report results to Testmo
+        if: ${{ !cancelled() && hashFiles('.build/e2e-junit/*.xml') != '' }}
+        env:
+          TESTMO_TOKEN: ${{ secrets.TESTMO_API_KEY }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: .github/scripts/report-e2e-to-testmo.sh "$JUNIT_DIR"
