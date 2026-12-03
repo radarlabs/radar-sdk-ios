@@ -59,6 +59,13 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
             "The host published no result \(seconds) s later within \(seconds + Self.snapshotTimeout) s.")
     }
 
+    private func describe(_ tracks: [RadarE2EResult.Track]) -> String {
+        func text(_ value: Double?) -> String { value.map { "\($0)" } ?? "missing" }
+        return tracks.map {
+            "\($0.source ?? "no source") at \(text($0.latitude)), \(text($0.longitude)), accuracy \(text($0.accuracy)) m, age \(text($0.updatedAtMsDiff)) ms"
+        }.joined(separator: "; ")
+    }
+
     private func distance(of track: RadarE2EResult.Track, from location: CLLocation) -> CLLocationDistance {
         guard let latitude = track.latitude, let longitude = track.longitude else { return .infinity }
         return CLLocation(latitude: latitude, longitude: longitude).distance(from: location)
@@ -157,7 +164,10 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
         let center = CLLocation(latitude: try XCTUnwrap(bubble.latitude), longitude: try XCTUnwrap(bubble.longitude))
         XCTAssertLessThan(
             center.distance(from: RadarE2EConfiguration.location), Self.fixtureTolerance,
-            "The bubble geofence was centered at \(center.coordinate.latitude), \(center.coordinate.longitude), more than 100 m from the fixture.")
+            """
+            The bubble geofence was centered at \(center.coordinate.latitude), \(center.coordinate.longitude), more than 100 m from the fixture. \
+            Tracks: \(describe(snapshot.tracks ?? []))
+            """)
         XCTAssertEqual(snapshot.locationAuthorization, "authorizedAlways")
         XCTAssertNil(snapshot.failure)
     }

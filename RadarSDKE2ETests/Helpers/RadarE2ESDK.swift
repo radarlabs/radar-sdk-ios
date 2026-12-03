@@ -33,7 +33,8 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
     private static let trackOnceTimeoutSeconds = 25
     private static let configTimeoutSeconds: TimeInterval = 15
     private static let regionsClearedTimeoutSeconds: TimeInterval = 10
-    private static let fixtureToleranceMeters: CLLocationDistance = 100
+    private static let freshFixTimeoutSeconds: TimeInterval = 30
+    private nonisolated static let fixtureToleranceMeters: CLLocationDistance = 100
     private var trackLog: RadarE2ETrackLog
     private let regionMonitor = CLLocationManager()
     private var firstFailureStatus: RadarStatus?
@@ -254,6 +255,7 @@ extension RadarE2ESDK {
             // RadarSettings.sdkConfiguration is never nil: it falls back to defaults.
             let configArrived = await Self.wait(seconds: Self.configTimeoutSeconds) { RadarUserDefaults.dictionary(forKey: .sdkConfiguration) != nil }
             guard configArrived else { return .failed("The SDK config never arrived.") }
+            guard await waitForFixtureFix() else { return .failed("Core Location never reported a fresh fix at the fixture.") }
             Radar.startTracking(trackingOptions: options)
         }
         while !Task.isCancelled {
@@ -265,6 +267,44 @@ extension RadarE2ESDK {
             try? await Task.sleep(nanoseconds: NSEC_PER_SEC)
         }
         return trackingResult(requestedOptions: options, startedAt: startedAt)
+    }
+
+    /// Waits for Core Location to report a fix under 10 s old at the fixture, and returns false if none arrives in 30 s.
+    /// A device can hand the SDK a cached fix from before the test set its location, and the SDK would track that one. Without permission there is nothing to wait for.
+    private func waitForFixtureFix() async -> Bool {
+        guard [.authorizedWhenInUse, .authorizedAlways].contains(regionMonitor.authorizationStatus) else { return true }
+        let waiter = FixtureFixWaiter()
+        waiter.start()
+        return await Self.wait(seconds: Self.freshFixTimeoutSeconds) { waiter.hasFreshFix }
+    }
+
+    /// Asks Core Location for a fix again after each failed, stale or distant one, until one is recent and at the fixture.
+    @MainActor private final class FixtureFixWaiter: NSObject, CLLocationManagerDelegate {
+        private let manager = CLLocationManager()
+        private(set) var hasFreshFix = false
+
+        func start() {
+            manager.delegate = self
+            manager.requestLocation()
+        }
+
+        nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+            let isFresh = locations.contains { Self.isFresh($0) }
+            Task { @MainActor in record(isFresh: isFresh) }
+        }
+
+        nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: any Error) {
+            Task { @MainActor in record(isFresh: false) }
+        }
+
+        private func record(isFresh: Bool) {
+            hasFreshFix = hasFreshFix || isFresh
+            if !hasFreshFix { manager.requestLocation() }
+        }
+
+        private nonisolated static func isFresh(_ fix: CLLocation) -> Bool {
+            -fix.timestamp.timeIntervalSinceNow < 10 && fix.distance(from: RadarE2EConfiguration.location) < RadarE2ESDK.fixtureToleranceMeters
+        }
     }
 
     /// Polls `condition` on the main actor every 100 ms. Returns false when `seconds` pass first.
@@ -290,7 +330,8 @@ extension RadarE2ESDK {
         let tracks = trackLog.exchanges.map { exchange in
             RadarE2EResult.Track(
                 userIdMatches: exchange.request?.userId == userID, foreground: exchange.request?.foreground, source: exchange.request?.source,
-                latitude: exchange.request?.latitude, longitude: exchange.request?.longitude, statusCode: exchange.statusCode)
+                latitude: exchange.request?.latitude, longitude: exchange.request?.longitude, accuracy: exchange.request?.accuracy,
+                updatedAtMsDiff: exchange.request?.updatedAtMsDiff, statusCode: exchange.statusCode)
         }
         let isTracking = Radar.isTracking()
         let ranWithOtherOptions = isTracking && !Radar.getTrackingOptions().isEqual(requestedOptions)

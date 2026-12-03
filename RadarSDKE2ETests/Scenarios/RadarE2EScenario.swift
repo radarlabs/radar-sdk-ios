@@ -94,6 +94,9 @@ struct RadarE2EResult: Codable {
         let source: String?
         let latitude: Double?
         let longitude: Double?
+        let accuracy: Double?
+        /// How old the location was when the SDK sent it, in milliseconds.
+        let updatedAtMsDiff: Double?
         /// Nil until the SDK logs the response.
         let statusCode: Int?
     }
