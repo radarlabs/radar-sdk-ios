@@ -12,7 +12,7 @@ import Testing
 @testable import RadarSDK
 
 // Covers `replaceBubbleGeofence:radius:` and `removeBubbleGeofence` in RadarLocationManager.m,
-// the bodies that run while `useSwiftLocationManager` is off. The Swift twins in
+// the bodies that run while the Swift location manager is off. The Swift twins in
 // RadarLocationManager+Swift.swift are covered by RadarLocationManagerSwiftRegionTests.
 
 private func invokeReplaceBubbleGeofence(on manager: RadarLocationManager, location: CLLocation, radius: Int32) {
@@ -44,7 +44,7 @@ extension RadarSerializedTests {
                 RadarLocationManagerSwiftTestHelpers.clearState()
             }
 
-            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["useSwiftLocationManager": false])
+            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["disableSwiftLocationManager": true])
             RadarSettings.tracking = true
             manager.locationManager = locationManager
             locationManager.staleMonitoredRegions = []
@@ -69,7 +69,7 @@ extension RadarSerializedTests {
                 RadarLocationManagerSwiftTestHelpers.clearState()
             }
 
-            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["useSwiftLocationManager": false])
+            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["disableSwiftLocationManager": true])
             RadarSettings.tracking = true
             manager.locationManager = locationManager
             locationManager.staleMonitoredRegions = []

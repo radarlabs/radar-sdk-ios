@@ -279,7 +279,7 @@ extension RadarSerializedTests {
             RadarSettings.tracking = false
             RadarSettings.trackingOptions = HandleLocationFixtures.trackingOptions()
 
-            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["useSwiftLocationManager": false])
+            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["disableSwiftLocationManager": true])
             manager.handle(location, source: .foregroundLocation)
             await HandleLocationFixtures.drainMainQueue()
 
@@ -295,7 +295,7 @@ extension RadarSerializedTests {
             defer { RadarSwift.bridge = originalBridge }
             HandleLocationFixtures.clearRadarState()
 
-            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["useSwiftLocationManager": true])
+            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["disableSwiftLocationManager": false])
             manager.handle(location, source: .foregroundLocation)
             await HandleLocationFixtures.drainMainQueue()
 

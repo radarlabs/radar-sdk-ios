@@ -133,17 +133,17 @@ static NSString *const kSyncBeaconUUIDIdentifierPrefix = @"radar_uuid_";
 }
 
 - (void)callCompletionHandlersWithStatus:(RadarStatus)status location:(CLLocation *_Nullable)location {
-    if ([RadarSettings sdkConfiguration].useSwiftLocationManager) {
+    if (![RadarSettings sdkConfiguration].disableSwiftLocationManager) {
         [RadarLocationManagerSwift callCompletionHandlersWithStatus:status location:location];
     }
 
-    // Also call handlers that this store got before useSwiftLocationManager turned on. When the
-    // flag is off, the Swift store is empty.
+    // Also call handlers that this store got before the Swift location manager turned on. When
+    // disableSwiftLocationManager is set, the Swift store is empty.
     [self callObjCCompletionHandlersWithStatus:status location:location];
 }
 
 // Calls only the handlers in the Objective-C store. Its timeouts call this directly, so a timeout
-// never calls the Swift store's handlers after useSwiftLocationManager changes.
+// never calls the Swift store's handlers after disableSwiftLocationManager changes.
 - (void)callObjCCompletionHandlersWithStatus:(RadarStatus)status location:(CLLocation *_Nullable)location {
     @synchronized(self) {
         if (!self.completionHandlers.count){
@@ -169,7 +169,7 @@ static NSString *const kSyncBeaconUUIDIdentifierPrefix = @"radar_uuid_";
         return;
     }
 
-    if ([RadarSettings sdkConfiguration].useSwiftLocationManager) {
+    if (![RadarSettings sdkConfiguration].disableSwiftLocationManager) {
         [RadarLocationManagerSwift addCompletionHandler:completionHandler];
         return;
     }
@@ -184,7 +184,7 @@ static NSString *const kSyncBeaconUUIDIdentifierPrefix = @"radar_uuid_";
 
 - (NSInteger)completionHandlerCount {
     NSInteger swiftCount = 0;
-    if ([RadarSettings sdkConfiguration].useSwiftLocationManager) {
+    if (![RadarSettings sdkConfiguration].disableSwiftLocationManager) {
         swiftCount = [RadarLocationManagerSwift completionHandlerCount];
     }
 
@@ -194,7 +194,7 @@ static NSString *const kSyncBeaconUUIDIdentifierPrefix = @"radar_uuid_";
 }
 
 - (void)cancelTimeouts {
-    if ([RadarSettings sdkConfiguration].useSwiftLocationManager) {
+    if (![RadarSettings sdkConfiguration].disableSwiftLocationManager) {
         [RadarLocationManagerSwift cancelTimeouts];
     }
 
@@ -214,7 +214,7 @@ static NSString *const kSyncBeaconUUIDIdentifierPrefix = @"radar_uuid_";
 }
 
 - (void)getLocationWithCompletionHandler:(RadarLocationCompletionHandler)completionHandler {
-    if ([RadarSettings sdkConfiguration].useSwiftLocationManager) {
+    if (![RadarSettings sdkConfiguration].disableSwiftLocationManager) {
         [RadarLocationManagerSwift getLocationWithHost:self
                                       authorizationStatus:[self.permissionsHelper locationAuthorizationStatus]
                                         locationManager:self.locationManager
@@ -226,7 +226,7 @@ static NSString *const kSyncBeaconUUIDIdentifierPrefix = @"radar_uuid_";
 }
 
 - (void)getLocationWithDesiredAccuracy:(RadarTrackingOptionsDesiredAccuracy)desiredAccuracy completionHandler:(RadarLocationCompletionHandler)completionHandler {
-    if ([RadarSettings sdkConfiguration].useSwiftLocationManager) {
+    if (![RadarSettings sdkConfiguration].disableSwiftLocationManager) {
         [RadarLocationManagerSwift getLocationWithDesiredAccuracyOnHost:self
                                                        authorizationStatus:[self.permissionsHelper locationAuthorizationStatus]
                                                          locationManager:self.locationManager
@@ -248,7 +248,7 @@ static NSString *const kSyncBeaconUUIDIdentifierPrefix = @"radar_uuid_";
     [self addCompletionHandler:completionHandler];
 
     CLLocationAccuracy accuracy;
-    if ([RadarSettings sdkConfiguration].useSwiftLocationManager) {
+    if (![RadarSettings sdkConfiguration].disableSwiftLocationManager) {
         accuracy = [RadarLocationManagerSwift clLocationAccuracyForDesiredAccuracy:desiredAccuracy];
     } else {
         switch (desiredAccuracy) {
@@ -271,7 +271,7 @@ static NSString *const kSyncBeaconUUIDIdentifierPrefix = @"radar_uuid_";
 }
 
 - (void)startTrackingWithOptions:(RadarTrackingOptions *)trackingOptions {
-    if ([RadarSettings sdkConfiguration].useSwiftLocationManager) {
+    if (![RadarSettings sdkConfiguration].disableSwiftLocationManager) {
         [RadarLocationManagerSwift startTrackingWithOptions:trackingOptions];
         return;
     }
@@ -289,7 +289,7 @@ static NSString *const kSyncBeaconUUIDIdentifierPrefix = @"radar_uuid_";
 }
 
 - (void)stopTracking {
-    if ([RadarSettings sdkConfiguration].useSwiftLocationManager) {
+    if (![RadarSettings sdkConfiguration].disableSwiftLocationManager) {
         [RadarLocationManagerSwift stopTrackingOnLocationManager:self.locationManager activityManager:self.activityManager];
         return;
     }
@@ -329,7 +329,7 @@ static NSString *const kSyncBeaconUUIDIdentifierPrefix = @"radar_uuid_";
 }
 
 - (void)startUpdates:(int)interval blueBar:(BOOL)blueBar {
-    if ([RadarSettings sdkConfiguration].useSwiftLocationManager) {
+    if (![RadarSettings sdkConfiguration].disableSwiftLocationManager) {
         [RadarLocationManagerSwift startUpdatesWithHost:self
                                        locationManager:self.locationManager
                                 lowPowerLocationManager:self.lowPowerLocationManager
@@ -375,7 +375,7 @@ static NSString *const kSyncBeaconUUIDIdentifierPrefix = @"radar_uuid_";
 }
 
 - (void)stopUpdates {
-    if ([RadarSettings sdkConfiguration].useSwiftLocationManager) {
+    if (![RadarSettings sdkConfiguration].disableSwiftLocationManager) {
         [RadarLocationManagerSwift stopUpdatesWithHost:self locationManager:self.locationManager];
         return;
     }
@@ -414,7 +414,7 @@ static NSString *const kSyncBeaconUUIDIdentifierPrefix = @"radar_uuid_";
 }
 
 - (void)shutDown {
-    if ([RadarSettings sdkConfiguration].useSwiftLocationManager) {
+    if (![RadarSettings sdkConfiguration].disableSwiftLocationManager) {
         [RadarLocationManagerSwift shutDownOnLocationManager:self.locationManager lowPowerLocationManager:self.lowPowerLocationManager];
         return;
     }
@@ -426,7 +426,7 @@ static NSString *const kSyncBeaconUUIDIdentifierPrefix = @"radar_uuid_";
 }
 
 - (void)requestLocation {
-    if ([RadarSettings sdkConfiguration].useSwiftLocationManager) {
+    if (![RadarSettings sdkConfiguration].disableSwiftLocationManager) {
         [RadarLocationManagerSwift requestLocationOnLocationManager:self.locationManager];
         return;
     }
@@ -466,7 +466,7 @@ static NSString *const kSyncBeaconUUIDIdentifierPrefix = @"radar_uuid_";
     [self.activityManager startAbsoluteAltitudeWithHandler:handler];
 }
 
-// The Objective-C path of `updateTracking:fromInitialize:` calls this. With useSwiftLocationManager,
+// The Objective-C path of `updateTracking:fromInitialize:` calls this. With the Swift location manager,
 // the Swift updateTracking twin calls RadarLocationManagerSwift.startMotionUpdates(host:options:).
 - (void)startMotionUpdatesWithOptions:(RadarTrackingOptions *)options {
     if (options.useMotion) {
@@ -547,7 +547,7 @@ static NSString *const kSyncBeaconUUIDIdentifierPrefix = @"radar_uuid_";
 
 - (void)updateTracking:(CLLocation *)location fromInitialize:(BOOL)fromInitialize {
     dispatch_async(dispatch_get_main_queue(), ^{
-        if ([RadarSettings sdkConfiguration].useSwiftLocationManager) {
+        if (![RadarSettings sdkConfiguration].disableSwiftLocationManager) {
             [RadarLocationManagerSwift updateTrackingWithHost:self location:location fromInitialize:fromInitialize];
             return;
         }
@@ -678,7 +678,7 @@ static NSString *const kSyncBeaconUUIDIdentifierPrefix = @"radar_uuid_";
 }
 
 - (void)updateTrackingFromMeta:(RadarMeta *_Nullable)meta {
-    if ([RadarSettings sdkConfiguration].useSwiftLocationManager) {
+    if (![RadarSettings sdkConfiguration].disableSwiftLocationManager) {
         [RadarLocationManagerSwift updateTrackingFromMeta:meta];
         return;
     }
@@ -698,7 +698,7 @@ static NSString *const kSyncBeaconUUIDIdentifierPrefix = @"radar_uuid_";
 }
 
 - (void)restartPreviousTrackingOptions {
-    if ([RadarSettings sdkConfiguration].useSwiftLocationManager) {
+    if (![RadarSettings sdkConfiguration].disableSwiftLocationManager) {
         [RadarLocationManagerSwift restartPreviousTrackingOptions];
         return;
     }
@@ -716,7 +716,7 @@ static NSString *const kSyncBeaconUUIDIdentifierPrefix = @"radar_uuid_";
 }
 
 - (void)replaceBubbleGeofence:(CLLocation *)location radius:(int)radius {
-    if ([RadarSettings sdkConfiguration].useSwiftLocationManager) {
+    if (![RadarSettings sdkConfiguration].disableSwiftLocationManager) {
         [RadarLocationManagerSwift replaceBubbleGeofenceOnLocationManager:self.locationManager location:location radius:radius];
         return;
     }
@@ -740,7 +740,7 @@ static NSString *const kSyncBeaconUUIDIdentifierPrefix = @"radar_uuid_";
 }
 
 - (void)removeBubbleGeofence {
-    if ([RadarSettings sdkConfiguration].useSwiftLocationManager) {
+    if (![RadarSettings sdkConfiguration].disableSwiftLocationManager) {
         [RadarLocationManagerSwift removeBubbleGeofenceOnLocationManager:self.locationManager];
         return;
     }
@@ -764,7 +764,7 @@ static NSString *const kSyncBeaconUUIDIdentifierPrefix = @"radar_uuid_";
     // Avoid an unavailable service while retaining geofence-replacement coverage in both routes.
     BOOL shouldRegisterGeofenceNotifications = NSClassFromString(@"XCTestCase") == nil;
 
-    if ([RadarSettings sdkConfiguration].useSwiftLocationManager) {
+    if (![RadarSettings sdkConfiguration].disableSwiftLocationManager) {
         if (shouldRegisterGeofenceNotifications) {
             [[RadarNotificationHelper_Swift shared] registerGeofenceNotificationsWithGeofences:[RadarGeofence arrayForGeofences:geofences]
                                                                             completionHandler:^(){}];
@@ -818,7 +818,7 @@ static NSString *const kSyncBeaconUUIDIdentifierPrefix = @"radar_uuid_";
 }
 
 - (void)removeSyncedGeofences {
-    if ([RadarSettings sdkConfiguration].useSwiftLocationManager) {
+    if (![RadarSettings sdkConfiguration].disableSwiftLocationManager) {
         [RadarLocationManagerSwift removeSyncedGeofencesOnLocationManager:self.locationManager];
         return;
     }
@@ -833,7 +833,7 @@ static NSString *const kSyncBeaconUUIDIdentifierPrefix = @"radar_uuid_";
 }
 
 - (NSArray<NSString *> *)matchBeaconIds:(NSArray<RadarBeacon *> *)rangedBeacons syncedBeacons:(NSArray<RadarBeacon *> *)syncedBeacons {
-    if ([RadarSettings sdkConfiguration].useSwiftLocationManager) {
+    if (![RadarSettings sdkConfiguration].disableSwiftLocationManager) {
         return [RadarLocationManagerSwift matchBeaconIdsWithRanged:rangedBeacons synced:syncedBeacons];
     }
 
@@ -857,7 +857,7 @@ static NSString *const kSyncBeaconUUIDIdentifierPrefix = @"radar_uuid_";
 }
 
 - (void)replaceSyncedBeacons:(NSArray<RadarBeacon *> *)beacons {
-    if ([RadarSettings sdkConfiguration].useSwiftLocationManager) {
+    if (![RadarSettings sdkConfiguration].disableSwiftLocationManager) {
         [RadarLocationManagerSwift replaceSyncedBeaconsOnLocationManager:self.locationManager beacons:beacons];
         return;
     }
@@ -903,7 +903,7 @@ static NSString *const kSyncBeaconUUIDIdentifierPrefix = @"radar_uuid_";
 }
 
 - (void)replaceSyncedBeaconUUIDs:(NSArray<NSString *> *)uuids {
-    if ([RadarSettings sdkConfiguration].useSwiftLocationManager) {
+    if (![RadarSettings sdkConfiguration].disableSwiftLocationManager) {
         [RadarLocationManagerSwift replaceSyncedBeaconUUIDsOnLocationManager:self.locationManager uuids:uuids];
         return;
     }
@@ -940,7 +940,7 @@ static NSString *const kSyncBeaconUUIDIdentifierPrefix = @"radar_uuid_";
 }
 
 - (void)removeSyncedBeacons {
-    if ([RadarSettings sdkConfiguration].useSwiftLocationManager) {
+    if (![RadarSettings sdkConfiguration].disableSwiftLocationManager) {
         [RadarLocationManagerSwift removeSyncedBeaconsOnLocationManager:self.locationManager];
         return;
     }
@@ -959,7 +959,7 @@ static NSString *const kSyncBeaconUUIDIdentifierPrefix = @"radar_uuid_";
 }
 
 - (void)removeAllRegions {
-    if ([RadarSettings sdkConfiguration].useSwiftLocationManager) {
+    if (![RadarSettings sdkConfiguration].disableSwiftLocationManager) {
         [RadarLocationManagerSwift removeAllRegionsOnLocationManager:self.locationManager];
         return;
     }
@@ -978,7 +978,7 @@ static NSString *const kSyncBeaconUUIDIdentifierPrefix = @"radar_uuid_";
 }
 
 - (void)handleLocation:(CLLocation *)location source:(RadarLocationSource)source beacons:(NSArray<RadarBeacon *> *)beacons {
-    if ([RadarSettings sdkConfiguration].useSwiftLocationManager) {
+    if (![RadarSettings sdkConfiguration].disableSwiftLocationManager) {
         [RadarLocationManagerSwift handleLocationWithHost:self location:location source:source beacons:beacons];
         return;
     }
@@ -1196,7 +1196,7 @@ static NSString *const kSyncBeaconUUIDIdentifierPrefix = @"radar_uuid_";
 }
 
 - (void)sendLocation:(CLLocation *)location stopped:(BOOL)stopped source:(RadarLocationSource)source replayed:(BOOL)replayed beacons:(NSArray<RadarBeacon *> *_Nullable)beacons forceTrack:(BOOL)forceTrack {
-    if ([RadarSettings sdkConfiguration].useSwiftLocationManager) {
+    if (![RadarSettings sdkConfiguration].disableSwiftLocationManager) {
         [RadarLocationManagerSwift sendLocationWithHost:self
                                                location:location
                                                 stopped:stopped
@@ -1502,7 +1502,7 @@ static NSString *const kSyncBeaconUUIDIdentifierPrefix = @"radar_uuid_";
 #pragma mark - CLLocationManagerDelegate
 
 - (void)locationManager:(CLLocationManager *)manager didUpdateLocations:(NSArray<CLLocation *> *)locations {
-    if ([RadarSettings sdkConfiguration].useSwiftLocationManager) {
+    if (![RadarSettings sdkConfiguration].disableSwiftLocationManager) {
         [RadarLocationManagerSwift didUpdateLocations:locations completionHandlerCount:[self completionHandlerCount]];
         return;
     }
@@ -1528,7 +1528,7 @@ static NSString *const kSyncBeaconUUIDIdentifierPrefix = @"radar_uuid_";
 }
 
 - (void)locationManager:(CLLocationManager *)manager didEnterRegion:(CLRegion *)region {
-    if ([RadarSettings sdkConfiguration].useSwiftLocationManager) {
+    if (![RadarSettings sdkConfiguration].disableSwiftLocationManager) {
         [RadarLocationManagerSwift didEnterRegionOnLocationManager:manager region:region];
         return;
     }
@@ -1573,7 +1573,7 @@ static NSString *const kSyncBeaconUUIDIdentifierPrefix = @"radar_uuid_";
 }
 
 - (void)locationManager:(CLLocationManager *)manager didExitRegion:(CLRegion *)region {
-    if ([RadarSettings sdkConfiguration].useSwiftLocationManager) {
+    if (![RadarSettings sdkConfiguration].disableSwiftLocationManager) {
         [RadarLocationManagerSwift didExitRegionOnLocationManager:manager region:region];
         return;
     }
@@ -1618,7 +1618,7 @@ static NSString *const kSyncBeaconUUIDIdentifierPrefix = @"radar_uuid_";
 }
 
 - (void)locationManager:(CLLocationManager *)manager didDetermineState:(CLRegionState)state forRegion:(CLRegion *)region {
-    if ([RadarSettings sdkConfiguration].useSwiftLocationManager) {
+    if (![RadarSettings sdkConfiguration].disableSwiftLocationManager) {
         CLLocation *location = [RadarLocationManagerSwift effectiveLocationForLocationManager:manager];
         if (!location) {
             return;
@@ -1687,7 +1687,7 @@ static NSString *const kSyncBeaconUUIDIdentifierPrefix = @"radar_uuid_";
 }
 
 - (void)locationManager:(CLLocationManager *)manager didVisit:(CLVisit *)visit {
-    if ([RadarSettings sdkConfiguration].useSwiftLocationManager) {
+    if (![RadarSettings sdkConfiguration].disableSwiftLocationManager) {
         [RadarLocationManagerSwift didVisitOnLocationManager:manager visit:visit];
         return;
     }
@@ -1715,7 +1715,7 @@ static NSString *const kSyncBeaconUUIDIdentifierPrefix = @"radar_uuid_";
 }
 
 - (void)locationManager:(CLLocationManager *)manager didFailWithError:(NSError *)error {
-    if ([RadarSettings sdkConfiguration].useSwiftLocationManager) {
+    if (![RadarSettings sdkConfiguration].disableSwiftLocationManager) {
         [RadarLocationManagerSwift didFailWithError:error];
     } else {
         [[RadarLogger sharedInstance] logWithLevel:RadarLogLevelDebug message:[NSString stringWithFormat:@"CLLocation manager error | error = %@", error]];
@@ -1726,7 +1726,7 @@ static NSString *const kSyncBeaconUUIDIdentifierPrefix = @"radar_uuid_";
 }
 
 - (void)locationManager:(CLLocationManager *)manager didUpdateHeading:(CLHeading *)newHeading {
-    if ([RadarSettings sdkConfiguration].useSwiftLocationManager) {
+    if (![RadarSettings sdkConfiguration].disableSwiftLocationManager) {
         [RadarLocationManagerSwift didUpdateHeading:newHeading];
         return;
     }
@@ -1750,7 +1750,7 @@ static NSString *const kSyncBeaconUUIDIdentifierPrefix = @"radar_uuid_";
         self.locationManager.allowsBackgroundLocationUpdates = [RadarUtils locationBackgroundMode] && status == kCLAuthorizationStatusAuthorizedAlways;
     }
 
-    if ([RadarSettings sdkConfiguration].useSwiftLocationManager) {
+    if (![RadarSettings sdkConfiguration].disableSwiftLocationManager) {
         [RadarLocationManagerSwift didChangeAuthorizationStatus:status];
         return;
     }

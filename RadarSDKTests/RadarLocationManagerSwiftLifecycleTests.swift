@@ -683,7 +683,7 @@ extension RadarSerializedTests {
 extension RadarSerializedTests.RadarLocationManagerSwiftLifecycleTests {
     // MARK: - getLocation — public method routing
 
-    @Test("Public getLocation routes to the Swift twin when useSwiftLocationManager is enabled")
+    @Test("Public getLocation routes to the Swift twin when the Swift location manager is on")
     func publicGetLocationRoutesToSwiftTwinWhenFlagEnabled() {
         RadarLocationManagerSwiftTestHelpers.clearState()
         let bridge = MockRadarSwiftBridge()
@@ -700,14 +700,14 @@ extension RadarSerializedTests.RadarLocationManagerSwiftLifecycleTests {
         let permissionsHelper = RadarPermissionsHelperMock()
         permissionsHelper.mockLocationAuthorizationStatus = .notDetermined
         manager.permissionsHelper = permissionsHelper
-        RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["useSwiftLocationManager": true])
+        RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["disableSwiftLocationManager": false])
 
         invokeGetLocation(on: manager)
 
         #expect(bridge.lastFailStatus == .errorPermissions)
     }
 
-    @Test("Public getLocation keeps the Objective-C body when useSwiftLocationManager is disabled")
+    @Test("Public getLocation keeps the Objective-C body when the Swift location manager is off")
     func publicGetLocationUsesObjCBodyWhenFlagDisabled() {
         RadarLocationManagerSwiftTestHelpers.clearState()
         let bridge = MockRadarSwiftBridge()
@@ -724,7 +724,7 @@ extension RadarSerializedTests.RadarLocationManagerSwiftLifecycleTests {
         let permissionsHelper = RadarPermissionsHelperMock()
         permissionsHelper.mockLocationAuthorizationStatus = .notDetermined
         manager.permissionsHelper = permissionsHelper
-        RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["useSwiftLocationManager": false])
+        RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["disableSwiftLocationManager": true])
 
         invokeGetLocation(on: manager)
 
@@ -838,7 +838,7 @@ extension RadarSerializedTests.RadarLocationManagerSwiftSeamTests {
         }
 
         RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: [
-            "useSwiftLocationManager": true
+            "disableSwiftLocationManager": false
         ])
         RadarSettings.tracking = true
         let locationManager = TrackingCLLocationManager()
@@ -876,7 +876,7 @@ extension RadarSerializedTests.RadarLocationManagerSwiftSeamTests {
         }
 
         RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: [
-            "useSwiftLocationManager": false
+            "disableSwiftLocationManager": true
         ])
         RadarSettings.tracking = true
         let locationManager = TrackingCLLocationManager()

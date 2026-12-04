@@ -68,7 +68,7 @@ extension RadarSerializedTests {
         func publicStartTrackingRoutesToSwiftTwinWhenFlagEnabled() {
             RadarLocationManagerSwiftTestHelpers.withMockedSwiftTrackingDependencies(authorizationStatus: .denied) { bridge in
                 RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: [
-                    "useSwiftLocationManager": true
+                    "disableSwiftLocationManager": false
                 ])
 
                 RadarLocationManager.sharedInstance().startTracking(with: .presetResponsive)
@@ -81,7 +81,7 @@ extension RadarSerializedTests {
 
         // MARK: - updateTrackingFromMeta — public method routing
 
-        @Test("Public updateTrackingFromMeta routes to the Swift twin when useSwiftLocationManager is enabled")
+        @Test("Public updateTrackingFromMeta routes to the Swift twin when the Swift location manager is on")
         func publicUpdateTrackingFromMetaRoutesToSwiftTwinWhenFlagEnabled() {
             RadarLocationManagerSwiftTestHelpers.clearState()
             let bridge = MockRadarSwiftBridge()
@@ -92,7 +92,7 @@ extension RadarSerializedTests {
                 RadarLocationManagerSwiftTestHelpers.clearState()
             }
 
-            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["useSwiftLocationManager": true])
+            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["disableSwiftLocationManager": false])
             let options = RadarLocationManagerSwiftTestHelpers.trackingOptions(beacons: true)
             let meta = RadarMeta.from(dictionary: ["trackingOptions": options.dictionaryValue()])!
 
@@ -106,7 +106,7 @@ extension RadarSerializedTests {
             #expect(bridge.callOrder == ["updateTrackingFromInitialize"])
         }
 
-        @Test("Public updateTrackingFromMeta keeps the Objective-C body when useSwiftLocationManager is disabled")
+        @Test("Public updateTrackingFromMeta keeps the Objective-C body when the Swift location manager is off")
         func publicUpdateTrackingFromMetaUsesObjCBodyWhenFlagDisabled() {
             RadarLocationManagerSwiftTestHelpers.clearState()
             let bridge = MockRadarSwiftBridge()
@@ -117,7 +117,7 @@ extension RadarSerializedTests {
                 RadarLocationManagerSwiftTestHelpers.clearState()
             }
 
-            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["useSwiftLocationManager": false])
+            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["disableSwiftLocationManager": true])
             let options = RadarLocationManagerSwiftTestHelpers.trackingOptions(beacons: true)
             let meta = RadarMeta.from(dictionary: ["trackingOptions": options.dictionaryValue()])!
 
@@ -132,7 +132,7 @@ extension RadarSerializedTests {
 
         // MARK: - startUpdates and stopUpdates — public method routing
 
-        @Test("Public timer methods route to Swift when useSwiftLocationManager is enabled")
+        @Test("Public timer methods route to Swift when the Swift location manager is on")
         func publicTimerMethodsRouteToSwiftTwinWhenFlagEnabled() {
             RadarLocationManagerSwiftTestHelpers.clearState()
             let manager = RadarLocationManager.sharedInstance()
@@ -148,7 +148,7 @@ extension RadarSerializedTests {
                 RadarLocationManagerSwiftTestHelpers.clearState()
             }
 
-            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["useSwiftLocationManager": true])
+            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["disableSwiftLocationManager": false])
             RadarSettings.tracking = true
             manager.locationManager = locationManager
             manager.lowPowerLocationManager = lowPowerLocationManager
@@ -161,7 +161,7 @@ extension RadarSerializedTests {
             #expect(lowPowerLocationManager.startUpdatingLocationCallCount == 1)
         }
 
-        @Test("Public timer methods keep the Objective-C body when useSwiftLocationManager is disabled")
+        @Test("Public timer methods keep the Objective-C body when the Swift location manager is off")
         func publicTimerMethodsUseObjCBodyWhenFlagDisabled() {
             RadarLocationManagerSwiftTestHelpers.clearState()
             let manager = RadarLocationManager.sharedInstance()
@@ -177,7 +177,7 @@ extension RadarSerializedTests {
                 RadarLocationManagerSwiftTestHelpers.clearState()
             }
 
-            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["useSwiftLocationManager": false])
+            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["disableSwiftLocationManager": true])
             RadarSettings.tracking = true
             manager.locationManager = locationManager
             manager.lowPowerLocationManager = lowPowerLocationManager
@@ -192,7 +192,7 @@ extension RadarSerializedTests {
 
         // MARK: - stopTracking — public method routing
 
-        @Test("Public stopTracking routes to the Swift twin when useSwiftLocationManager is enabled")
+        @Test("Public stopTracking routes to the Swift twin when the Swift location manager is on")
         func publicStopTrackingRoutesToSwiftTwinWhenFlagEnabled() {
             RadarLocationManagerSwiftTestHelpers.clearState()
             let bridge = MockRadarSwiftBridge()
@@ -208,7 +208,7 @@ extension RadarSerializedTests {
                 RadarLocationManagerSwiftTestHelpers.clearState()
             }
 
-            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["useSwiftLocationManager": true])
+            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["disableSwiftLocationManager": false])
             RadarSettings.tracking = true
             manager.locationManager = TrackingCLLocationManager()
             manager.activityManager = TrackingRadarActivityManager()
@@ -219,7 +219,7 @@ extension RadarSerializedTests {
             #expect(bridge.callOrder == ["stopIndoorTracking", "updateTracking"])
         }
 
-        @Test("Public stopTracking keeps the Objective-C body when useSwiftLocationManager is disabled")
+        @Test("Public stopTracking keeps the Objective-C body when the Swift location manager is off")
         func publicStopTrackingUsesObjCBodyWhenFlagDisabled() {
             RadarLocationManagerSwiftTestHelpers.clearState()
             let bridge = MockRadarSwiftBridge()
@@ -231,7 +231,7 @@ extension RadarSerializedTests {
                 RadarLocationManagerSwiftTestHelpers.clearState()
             }
 
-            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["useSwiftLocationManager": false])
+            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["disableSwiftLocationManager": true])
             RadarSettings.tracking = true
 
             manager.stopTracking()
@@ -261,7 +261,7 @@ extension RadarSerializedTests {
         func swiftTwinRestartsTrackingAndClearsPreviousOptions() {
             RadarLocationManagerSwiftTestHelpers.withMockedSwiftTrackingDependencies { bridge in
                 RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: [
-                    "useSwiftLocationManager": true
+                    "disableSwiftLocationManager": false
                 ])
                 let previousOptions = RadarTrackingOptions.presetResponsive
                 RadarSettings.previousTrackingOptions = previousOptions
@@ -277,12 +277,12 @@ extension RadarSerializedTests {
 
         // MARK: - restartPreviousTrackingOptions — public method routing
 
-        @Test("Public method routes to Swift twin when useSwiftLocationManager is enabled")
+        @Test("Public method routes to Swift twin when the Swift location manager is on")
         @MainActor
         func publicMethodRoutesToSwiftTwinWhenFlagEnabled() {
             RadarLocationManagerSwiftTestHelpers.withMockedSwiftTrackingDependencies { bridge in
                 RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: [
-                    "useSwiftLocationManager": true
+                    "disableSwiftLocationManager": false
                 ])
                 let previousOptions = RadarTrackingOptions.presetResponsive
                 RadarSettings.previousTrackingOptions = previousOptions
@@ -296,14 +296,14 @@ extension RadarSerializedTests {
             }
         }
 
-        @Test("Public method uses ObjC body when useSwiftLocationManager is disabled")
+        @Test("Public method uses ObjC body when the Swift location manager is off")
         func publicMethodUsesObjCBodyWhenFlagDisabled() {
             RadarLocationManagerSwiftTestHelpers.clearState()
             defer { RadarLocationManagerSwiftTestHelpers.clearState() }
 
             RadarLocationManagerSwiftTestHelpers.installAuthorizedPermissions()
             RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: [
-                "useSwiftLocationManager": false
+                "disableSwiftLocationManager": true
             ])
             let previousOptions = RadarTrackingOptions.presetResponsive
             RadarSettings.previousTrackingOptions = previousOptions
@@ -326,7 +326,7 @@ extension RadarSerializedTests {
             // useRadarModifiedBeacon on so the Swift twin short-circuits — exercises only
             // that the dispatch shim routes to the Swift implementation, not the body.
             RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: [
-                "useSwiftLocationManager": true,
+                "disableSwiftLocationManager": false,
                 "useRadarModifiedBeacon": true,
             ])
 
@@ -342,7 +342,7 @@ extension RadarSerializedTests.RadarLocationManagerSwiftSeamTests {
             DispatchQueue.global(qos: .userInitiated).async {
                 RadarLocationManagerSwiftTestHelpers.withMockedSwiftTrackingDependencies { bridge in
                     RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: [
-                        "useSwiftLocationManager": true
+                        "disableSwiftLocationManager": false
                     ])
                     #expect(!Thread.isMainThread)
 
@@ -362,7 +362,7 @@ extension RadarSerializedTests.RadarLocationManagerSwiftSeamTests {
             DispatchQueue.global(qos: .userInitiated).async {
                 RadarLocationManagerSwiftTestHelpers.withMockedSwiftTrackingDependencies { bridge in
                     RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: [
-                        "useSwiftLocationManager": true
+                        "disableSwiftLocationManager": false
                     ])
                     let previousOptions = RadarTrackingOptions.presetResponsive
                     RadarSettings.previousTrackingOptions = previousOptions

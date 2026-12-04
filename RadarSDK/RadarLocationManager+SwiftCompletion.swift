@@ -14,7 +14,8 @@ import Foundation
 // completion handler here. The next handled location, a location error, or a 20 second timeout
 // calls every waiting handler.
 //
-// The Objective-C methods dispatch to these twins when `useSwiftLocationManager` is on. Each
+// The Objective-C methods dispatch to these twins unless the server kill switch
+// `disableSwiftLocationManager` is set. Each
 // store's timeouts call only that store's handlers. A handler that waits in the Objective-C store
 // when the flag turns on still gets a call: from the Objective-C call method, or from its timeout.
 extension RadarLocationManagerSwift {
