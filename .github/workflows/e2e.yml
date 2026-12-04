@@ -121,6 +121,24 @@ jobs:
           echo "base_url=$BASE_URL" >> "$GITHUB_OUTPUT"
           echo "secret_name=$SECRET_NAME" >> "$GITHUB_OUTPUT"
 
+      # Unsigned: BrowserStack re-signs the app and runner for its devices.
+      - name: Build RadarSDKE2EPermissionUITests for devices
+        if: inputs.runner != 'simulator'
+        run: |
+          set -o pipefail
+          xcodebuild -project RadarSDK.xcodeproj -scheme RadarSDKE2EPermissionUITests \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath .build/e2e \
+            CODE_SIGNING_ALLOWED=NO build-for-testing 2>&1 | xcpretty
+
+      # Created before the tests, so Testmo times the run from here. A Testmo outage skips the report, not the tests.
+      - name: Start the Testmo run
+        id: testmo
+        continue-on-error: true
+        env:
+          TESTMO_TOKEN: ${{ secrets.TESTMO_API_KEY }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: .github/scripts/report-e2e-to-testmo.sh start
+
       # The tests tap permission prompts by their iOS 26.2 labels, so the shared setup-simulator
       # action, which takes the first iPhone on any runtime, won't do.
       - name: Pick and boot an iOS 26.2 iPhone simulator
@@ -156,15 +174,6 @@ jobs:
             -parallel-testing-enabled NO test 2>&1 \
             | xcpretty --report junit --output "$JUNIT_DIR/iOS 26.2 Simulator.xml"
 
-      # Unsigned: BrowserStack re-signs the app and runner for its devices.
-      - name: Build RadarSDKE2EPermissionUITests for devices
-        if: inputs.runner != 'simulator'
-        run: |
-          set -o pipefail
-          xcodebuild -project RadarSDK.xcodeproj -scheme RadarSDKE2EPermissionUITests \
-            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath .build/e2e \
-            CODE_SIGNING_ALLOWED=NO build-for-testing 2>&1 | xcpretty
-
       - name: Run RadarSDKE2EPermissionUITests on BrowserStack
         id: browserstack
         if: inputs.runner != 'simulator'
@@ -176,11 +185,11 @@ jobs:
           BUILD_NAME: ${{ env.RUN_NAME }}
         run: .github/scripts/run-browserstack-e2e.sh .build/e2e/Build/Products/Debug-iphoneos
 
-      # Runs after failed tests too, so Testmo records them.
+      # Runs after failed or cancelled tests too, so Testmo records them and no run stays open.
       - name: Report results to Testmo
-        if: ${{ !cancelled() && hashFiles('.build/e2e-junit/*.xml') != '' }}
+        if: ${{ always() && steps.testmo.outputs.run_id != '' }}
         env:
           TESTMO_TOKEN: ${{ secrets.TESTMO_API_KEY }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TESTMO_RUN_ID: ${{ steps.testmo.outputs.run_id }}
           BROWSERSTACK_URL: ${{ steps.browserstack.outputs.build_url }}
-        run: .github/scripts/report-e2e-to-testmo.sh "$JUNIT_DIR"
+        run: .github/scripts/report-e2e-to-testmo.sh finish "$JUNIT_DIR"

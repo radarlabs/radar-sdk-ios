@@ -147,7 +147,7 @@ Set the production secret on the `production` environment only. Restrict that en
 
 ### Testmo
 
-Each CI run reports its results to the Native SDKs project in Testmo, after failed tests too. `.github/scripts/report-e2e-to-testmo.sh` creates one automation run with source `radar-sdk-ios-e2e`, the **iOS SDK** configuration, and links to the Actions run and, on BrowserStack runs, the BrowserStack build. Each device is a thread, with its name in the **Device** field. BrowserStack doesn't return failure messages, so a failed test links to its BrowserStack session.
+Each CI run reports its results to the Native SDKs project in Testmo, after failed or cancelled tests too. `.github/scripts/report-e2e-to-testmo.sh start` creates one automation run with source `radar-sdk-ios-e2e` and the **iOS SDK** configuration just before the tests start, so its time covers the test run. `finish` adds the results, links the Actions run and, on BrowserStack runs, the BrowserStack build, and completes the run. If Testmo is down at the start, the tests still run, unreported. Each device is a thread, with its name in the **Device** field. BrowserStack doesn't return failure messages, so a failed test links to its BrowserStack session.
 
 The script then runs `testmo-link`, which links each test to the repository case named in the `@TestmoId:<case id>` comment above it (`.github/testmo-linking.yml`). When you add a test that covers a case, add that comment. A test with no comment still reports, unlinked.
 
