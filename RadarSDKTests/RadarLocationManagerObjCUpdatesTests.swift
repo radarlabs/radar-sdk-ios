@@ -58,7 +58,7 @@ extension RadarSerializedTests {
                 RadarLocationManagerSwiftTestHelpers.clearState()
             }
 
-            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["useSwiftLocationManager": false])
+            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["disableSwiftLocationManager": true])
             manager.setValue(false, forKey: "started")
             manager.setValue(false, forKey: "startedContinuousUpdates")
             manager.locationManager = locationManager

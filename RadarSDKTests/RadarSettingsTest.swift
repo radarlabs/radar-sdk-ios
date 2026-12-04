@@ -124,30 +124,62 @@ extension RadarSerializedTests {
             #expect(appGroupDefaults.string(forKey: "radar-appGroup") == "test.app.group")
         }
 
-        @Test("RadarSdkConfiguration handles useSwiftLocationManager")
-        func sdkConfigurationHandlesUseSwiftLocationManager() {
-            let defaultConfiguration = RadarSdkConfiguration(dict: nil)
-            let enabledConfiguration = RadarSdkConfiguration(dict: [
-                "useSwiftLocationManager": true
-            ])
-
-            #expect(defaultConfiguration.useSwiftLocationManager == false)
-            #expect(enabledConfiguration.useSwiftLocationManager == true)
-            #expect(enabledConfiguration.dictionaryValue()["useSwiftLocationManager"] as? Bool == true)
+        @Test("RadarSdkConfiguration turns on the Swift location manager when no key is sent")
+        func sdkConfigurationUsesSwiftLocationManagerByDefault() {
+            #expect(RadarSdkConfiguration(dict: nil).useSwiftLocationManager == true)
+            #expect(RadarSdkConfiguration(dict: [:]).useSwiftLocationManager == true)
         }
 
-        @Test("RadarSettings persists sdkConfiguration useSwiftLocationManager")
-        func radarSettingsPersistsSdkConfigurationUseSwiftLocationManager() {
+        @Test("RadarSdkConfiguration turns off the Swift location manager when disableSwiftLocationManager is true")
+        func sdkConfigurationDisableSwiftLocationManager() {
+            let disabled = RadarSdkConfiguration(dict: ["disableSwiftLocationManager": true])
+            let notDisabled = RadarSdkConfiguration(dict: ["disableSwiftLocationManager": false])
+
+            #expect(disabled.useSwiftLocationManager == false)
+            #expect(notDisabled.useSwiftLocationManager == true)
+        }
+
+        @Test("RadarSdkConfiguration ignores the old useSwiftLocationManager key")
+        func sdkConfigurationIgnoresOldUseSwiftLocationManagerKey() {
+            let oldKeyOff = RadarSdkConfiguration(dict: ["useSwiftLocationManager": false])
+            let killSwitchWins = RadarSdkConfiguration(dict: [
+                "useSwiftLocationManager": true,
+                "disableSwiftLocationManager": true,
+            ])
+
+            #expect(oldKeyOff.useSwiftLocationManager == true)
+            #expect(killSwitchWins.useSwiftLocationManager == false)
+        }
+
+        @Test("RadarSdkConfiguration keeps disableSwiftLocationManager through dictionaryValue", arguments: [true, false])
+        func sdkConfigurationRoundTripsDisableSwiftLocationManager(disable: Bool) {
+            let configuration = RadarSdkConfiguration(dict: ["disableSwiftLocationManager": disable])
+            let roundTripped = RadarSdkConfiguration(dict: configuration.dictionaryValue())
+
+            #expect(roundTripped.useSwiftLocationManager == !disable)
+        }
+
+        @Test("RadarSdkConfiguration built without a dictionary writes disableSwiftLocationManager")
+        func sdkConfigurationWithoutDictWritesDisableSwiftLocationManager() {
+            let dictionary = RadarSdkConfiguration(dict: nil).dictionaryValue()
+
+            #expect(dictionary["disableSwiftLocationManager"] as? Bool == false)
+            #expect(dictionary["useSwiftLocationManager"] == nil)
+            #expect(RadarSdkConfiguration(dict: dictionary).useSwiftLocationManager == true)
+        }
+
+        @Test("RadarSettings persists sdkConfiguration disableSwiftLocationManager", arguments: [true, false])
+        func radarSettingsPersistsSdkConfigurationDisableSwiftLocationManager(disable: Bool) {
             clearSdkConfiguration()
             defer {
                 clearSdkConfiguration()
             }
 
             RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: [
-                "useSwiftLocationManager": true
+                "disableSwiftLocationManager": disable
             ])
 
-            #expect(RadarSettings.sdkConfiguration?.useSwiftLocationManager == true)
+            #expect(RadarSettings.sdkConfiguration?.useSwiftLocationManager == !disable)
         }
     }
 }

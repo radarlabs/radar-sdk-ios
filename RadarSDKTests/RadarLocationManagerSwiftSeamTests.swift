@@ -68,7 +68,7 @@ extension RadarSerializedTests {
         func publicStartTrackingRoutesToSwiftTwinWhenFlagEnabled() {
             RadarLocationManagerSwiftTestHelpers.withMockedSwiftTrackingDependencies(authorizationStatus: .denied) { bridge in
                 RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: [
-                    "useSwiftLocationManager": true
+                    "disableSwiftLocationManager": false
                 ])
 
                 RadarLocationManager.sharedInstance().startTracking(with: .presetResponsive)
@@ -92,7 +92,7 @@ extension RadarSerializedTests {
                 RadarLocationManagerSwiftTestHelpers.clearState()
             }
 
-            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["useSwiftLocationManager": true])
+            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["disableSwiftLocationManager": false])
             let options = RadarLocationManagerSwiftTestHelpers.trackingOptions(beacons: true)
             let meta = RadarMeta.from(dictionary: ["trackingOptions": options.dictionaryValue()])!
 
@@ -117,7 +117,7 @@ extension RadarSerializedTests {
                 RadarLocationManagerSwiftTestHelpers.clearState()
             }
 
-            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["useSwiftLocationManager": false])
+            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["disableSwiftLocationManager": true])
             let options = RadarLocationManagerSwiftTestHelpers.trackingOptions(beacons: true)
             let meta = RadarMeta.from(dictionary: ["trackingOptions": options.dictionaryValue()])!
 
@@ -148,7 +148,7 @@ extension RadarSerializedTests {
                 RadarLocationManagerSwiftTestHelpers.clearState()
             }
 
-            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["useSwiftLocationManager": true])
+            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["disableSwiftLocationManager": false])
             RadarSettings.tracking = true
             manager.locationManager = locationManager
             manager.lowPowerLocationManager = lowPowerLocationManager
@@ -177,7 +177,7 @@ extension RadarSerializedTests {
                 RadarLocationManagerSwiftTestHelpers.clearState()
             }
 
-            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["useSwiftLocationManager": false])
+            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["disableSwiftLocationManager": true])
             RadarSettings.tracking = true
             manager.locationManager = locationManager
             manager.lowPowerLocationManager = lowPowerLocationManager
@@ -208,7 +208,7 @@ extension RadarSerializedTests {
                 RadarLocationManagerSwiftTestHelpers.clearState()
             }
 
-            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["useSwiftLocationManager": true])
+            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["disableSwiftLocationManager": false])
             RadarSettings.tracking = true
             manager.locationManager = TrackingCLLocationManager()
             manager.activityManager = TrackingRadarActivityManager()
@@ -231,7 +231,7 @@ extension RadarSerializedTests {
                 RadarLocationManagerSwiftTestHelpers.clearState()
             }
 
-            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["useSwiftLocationManager": false])
+            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["disableSwiftLocationManager": true])
             RadarSettings.tracking = true
 
             manager.stopTracking()
@@ -261,7 +261,7 @@ extension RadarSerializedTests {
         func swiftTwinRestartsTrackingAndClearsPreviousOptions() {
             RadarLocationManagerSwiftTestHelpers.withMockedSwiftTrackingDependencies { bridge in
                 RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: [
-                    "useSwiftLocationManager": true
+                    "disableSwiftLocationManager": false
                 ])
                 let previousOptions = RadarTrackingOptions.presetResponsive
                 RadarSettings.previousTrackingOptions = previousOptions
@@ -282,7 +282,7 @@ extension RadarSerializedTests {
         func publicMethodRoutesToSwiftTwinWhenFlagEnabled() {
             RadarLocationManagerSwiftTestHelpers.withMockedSwiftTrackingDependencies { bridge in
                 RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: [
-                    "useSwiftLocationManager": true
+                    "disableSwiftLocationManager": false
                 ])
                 let previousOptions = RadarTrackingOptions.presetResponsive
                 RadarSettings.previousTrackingOptions = previousOptions
@@ -303,7 +303,7 @@ extension RadarSerializedTests {
 
             RadarLocationManagerSwiftTestHelpers.installAuthorizedPermissions()
             RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: [
-                "useSwiftLocationManager": false
+                "disableSwiftLocationManager": true
             ])
             let previousOptions = RadarTrackingOptions.presetResponsive
             RadarSettings.previousTrackingOptions = previousOptions
@@ -326,7 +326,7 @@ extension RadarSerializedTests {
             // useRadarModifiedBeacon on so the Swift twin short-circuits — exercises only
             // that the dispatch shim routes to the Swift implementation, not the body.
             RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: [
-                "useSwiftLocationManager": true,
+                "disableSwiftLocationManager": false,
                 "useRadarModifiedBeacon": true,
             ])
 
@@ -342,7 +342,7 @@ extension RadarSerializedTests.RadarLocationManagerSwiftSeamTests {
             DispatchQueue.global(qos: .userInitiated).async {
                 RadarLocationManagerSwiftTestHelpers.withMockedSwiftTrackingDependencies { bridge in
                     RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: [
-                        "useSwiftLocationManager": true
+                        "disableSwiftLocationManager": false
                     ])
                     #expect(!Thread.isMainThread)
 
@@ -362,7 +362,7 @@ extension RadarSerializedTests.RadarLocationManagerSwiftSeamTests {
             DispatchQueue.global(qos: .userInitiated).async {
                 RadarLocationManagerSwiftTestHelpers.withMockedSwiftTrackingDependencies { bridge in
                     RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: [
-                        "useSwiftLocationManager": true
+                        "disableSwiftLocationManager": false
                     ])
                     let previousOptions = RadarTrackingOptions.presetResponsive
                     RadarSettings.previousTrackingOptions = previousOptions

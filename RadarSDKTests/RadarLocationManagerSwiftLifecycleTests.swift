@@ -700,7 +700,7 @@ extension RadarSerializedTests.RadarLocationManagerSwiftLifecycleTests {
         let permissionsHelper = RadarPermissionsHelperMock()
         permissionsHelper.mockLocationAuthorizationStatus = .notDetermined
         manager.permissionsHelper = permissionsHelper
-        RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["useSwiftLocationManager": true])
+        RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["disableSwiftLocationManager": false])
 
         invokeGetLocation(on: manager)
 
@@ -724,7 +724,7 @@ extension RadarSerializedTests.RadarLocationManagerSwiftLifecycleTests {
         let permissionsHelper = RadarPermissionsHelperMock()
         permissionsHelper.mockLocationAuthorizationStatus = .notDetermined
         manager.permissionsHelper = permissionsHelper
-        RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["useSwiftLocationManager": false])
+        RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["disableSwiftLocationManager": true])
 
         invokeGetLocation(on: manager)
 
@@ -838,7 +838,7 @@ extension RadarSerializedTests.RadarLocationManagerSwiftSeamTests {
         }
 
         RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: [
-            "useSwiftLocationManager": true
+            "disableSwiftLocationManager": false
         ])
         RadarSettings.tracking = true
         let locationManager = TrackingCLLocationManager()
@@ -876,7 +876,7 @@ extension RadarSerializedTests.RadarLocationManagerSwiftSeamTests {
         }
 
         RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: [
-            "useSwiftLocationManager": false
+            "disableSwiftLocationManager": true
         ])
         RadarSettings.tracking = true
         let locationManager = TrackingCLLocationManager()

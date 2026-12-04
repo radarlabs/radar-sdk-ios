@@ -56,7 +56,11 @@ final class RadarSdkConfiguration: NSObject {
         skipForegroundCheck = dict?["skipForegroundCheck"] as? Bool ?? true
         useOfflineRTOUpdates = dict?["useOfflineRTOUpdates"] as? Bool ?? false
         offlineEventGenerationEnabled = dict?["offlineEventGenerationEnabled"] as? Bool ?? false
-        useSwiftLocationManager = dict?["useSwiftLocationManager"] as? Bool ?? false
+        // The server sends the old `useSwiftLocationManager` key to SDK versions 3.34.x to 4.1.0,
+        // which have partial Swift code. This version ignores that key. The Swift location
+        // manager is on unless the server sends the hidden kill switch.
+        let disableSwiftLocationManager = dict?["disableSwiftLocationManager"] as? Bool ?? false
+        useSwiftLocationManager = !disableSwiftLocationManager
         startUpdatesWhileInUse = dict?["startUpdatesWhileInUse"] as? Bool ?? false
         remoteTrackingOptions = RadarRemoteTrackingOptions.from(
             array: dict?["remoteTrackingOptions"] as? [[String: Any]]
@@ -88,7 +92,7 @@ final class RadarSdkConfiguration: NSObject {
             "skipForegroundCheck": skipForegroundCheck,
             "useOfflineRTOUpdates": useOfflineRTOUpdates,
             "offlineEventGenerationEnabled": offlineEventGenerationEnabled,
-            "useSwiftLocationManager": useSwiftLocationManager,
+            "disableSwiftLocationManager": !useSwiftLocationManager,
             "startUpdatesWhileInUse": startUpdatesWhileInUse,
             "useSwiftVerificationManager": useSwiftVerificationManager,
         ]

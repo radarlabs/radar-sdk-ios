@@ -392,7 +392,7 @@ extension RadarSerializedTests {
 
         @Test("the Objective-C sendLocation sends through Swift when the flag is on")
         func objcSendLocationDispatchesToSwift() async {
-            await SendFixtures.withDependencies(["useSwiftLocationManager": true]) { bridge, _ in
+            await SendFixtures.withDependencies(["disableSwiftLocationManager": false]) { bridge, _ in
                 let manager = RadarLocationManager.sharedInstance()
                 let location = HandleLocationFixtures.location()
                 await withCheckedContinuation { continuation in

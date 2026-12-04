@@ -176,7 +176,7 @@ extension RadarSerializedTests {
         func objcCompletionMethodsDispatchByFlag(useSwiftLocationManager: Bool) throws {
             RadarLocationManagerSwiftTestHelpers.clearState()
             defer { RadarLocationManagerSwiftTestHelpers.clearState() }
-            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["useSwiftLocationManager": useSwiftLocationManager])
+            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["disableSwiftLocationManager": !useSwiftLocationManager])
 
             try RadarLocationManagerSwiftTestHelpers.withRecordingCompletionStore { completions in
                 let manager = RadarLocationManager.sharedInstance()
@@ -228,10 +228,10 @@ extension RadarSerializedTests {
                 manager.perform(timeoutSelector, with: nil)
 
                 var objcStatuses: [RadarStatus] = []
-                RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["useSwiftLocationManager": false])
+                RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["disableSwiftLocationManager": true])
                 add(manager, addSelector, { status, _, _ in objcStatuses.append(status) })
 
-                RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["useSwiftLocationManager": true])
+                RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["disableSwiftLocationManager": false])
                 RadarLocationManagerSwift.addCompletionHandler { _, _, _ in }
                 #expect(count(manager, countSelector) == 2)
 

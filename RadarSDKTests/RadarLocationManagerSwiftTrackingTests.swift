@@ -302,7 +302,7 @@ extension RadarSerializedTests {
                 RadarLocationManagerSwiftTestHelpers.clearState()
             }
 
-            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["useSwiftLocationManager": useSwiftLocationManager])
+            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["disableSwiftLocationManager": !useSwiftLocationManager])
             RadarSettings.tracking = true
             RadarSettings.trackingOptions = trackingOptions { $0.stopTrackingAfter = Date(timeIntervalSinceNow: -60) }
             manager.locationManager = locationManager
@@ -347,7 +347,7 @@ extension RadarSerializedTests {
 
             RadarLocationManagerSwiftTestHelpers.clearState()
             defer { RadarLocationManagerSwiftTestHelpers.clearState() }
-            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["useSwiftLocationManager": true])
+            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["disableSwiftLocationManager": false])
             RadarSettings.tracking = true
             RadarSettings.trackingOptions = trackingOptions {
                 $0.desiredMovingUpdateInterval = 0

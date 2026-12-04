@@ -7,7 +7,7 @@
 //
 
 import CoreLocation
-import RadarSDK
+@testable import RadarSDK
 import Testing
 
 private struct TripLegUpdateResult {
@@ -45,6 +45,7 @@ extension RadarSerializedTests {
             let permissionsHelperMock = RadarPermissionsHelperMock()
             permissionsHelperMock.mockLocationAuthorizationStatus = .authorizedAlways
             locationManager.permissionsHelper = permissionsHelperMock
+            RadarLocationManagerSwift.permissionsHelper = permissionsHelperMock
 
             RadarTripIntegrationTestSupport.resetState()
         }

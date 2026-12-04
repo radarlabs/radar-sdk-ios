@@ -138,7 +138,8 @@ static NSString *const kSyncBeaconUUIDIdentifierPrefix = @"radar_uuid_";
     }
 
     // Also call handlers that this store got before useSwiftLocationManager turned on. When the
-    // flag is off, the Swift store is empty.
+    // flag is off (the server sent the disableSwiftLocationManager kill switch), the Swift store
+    // is empty.
     [self callObjCCompletionHandlersWithStatus:status location:location];
 }
 

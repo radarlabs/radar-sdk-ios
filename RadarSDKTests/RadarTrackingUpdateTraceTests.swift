@@ -180,7 +180,7 @@ extension RadarSerializedTests {
             _ location: CLLocation, source: RadarLocationSource, stopped: Bool, path: TrackingUpdateSendPath
         ) async throws -> [String: [String: Any]] {
             let originalConfiguration = RadarSettings.sdkConfiguration
-            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["useSwiftLocationManager": path == .swift])
+            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["disableSwiftLocationManager": path != .swift])
             RadarTraceSpan.defaultManager = harness.manager
             defer {
                 RadarTraceSpan.defaultManager = .shared

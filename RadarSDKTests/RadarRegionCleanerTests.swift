@@ -52,7 +52,7 @@ extension RadarSerializedTests {
             cleanerLocationManager.seed(Self.seededRegions)
             manager.locationManager = locationManager
             RadarRegionCleaner.makeLocationManager = { cleanerLocationManager }
-            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["useSwiftLocationManager": useSwiftLocationManager])
+            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["disableSwiftLocationManager": !useSwiftLocationManager])
 
             await body(manager, locationManager, cleanerLocationManager)
 
