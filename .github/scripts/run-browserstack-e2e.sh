@@ -49,7 +49,7 @@ BUILD_ID=$(jq -n \
   --arg app "$APP_URL" --arg suite "$SUITE_URL" --argjson devices "$DEVICES" \
   --arg location "$FIXTURE_LOCATION" --arg name "${BUILD_NAME:-local}" \
   '{app: $app, testSuite: $suite, devices: $devices, gpsLocation: $location,
-    project: "radar-sdk-ios-e2e", customBuildName: $name, video: true, deviceLogs: true,
+    project: "Radar SDK iOS E2E", customBuildName: $name, video: true, deviceLogs: true,
     setEnvVariables: {RADAR_E2E_BASE_URL: env.RADAR_E2E_BASE_URL,
                       RADAR_E2E_PUBLISHABLE_KEY: env.RADAR_E2E_PUBLISHABLE_KEY}}' \
   | bs --max-time 60 -X POST "$API/build" -H 'Content-Type: application/json' --data @- | field build_id)
