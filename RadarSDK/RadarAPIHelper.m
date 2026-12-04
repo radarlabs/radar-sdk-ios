@@ -74,6 +74,15 @@ static NSTimeInterval RadarAPIHelperExtendedNetworkTimeoutInterval(NSTimeInterva
     return self;
 }
 
++ (NSString *)loggableHeaders:(NSDictionary *)headers {
+    if (!headers[@"Authorization"]) {
+        return [RadarUtils dictionaryToJson:headers];
+    }
+    NSMutableDictionary *redacted = [headers mutableCopy];
+    redacted[@"Authorization"] = @"<redacted>";
+    return [RadarUtils dictionaryToJson:redacted];
+}
+
 - (void)requestWithMethod:(NSString *)method
                       url:(NSString *)url
                   headers:(NSDictionary *)headers
@@ -125,7 +134,7 @@ preparationFailureHandler:(void (^)(NSError *))preparationFailureHandler
         req.HTTPMethod = method;
 
         NSString *paramJsonStr = [RadarUtils dictionaryToJson:params];
-        NSString *headersJsonStr = [RadarUtils dictionaryToJson:headers];
+        NSString *headersJsonStr = [RadarAPIHelper loggableHeaders:headers];
 
         if (logPayload) {
             [[RadarLogger sharedInstance]

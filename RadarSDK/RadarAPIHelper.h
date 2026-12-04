@@ -38,6 +38,9 @@ typedef NSURLRequest *_Nullable (^RadarAPIRequestPreparation)(NSURLRequest *requ
 
 @interface RadarAPIHelper : NSObject
 
+/// The headers as JSON for a debug log, with the publishable key in `Authorization` redacted, since logs are uploaded.
++ (NSString *)loggableHeaders:(NSDictionary *_Nullable)headers;
+
 - (void)requestWithMethod:(NSString *)method
                       url:(NSString *)url
                   headers:(NSDictionary *_Nullable)headers
