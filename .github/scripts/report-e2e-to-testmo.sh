@@ -35,7 +35,8 @@ for results in "$JUNIT_DIR"/*.xml; do
     --thread-resources "$WORK/$device.json" --results "$results"
 done
 
-testmo automation:run:complete --instance "$INSTANCE" --run-id "$RUN_ID"
+# Results are submitted after the tests finish, so time the run by its longest thread, not by this script.
+testmo automation:run:complete --instance "$INSTANCE" --run-id "$RUN_ID" --no-measure-elapsed
 
 npx --yes @testmo/testmo-link@1.0.0 --instance "$INSTANCE" --project-id "$PROJECT_ID" \
   --run-id "$RUN_ID" --config .github/testmo-linking.yml
