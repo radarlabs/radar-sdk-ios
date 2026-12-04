@@ -7,6 +7,9 @@ struct RadarE2ETrackRequest: Decodable {
     let source: String?
     let latitude: Double?
     let longitude: Double?
+    let accuracy: Double?
+    /// How old the location was when the SDK sent it, in milliseconds.
+    let updatedAtMsDiff: Double?
 }
 
 /// A GeoJSON point, as the server returns a user's location.

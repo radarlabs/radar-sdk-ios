@@ -9,9 +9,9 @@ These tests run the Radar SDK on an iOS simulator against the live Radar API and
 | `Helpers/` | Code the host app uses: configuration, the SDK driver (`RadarE2ESDK`), and the SDK log parser (`RadarE2ETrackLog.swift`). The parser is also compiled into `RadarSDKTests`, whose `RadarE2ETrackLogTests` run with the unit tests (`make test`, and CI). |
 | `Scenarios/` | The scenarios and `trackOnce` forms the host app can run, and the result it reports. The XCUITests share this code. |
 | `TestHost/` | The `RadarE2ETestHost` app. XCUITests launch it. |
-| `XCUITestWrapper/` | XCUITests that launch the host app and answer system permission prompts. |
+| `XCUITestWrapper/` | XCUITests that launch the host app and answer system permission prompts: `RadarTrackOncePermissionUITests` and `RadarTrackingPermissionUITests`. |
 
-One suite, `RadarSDKE2EPermissionUITests`, launches the host app, resets its location permission for each test, taps the system prompts, and checks what the host reports. Put every test that varies permissions or `trackOnce` options here.
+One suite, `RadarSDKE2EPermissionUITests`, launches the host app, resets its location permission for each test, taps the system prompts, and checks what the host reports. Put every test that varies permissions or `trackOnce` options in `RadarTrackOncePermissionUITests`. Put every `startTracking` and `stopTracking` journey in `RadarTrackingPermissionUITests`.
 
 ## What the tests check
 
@@ -39,12 +39,47 @@ The source depends on the `trackOnce` form:
 
 The SDK doesn't send the desired accuracy to the server, so the accuracy tests show that the form reaches the server and succeeds, not that the SDK honoured the accuracy.
 
+## Tracking scenario
+
+The `startTracking` scenario calls `Radar.startTracking(trackingOptions:)` and never finishes. The host republishes its result about once a second, and the result label stays `Running`. A `trackOnce` run publishes once and changes the label to `Done`. The host runs until the UI test terminates or relaunches it. The UI test calls `launch`, then `result(of:within:where:)`, which polls the published result until a condition holds or its deadline passes. It throws if the host publishes a `failure` first.
+
+The UI test passes the form to the host as JSON in `RADAR_E2E_TRACKING_FORM`. When the variable is absent, the host tracks with `continuous` and `keepTracking`. It also generates the user ID and passes it in `RADAR_E2E_USER_ID`, which the host always uses.
+
+| Field | Values |
+|---|---|
+| `preset` | `continuous` is `presetContinuous`. `responsive` is `presetResponsive`. |
+| `script` | `keepTracking` tracks until the app ends. `stopAfterFirstTrack` calls `stopTracking` once, when a track has a response and the app monitors a region of the SDK's, and keeps publishing. |
+| `movingUpdateInterval` | Optional, in seconds. Overrides the preset's `desiredMovingUpdateInterval`, so a test doesn't wait minutes for a timer tick. |
+
+Each published result carries:
+
+| Field | Value |
+|---|---|
+| `isTracking` | `Radar.isTracking()`. |
+| `tracks` | One `Track` for each track request the SDK logged since launch: whether the user ID matches, `foreground`, `source`, `latitude`, `longitude`, `accuracy` and `updatedAtMsDiff` (the location's age in milliseconds) from the request, and the response `statusCode`, which is nil until the response is logged. |
+| `regions` | One `Region` for each region the app monitors: its `identifier`, and its center and radius, which are nil for a beacon region. |
+| `status` | The first `didFail(status:)` the delegate got, otherwise `SUCCESS`. |
+| `failure` | A broken precondition: remote tracking options, which replace the preset, or a fresh launch that couldn't start cleanly (the SDK config never arrived, or regions from an earlier run were still monitored). |
+| `elapsed` | Seconds since the scenario started, on a monotonic clock. |
+| `stoppedWith` | The track request count and regions at the moment `stopAfterFirstTrack` called `stopTracking`. Nil until then. |
+| `failures` | Every `didFail(status:)` the delegate got, in order. Tracking tests fail on any of them except `ERROR_LOCATION`, which sends no track: a real device can fail one location request right after a test moves its spoofed location. |
+| `useSwiftLocationManager` | The SDK config's flag, which tells which location manager the run exercised. Tests don't assert on it. |
+
+What the tracking tests rely on:
+
+- Tracking sends `BACKGROUND_LOCATION` with `foreground: true` while the host is open.
+- `startTracking` sends no track at once. Under While Using with `continuous`, the first track comes on the first 30 s timer tick, and the next one 30 s later.
+- `resumeTracking` is the scenario `relaunch` starts after it terminates the host. It keeps the settings and regions the earlier run left, fails unless the persisted user ID is `RADAR_E2E_USER_ID`, and never calls `startTracking`. The SDK starts tracking again from its stored settings. `relaunch` doesn't reset the permission or set the device location.
+- Every other launch wipes the host's stored settings and stops monitoring every region the app still has, then waits until none is listed. Regions outlive the process, so without this a tracking test's regions would reach the next test's region checks.
+- A fresh tracking launch calls `startTracking` only once the SDK has stored its config, because the config selects the location manager `startTracking` uses.
+
 ## Setup
 
 You need:
 
 - A dedicated simulator. Set `SIMULATOR_UDID` to its UDID. `xcrun simctl list devices` prints it.
 - A Radar test project. In its SDK configuration, turn off `syncAfterSetUser`, `trackOnceOnAppOpen`, and `startTrackingOnInitialize`, and set replay to none in its tracking options. Otherwise the SDK can send extra or replayed track requests, and the run fails.
+- For the tracking tests, the project must return no remote tracking options in `meta`, and `startUpdatesWhileInUse` must be off in its SDK configuration. Remote options replace the preset, and the host reports that in `failure`. `startUpdatesWhileInUse` makes the responsive preset start timed updates under While Using, which the `testStartTrackingResponsiveWhileInUseStartsNoUpdates` test forbids.
 - The two environment variables below, set in the shell that runs `xcodebuild`.
 
 | Variable | Value |
@@ -86,7 +121,7 @@ To run it by hand, open the workflow in the Actions tab and choose **Run workflo
 
 ### BrowserStack
 
-The workflow builds the host app and test runner for devices without signing them; BrowserStack re-signs both. `.github/scripts/run-browserstack-e2e.sh` uploads both, starts one BrowserStack build on every device with the fixture location spoofed, and waits for it. The job summary lists each device's result and links to the BrowserStack build. On a fresh launch, a low-accuracy (kilometre) `trackOnce` got either a real coarse fix from BrowserStack's lab, about 5 km accuracy, or no fix at all (`ERROR_LOCATION`). On iOS 16.4 and later, each test sets the fixture as the device location with `XCUIDevice.shared.location`. The job fails unless every device passes.
+The workflow builds the host app and test runner for devices without signing them; BrowserStack re-signs both. `.github/scripts/run-browserstack-e2e.sh` uploads both, starts one BrowserStack build on every device with the fixture location spoofed, and waits for it. The job summary lists each device's result and links to the BrowserStack build. On a fresh launch, a low-accuracy (kilometre) `trackOnce` got either a real coarse fix from BrowserStack's lab, about 5 km accuracy, or no fix at all (`ERROR_LOCATION`). On iOS 16.4 and later, each test sets the fixture as the device location with `XCUIDevice.shared.location`. The tracking tests skip below iOS 16.4, because they need it too, so those devices run only the `trackOnce` tests. The job fails unless every device passes.
 
 The plan's parallels fit one build at a time, so BrowserStack runs wait in one queue (`queue: max`) and start one at a time, oldest first. A new push to a PR doesn't cancel its earlier run; both run in turn.
 
@@ -113,7 +148,7 @@ Set the production secret on the `production` environment only. Restrict that en
 
 ### Testmo
 
-Each CI run reports its results to the Native SDKs project in Testmo, after failed tests too. `.github/scripts/report-e2e-to-testmo.sh` creates one automation run with source `radar-sdk-ios-e2e`, the **iOS SDK** configuration, and a link to the Actions run. Each device is a thread, with its name in the **Device** field. BrowserStack doesn't return failure messages, so a failed test links to its BrowserStack session.
+Each CI run reports its results to the Native SDKs project in Testmo, after failed or cancelled tests too. `.github/scripts/report-e2e-to-testmo.sh start` creates one automation run with source `radar-sdk-ios-e2e` and the **iOS SDK** configuration just before the tests start, so its time covers the test run. `finish` adds the results, links the Actions run and, on BrowserStack runs, the BrowserStack build, and completes the run. If Testmo is down at the start, the tests still run, unreported. Each device is a thread, with its name in the **Device** field. BrowserStack doesn't return failure messages, so a failed test links to its BrowserStack session.
 
 The script then runs `testmo-link`, which links each test to the repository case named in the `@TestmoId:<case id>` comment above it (`.github/testmo-linking.yml`). When you add a test that covers a case, add that comment. A test with no comment still reports, unlinked.
 
@@ -130,5 +165,11 @@ To test a new `trackOnce` form, add a case to `RadarE2ETrackOnceForm` and handle
 To add a permission journey, follow these steps:
 
 1. Add a case to `RadarE2EScenario`.
-2. Handle that case in `RadarE2ESDK.run(_:form:)`.
+2. Handle that case in `RadarE2ESDK.run(_:form:trackingForm:progress:)`.
 3. Call `run(_:request:answers:)` from a subclass of `RadarE2EPermissionUITestCase`.
+
+To add a tracking journey, follow these steps:
+
+1. Add a case to `RadarE2ETrackingPreset` or `RadarE2ETrackingScript`, and handle it in `RadarE2ESDK`.
+2. In `RadarTrackingPermissionUITests`, call `launch(_:request:answers:environment:)` with the form in `RADAR_E2E_TRACKING_FORM`, then `result(of:within:where:)` for each thing the test waits for.
+3. Wait on a condition with a deadline. To show something never happens, call `laterResult(of:after:seconds:)` with a window longer than one tracking interval, and assert on the snapshot it returns. The wait is on the host's `elapsed`, so a host that stopped publishing fails it. Never sleep.
