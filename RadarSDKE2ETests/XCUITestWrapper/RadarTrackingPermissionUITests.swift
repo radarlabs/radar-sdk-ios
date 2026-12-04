@@ -34,6 +34,8 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
     /// The host publishes about once a second.
     private static let snapshotTimeout: TimeInterval = 5
     private static let fixtureTolerance: CLLocationDistance = 100
+    /// `presetContinuous` tracks every 30 s.
+    private static let continuousInterval: TimeInterval = 30
     /// About 500 m north of the fixture.
     private static let movedLocation = CLLocation(latitude: 40.78832, longitude: -73.97536)
 
@@ -71,20 +73,31 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
         return CLLocation(latitude: latitude, longitude: longitude).distance(from: location)
     }
 
+    /// A 200 the SDK rejected still reaches `didFail`, and remote tracking options set `failure`. Either one means the tracks prove nothing.
+    private func assertTrackedCleanly(_ result: RadarE2EResult, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertEqual(result.status, "SUCCESS", "The SDK reported a failure.", file: file, line: line)
+        XCTAssertNil(result.failure, file: file, line: line)
+    }
+
     // @TestmoId:1784
     func testStartTrackingContinuousSendsTracks() throws {
         let host = try launchTracking(
             RadarE2ETrackingForm(preset: .continuous, script: .keepTracking), request: .whenInUse, answers: [.allowWhileUsing])
         let launched = Date()
 
-        _ = try XCTUnwrap(
+        let first = try XCTUnwrap(
             try result(of: host, within: Self.firstTrackTimeout) { !$0.respondedTracks.isEmpty },
             "No track got a response within \(Self.firstTrackTimeout) s.")
+        // The host's clock starts before startTracking, so a track before one interval means startTracking sent one at once.
+        XCTAssertGreaterThanOrEqual(
+            try XCTUnwrap(first.elapsed), Self.continuousInterval, "A track got a response before the first \(Self.continuousInterval) s tick.")
         let snapshot = try XCTUnwrap(
             try result(of: host, within: launched.addingTimeInterval(Self.secondTrackTimeout).timeIntervalSinceNow) {
                 $0.respondedTracks.count >= 2
             },
             "A second track did not get a response within \(Self.secondTrackTimeout) s of launch.")
+        XCTAssertGreaterThanOrEqual(
+            try XCTUnwrap(snapshot.elapsed), 2 * Self.continuousInterval, "Two tracks got responses sooner than two \(Self.continuousInterval) s ticks.")
 
         for track in snapshot.respondedTracks {
             XCTAssertTrue(track.userIdMatches)
@@ -96,7 +109,7 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
                 "A track location was \(String(describing: track.latitude)), \(String(describing: track.longitude)), more than 100 m from the fixture.")
         }
         XCTAssertEqual(snapshot.isTracking, true)
-        XCTAssertNil(snapshot.failure)
+        assertTrackedCleanly(snapshot)
     }
 
     // @TestmoId:1784
@@ -117,6 +130,7 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
             try result(of: host, within: Self.trackAfterMoveTimeout) { $0.respondedTracks.count > respondedBeforeMove },
             "No track got a response within \(Self.trackAfterMoveTimeout) s of the move.")
 
+        assertTrackedCleanly(afterMove)
         let track = try XCTUnwrap(afterMove.respondedTracks.last)
         XCTAssertEqual(track.statusCode, 200)
         XCTAssertEqual(track.source, "BACKGROUND_LOCATION")
@@ -142,7 +156,7 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
         XCTAssertEqual(later.isTracking, false)
         XCTAssertTrue(try XCTUnwrap(later.regions).sdkRegions.isEmpty, "A region of the SDK's was still monitored \(Self.quietWindow) s after stopTracking.")
         XCTAssertEqual(later.trackRequestCount, atStop.trackRequestCount, "A track was sent within \(Self.quietWindow) s after stopTracking.")
-        XCTAssertNil(later.failure)
+        assertTrackedCleanly(later)
     }
 
     // @TestmoId:1785
@@ -174,7 +188,7 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
             Tracks: \(describe(snapshot.tracks ?? []))
             """)
         XCTAssertEqual(snapshot.locationAuthorization, "authorizedAlways")
-        XCTAssertNil(snapshot.failure)
+        assertTrackedCleanly(snapshot)
     }
 
     // @TestmoId:1785
@@ -205,7 +219,7 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
         let resumed = try XCTUnwrap(
             try result(of: host, within: Self.resumeTimeout) { $0.isTracking == true && !$0.respondedTracks.isEmpty },
             "The relaunched host did not track and get a response within \(Self.resumeTimeout) s.")
-        XCTAssertNil(resumed.failure)
+        assertTrackedCleanly(resumed)
         XCTAssertEqual(resumed.isTracking, true)
         for track in resumed.respondedTracks {
             XCTAssertTrue(track.userIdMatches)

@@ -310,7 +310,7 @@ extension RadarE2ESDK {
         case .responsive: options = .presetResponsive
         }
         if let interval = form.movingUpdateInterval {
-            options.desiredMovingUpdateInterval = Int32(interval)
+            options.desiredMovingUpdateInterval = interval
         }
         return options
     }
