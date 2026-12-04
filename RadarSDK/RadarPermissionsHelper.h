@@ -13,6 +13,7 @@ NS_ASSUME_NONNULL_BEGIN
 @interface RadarPermissionsHelper : NSObject
 
 - (CLAuthorizationStatus)locationAuthorizationStatus;
+- (CLAccuracyAuthorization)locationAccuracyAuthorization;
 
 @end
 

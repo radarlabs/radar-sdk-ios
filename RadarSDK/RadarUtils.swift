@@ -225,12 +225,12 @@ class RadarUtils: NSObject {  // swiftlint:disable:this type_body_length
     nonisolated(unsafe) private static let authLocationManager = CLLocationManager()
 
     static var locationAuthorization: String {
-        let status: CLAuthorizationStatus
-        if #available(iOS 14.0, *) {
-            status = authLocationManager.authorizationStatus
-        } else {
-            status = CLLocationManager.authorizationStatus()
-        }
+        locationAuthorization(for: authLocationManager.authorizationStatus)
+    }
+
+    /// The `locationAuthorization` request value for `status`.
+    @objc(locationAuthorizationForStatus:)
+    static func locationAuthorization(for status: CLAuthorizationStatus) -> String {
         switch status {
         case .authorizedWhenInUse:
             return "GRANTED_FOREGROUND"
@@ -248,17 +248,23 @@ class RadarUtils: NSObject {  // swiftlint:disable:this type_body_length
     }
 
     static var locationAccuracyAuthorization: String {
-        if #available(iOS 14.0, *) {
-            let accuracy = authLocationManager.accuracyAuthorization
-            switch accuracy {
-            case .reducedAccuracy:
-                return "REDUCED"
-            case .fullAccuracy:
-                return "FULL"
-            @unknown default:
-                return "FULL"
-            }
-        } else {
+        locationAccuracyAuthorization(for: accuracyAuthorization)
+    }
+
+    /// The device's accuracy authorization, from a synchronous call to Core Location.
+    static var accuracyAuthorization: CLAccuracyAuthorization {
+        authLocationManager.accuracyAuthorization
+    }
+
+    /// The `locationAccuracyAuthorization` request value for `accuracy`.
+    @objc(locationAccuracyAuthorizationForAccuracy:)
+    static func locationAccuracyAuthorization(for accuracy: CLAccuracyAuthorization) -> String {
+        switch accuracy {
+        case .reducedAccuracy:
+            return "REDUCED"
+        case .fullAccuracy:
+            return "FULL"
+        @unknown default:
             return "FULL"
         }
     }
