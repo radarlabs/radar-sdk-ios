@@ -31,7 +31,7 @@ final class RadarSdkConfiguration: NSObject {
     let skipForegroundCheck: Bool
     let useOfflineRTOUpdates: Bool
     let offlineEventGenerationEnabled: Bool
-    let useSwiftLocationManager: Bool
+    let disableSwiftLocationManager: Bool
     let startUpdatesWhileInUse: Bool
     let remoteTrackingOptions: [RadarRemoteTrackingOptions]?
     let useSwiftVerificationManager: Bool
@@ -56,11 +56,9 @@ final class RadarSdkConfiguration: NSObject {
         skipForegroundCheck = dict?["skipForegroundCheck"] as? Bool ?? true
         useOfflineRTOUpdates = dict?["useOfflineRTOUpdates"] as? Bool ?? false
         offlineEventGenerationEnabled = dict?["offlineEventGenerationEnabled"] as? Bool ?? false
-        // The server sends the old `useSwiftLocationManager` key to SDK versions 3.34.x to 4.1.0,
-        // which have partial Swift code. This version ignores that key. The Swift location
-        // manager is on unless the server sends the hidden kill switch.
-        let disableSwiftLocationManager = dict?["disableSwiftLocationManager"] as? Bool ?? false
-        useSwiftLocationManager = !disableSwiftLocationManager
+        // Hidden kill switch. The Swift location manager is on unless the server sends `true`.
+        // SDK versions 3.34.x to 4.1.0 read a different key, so this key does not affect them.
+        disableSwiftLocationManager = dict?["disableSwiftLocationManager"] as? Bool ?? false
         startUpdatesWhileInUse = dict?["startUpdatesWhileInUse"] as? Bool ?? false
         remoteTrackingOptions = RadarRemoteTrackingOptions.from(
             array: dict?["remoteTrackingOptions"] as? [[String: Any]]
@@ -92,7 +90,7 @@ final class RadarSdkConfiguration: NSObject {
             "skipForegroundCheck": skipForegroundCheck,
             "useOfflineRTOUpdates": useOfflineRTOUpdates,
             "offlineEventGenerationEnabled": offlineEventGenerationEnabled,
-            "disableSwiftLocationManager": !useSwiftLocationManager,
+            "disableSwiftLocationManager": disableSwiftLocationManager,
             "startUpdatesWhileInUse": startUpdatesWhileInUse,
             "useSwiftVerificationManager": useSwiftVerificationManager,
         ]

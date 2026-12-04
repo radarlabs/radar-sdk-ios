@@ -6,9 +6,8 @@
 //
 //  ObjC-visible interface for RadarLocationManager methods that have been ported to
 //  Swift. The implementation lives in RadarLocationManager+Swift.swift. RadarLocationManager.m
-//  imports this header and dispatches to these methods when useSwiftLocationManager is set.
-//  useSwiftLocationManager is on by default. The server turns it off only when it sends the
-//  hidden kill switch disableSwiftLocationManager.
+//  imports this header and dispatches to these methods unless the server sends the hidden
+//  kill switch disableSwiftLocationManager.
 //
 
 #import <CoreLocation/CoreLocation.h>

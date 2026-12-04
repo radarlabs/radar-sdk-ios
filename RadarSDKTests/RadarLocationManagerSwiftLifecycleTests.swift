@@ -683,7 +683,7 @@ extension RadarSerializedTests {
 extension RadarSerializedTests.RadarLocationManagerSwiftLifecycleTests {
     // MARK: - getLocation — public method routing
 
-    @Test("Public getLocation routes to the Swift twin when useSwiftLocationManager is enabled")
+    @Test("Public getLocation routes to the Swift twin when the Swift location manager is on")
     func publicGetLocationRoutesToSwiftTwinWhenFlagEnabled() {
         RadarLocationManagerSwiftTestHelpers.clearState()
         let bridge = MockRadarSwiftBridge()
@@ -707,7 +707,7 @@ extension RadarSerializedTests.RadarLocationManagerSwiftLifecycleTests {
         #expect(bridge.lastFailStatus == .errorPermissions)
     }
 
-    @Test("Public getLocation keeps the Objective-C body when useSwiftLocationManager is disabled")
+    @Test("Public getLocation keeps the Objective-C body when the Swift location manager is off")
     func publicGetLocationUsesObjCBodyWhenFlagDisabled() {
         RadarLocationManagerSwiftTestHelpers.clearState()
         let bridge = MockRadarSwiftBridge()

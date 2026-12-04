@@ -291,7 +291,7 @@ extension RadarSerializedTests {
     actor UpdateTrackingRoutingTests {
 
         @Test("Public updateTracking reaches the same end state with the flag on or off", arguments: [true, false])
-        func publicUpdateTrackingReachesSameEndState(useSwiftLocationManager: Bool) async {
+        func publicUpdateTrackingReachesSameEndState(useSwift: Bool) async {
             RadarLocationManagerSwiftTestHelpers.clearState()
             let manager = RadarLocationManager.sharedInstance()
             let originalLocationManager = manager.locationManager
@@ -302,7 +302,7 @@ extension RadarSerializedTests {
                 RadarLocationManagerSwiftTestHelpers.clearState()
             }
 
-            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["disableSwiftLocationManager": !useSwiftLocationManager])
+            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["disableSwiftLocationManager": !useSwift])
             RadarSettings.tracking = true
             RadarSettings.trackingOptions = trackingOptions { $0.stopTrackingAfter = Date(timeIntervalSinceNow: -60) }
             manager.locationManager = locationManager
@@ -316,7 +316,7 @@ extension RadarSerializedTests {
             #expect(locationManager.stopMonitoringSLCCallCount == 1)
         }
 
-        @Test("Public updateTracking routes to the Swift twin when useSwiftLocationManager is enabled")
+        @Test("Public updateTracking routes to the Swift twin when the Swift location manager is on")
         func publicUpdateTrackingRoutesToSwiftTwin() async {
             let manager = RadarLocationManager.sharedInstance()
             let originalLocationManager = manager.locationManager

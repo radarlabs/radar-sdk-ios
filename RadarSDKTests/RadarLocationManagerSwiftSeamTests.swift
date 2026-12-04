@@ -81,7 +81,7 @@ extension RadarSerializedTests {
 
         // MARK: - updateTrackingFromMeta — public method routing
 
-        @Test("Public updateTrackingFromMeta routes to the Swift twin when useSwiftLocationManager is enabled")
+        @Test("Public updateTrackingFromMeta routes to the Swift twin when the Swift location manager is on")
         func publicUpdateTrackingFromMetaRoutesToSwiftTwinWhenFlagEnabled() {
             RadarLocationManagerSwiftTestHelpers.clearState()
             let bridge = MockRadarSwiftBridge()
@@ -106,7 +106,7 @@ extension RadarSerializedTests {
             #expect(bridge.callOrder == ["updateTrackingFromInitialize"])
         }
 
-        @Test("Public updateTrackingFromMeta keeps the Objective-C body when useSwiftLocationManager is disabled")
+        @Test("Public updateTrackingFromMeta keeps the Objective-C body when the Swift location manager is off")
         func publicUpdateTrackingFromMetaUsesObjCBodyWhenFlagDisabled() {
             RadarLocationManagerSwiftTestHelpers.clearState()
             let bridge = MockRadarSwiftBridge()
@@ -132,7 +132,7 @@ extension RadarSerializedTests {
 
         // MARK: - startUpdates and stopUpdates — public method routing
 
-        @Test("Public timer methods route to Swift when useSwiftLocationManager is enabled")
+        @Test("Public timer methods route to Swift when the Swift location manager is on")
         func publicTimerMethodsRouteToSwiftTwinWhenFlagEnabled() {
             RadarLocationManagerSwiftTestHelpers.clearState()
             let manager = RadarLocationManager.sharedInstance()
@@ -161,7 +161,7 @@ extension RadarSerializedTests {
             #expect(lowPowerLocationManager.startUpdatingLocationCallCount == 1)
         }
 
-        @Test("Public timer methods keep the Objective-C body when useSwiftLocationManager is disabled")
+        @Test("Public timer methods keep the Objective-C body when the Swift location manager is off")
         func publicTimerMethodsUseObjCBodyWhenFlagDisabled() {
             RadarLocationManagerSwiftTestHelpers.clearState()
             let manager = RadarLocationManager.sharedInstance()
@@ -192,7 +192,7 @@ extension RadarSerializedTests {
 
         // MARK: - stopTracking — public method routing
 
-        @Test("Public stopTracking routes to the Swift twin when useSwiftLocationManager is enabled")
+        @Test("Public stopTracking routes to the Swift twin when the Swift location manager is on")
         func publicStopTrackingRoutesToSwiftTwinWhenFlagEnabled() {
             RadarLocationManagerSwiftTestHelpers.clearState()
             let bridge = MockRadarSwiftBridge()
@@ -219,7 +219,7 @@ extension RadarSerializedTests {
             #expect(bridge.callOrder == ["stopIndoorTracking", "updateTracking"])
         }
 
-        @Test("Public stopTracking keeps the Objective-C body when useSwiftLocationManager is disabled")
+        @Test("Public stopTracking keeps the Objective-C body when the Swift location manager is off")
         func publicStopTrackingUsesObjCBodyWhenFlagDisabled() {
             RadarLocationManagerSwiftTestHelpers.clearState()
             let bridge = MockRadarSwiftBridge()
@@ -277,7 +277,7 @@ extension RadarSerializedTests {
 
         // MARK: - restartPreviousTrackingOptions — public method routing
 
-        @Test("Public method routes to Swift twin when useSwiftLocationManager is enabled")
+        @Test("Public method routes to Swift twin when the Swift location manager is on")
         @MainActor
         func publicMethodRoutesToSwiftTwinWhenFlagEnabled() {
             RadarLocationManagerSwiftTestHelpers.withMockedSwiftTrackingDependencies { bridge in
@@ -296,7 +296,7 @@ extension RadarSerializedTests {
             }
         }
 
-        @Test("Public method uses ObjC body when useSwiftLocationManager is disabled")
+        @Test("Public method uses ObjC body when the Swift location manager is off")
         func publicMethodUsesObjCBodyWhenFlagDisabled() {
             RadarLocationManagerSwiftTestHelpers.clearState()
             defer { RadarLocationManagerSwiftTestHelpers.clearState() }

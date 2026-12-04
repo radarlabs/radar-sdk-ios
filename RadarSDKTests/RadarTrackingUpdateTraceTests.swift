@@ -12,7 +12,7 @@ import Testing
 @testable import RadarSDK
 
 /// The `sendLocation` implementation a tracking update runs: the Objective-C one in RadarLocationManager.m, or the Swift
-/// port it dispatches to when `useSwiftLocationManager` is on.
+/// port it dispatches to when the Swift location manager is on.
 enum TrackingUpdateSendPath: CaseIterable, Sendable, CustomTestStringConvertible {
     case objectiveC
     case swift

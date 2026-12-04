@@ -126,8 +126,8 @@ extension RadarSerializedTests {
 
         @Test("RadarSdkConfiguration turns on the Swift location manager when no key is sent")
         func sdkConfigurationUsesSwiftLocationManagerByDefault() {
-            #expect(RadarSdkConfiguration(dict: nil).useSwiftLocationManager == true)
-            #expect(RadarSdkConfiguration(dict: [:]).useSwiftLocationManager == true)
+            #expect(RadarSdkConfiguration(dict: nil).disableSwiftLocationManager == false)
+            #expect(RadarSdkConfiguration(dict: [:]).disableSwiftLocationManager == false)
         }
 
         @Test("RadarSdkConfiguration turns off the Swift location manager when disableSwiftLocationManager is true")
@@ -135,8 +135,8 @@ extension RadarSerializedTests {
             let disabled = RadarSdkConfiguration(dict: ["disableSwiftLocationManager": true])
             let notDisabled = RadarSdkConfiguration(dict: ["disableSwiftLocationManager": false])
 
-            #expect(disabled.useSwiftLocationManager == false)
-            #expect(notDisabled.useSwiftLocationManager == true)
+            #expect(disabled.disableSwiftLocationManager == true)
+            #expect(notDisabled.disableSwiftLocationManager == false)
         }
 
         @Test("RadarSdkConfiguration ignores the old useSwiftLocationManager key")
@@ -147,8 +147,8 @@ extension RadarSerializedTests {
                 "disableSwiftLocationManager": true,
             ])
 
-            #expect(oldKeyOff.useSwiftLocationManager == true)
-            #expect(killSwitchWins.useSwiftLocationManager == false)
+            #expect(oldKeyOff.disableSwiftLocationManager == false)
+            #expect(killSwitchWins.disableSwiftLocationManager == true)
         }
 
         @Test("RadarSdkConfiguration keeps disableSwiftLocationManager through dictionaryValue", arguments: [true, false])
@@ -156,7 +156,7 @@ extension RadarSerializedTests {
             let configuration = RadarSdkConfiguration(dict: ["disableSwiftLocationManager": disable])
             let roundTripped = RadarSdkConfiguration(dict: configuration.dictionaryValue())
 
-            #expect(roundTripped.useSwiftLocationManager == !disable)
+            #expect(roundTripped.disableSwiftLocationManager == disable)
         }
 
         @Test("RadarSdkConfiguration built without a dictionary writes disableSwiftLocationManager")
@@ -164,8 +164,7 @@ extension RadarSerializedTests {
             let dictionary = RadarSdkConfiguration(dict: nil).dictionaryValue()
 
             #expect(dictionary["disableSwiftLocationManager"] as? Bool == false)
-            #expect(dictionary["useSwiftLocationManager"] == nil)
-            #expect(RadarSdkConfiguration(dict: dictionary).useSwiftLocationManager == true)
+            #expect(RadarSdkConfiguration(dict: dictionary).disableSwiftLocationManager == false)
         }
 
         @Test("RadarSettings persists sdkConfiguration disableSwiftLocationManager", arguments: [true, false])
@@ -179,7 +178,7 @@ extension RadarSerializedTests {
                 "disableSwiftLocationManager": disable
             ])
 
-            #expect(RadarSettings.sdkConfiguration?.useSwiftLocationManager == !disable)
+            #expect(RadarSettings.sdkConfiguration?.disableSwiftLocationManager == disable)
         }
     }
 }

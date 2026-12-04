@@ -14,8 +14,7 @@ import Foundation
 
 // Swift port of `RadarLocationManager` methods, added one at a time as the class
 // migrates from Objective-C. Each method here has a twin in `RadarLocationManager.m`
-// that dispatches to it when `useSwiftLocationManager` is enabled. That flag is on by default.
-// The server turns it off only when it sends the hidden kill switch
+// that dispatches to it unless the server sends the hidden kill switch
 // `disableSwiftLocationManager` (see `RadarSdkConfiguration`). When a method's
 // Swift port is trusted, the ObjC body is deleted and the original method name takes
 // over the call site. Until then, both implementations coexist.
