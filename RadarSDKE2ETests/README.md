@@ -59,7 +59,7 @@ Each published result carries:
 | `tracks` | One `Track` for each track request the SDK logged since launch: whether the user ID matches, `foreground`, `source`, `latitude`, `longitude`, `accuracy` and `updatedAtMsDiff` (the location's age in milliseconds) from the request, and the response `statusCode`, which is nil until the response is logged. |
 | `regions` | One `Region` for each region the app monitors: its `identifier`, and its center and radius, which are nil for a beacon region. |
 | `status` | The first `didFail(status:)` the delegate got, otherwise `SUCCESS`. |
-| `failure` | A broken precondition: remote tracking options, which replace the preset, or a fresh launch that couldn't start cleanly (the SDK config never arrived, Core Location never reported a fresh fix at the fixture, or regions from an earlier run were still monitored). |
+| `failure` | A broken precondition: remote tracking options, which replace the preset, or a fresh launch that couldn't start cleanly (the SDK config never arrived, or regions from an earlier run were still monitored). |
 | `elapsed` | Seconds since the scenario started, on a monotonic clock. |
 | `stoppedWith` | The track request count and regions at the moment `stopAfterFirstTrack` called `stopTracking`. Nil until then. |
 | `useSwiftLocationManager` | The SDK config's flag, which tells which location manager the run exercised. Tests don't assert on it. |
@@ -70,7 +70,7 @@ What the tracking tests rely on:
 - `startTracking` sends no track at once. Under While Using with `continuous`, the first track comes on the first 30 s timer tick, and the next one 30 s later.
 - `resumeTracking` is the scenario `relaunch` starts after it terminates the host. It keeps the settings and regions the earlier run left, fails unless the persisted user ID is `RADAR_E2E_USER_ID`, and never calls `startTracking`. The SDK starts tracking again from its stored settings. `relaunch` doesn't reset the permission or set the device location.
 - Every other launch wipes the host's stored settings and stops monitoring every region the app still has, then waits until none is listed. Regions outlive the process, so without this a tracking test's regions would reach the next test's region checks.
-- A fresh tracking launch calls `startTracking` only once the SDK has stored its config, because the config selects the location manager `startTracking` uses. It then waits for Core Location to report a fix under 10 s old at the fixture, because a device can hand the SDK a cached fix from before the test set its location.
+- A fresh tracking launch calls `startTracking` only once the SDK has stored its config, because the config selects the location manager `startTracking` uses.
 
 ## Setup
 
