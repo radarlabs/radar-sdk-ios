@@ -31,6 +31,7 @@ typedef NS_ENUM(NSInteger, RadarConnectionType) {
 + (BOOL)locationBackgroundMode;
 + (NSString *)locationAuthorization;
 + (NSString *)locationAuthorizationForStatus:(CLAuthorizationStatus)status;
++ (CLAuthorizationStatus)authorizationStatus;
 + (NSString *)locationAccuracyAuthorization;
 + (NSString *)locationAccuracyAuthorizationForAccuracy:(CLAccuracyAuthorization)accuracy;
 + (CLAccuracyAuthorization)accuracyAuthorization;

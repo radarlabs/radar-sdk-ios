@@ -144,7 +144,7 @@
     [queryString appendFormat:@"installId=%@", [RadarSettings installId]];
     [queryString appendFormat:@"&sessionId=%@", sessionId];
     [queryString appendFormat:@"&id=%@", [RadarSettings _id]];
-    NSString *locationAuthorization = [RadarUtils locationAuthorizationForStatus:[self.permissionsHelper locationAuthorizationStatus]];
+    NSString *locationAuthorization = [RadarUtils locationAuthorizationForStatus:[self.permissionsHelper currentLocationAuthorizationStatus]];
     if (locationAuthorization) {
         [queryString appendFormat:@"&locationAuthorization=%@", locationAuthorization];
     }
@@ -567,7 +567,7 @@
     if (beacons) {
         params[@"beacons"] = [RadarBeacon arrayForBeacons:beacons];
     }
-    NSString *locationAuthorization = [RadarUtils locationAuthorizationForStatus:[self.permissionsHelper locationAuthorizationStatus]];
+    NSString *locationAuthorization = [RadarUtils locationAuthorizationForStatus:[self.permissionsHelper currentLocationAuthorizationStatus]];
     if (locationAuthorization) {
         params[@"locationAuthorization"] = locationAuthorization;
     }

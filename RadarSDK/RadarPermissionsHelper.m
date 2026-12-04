@@ -20,6 +20,10 @@
     return cachedStatus != kCLAuthorizationStatusNotDetermined ? cachedStatus : [CLLocationManager authorizationStatus];
 }
 
+- (CLAuthorizationStatus)currentLocationAuthorizationStatus {
+    return [RadarUtils authorizationStatus];
+}
+
 - (CLAccuracyAuthorization)locationAccuracyAuthorization {
     return [RadarUtils accuracyAuthorization];
 }

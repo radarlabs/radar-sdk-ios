@@ -18,6 +18,10 @@ final class RadarPermissionsHelperMock: RadarPermissionsHelper {
         mockLocationAuthorizationStatus
     }
 
+    override func currentLocationAuthorizationStatus() -> CLAuthorizationStatus {
+        mockLocationAuthorizationStatus
+    }
+
     override func locationAccuracyAuthorization() -> CLAccuracyAuthorization {
         mockLocationAccuracyAuthorization
     }

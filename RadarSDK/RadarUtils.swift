@@ -225,7 +225,12 @@ class RadarUtils: NSObject {  // swiftlint:disable:this type_body_length
     nonisolated(unsafe) private static let authLocationManager = CLLocationManager()
 
     static var locationAuthorization: String {
-        locationAuthorization(for: authLocationManager.authorizationStatus)
+        locationAuthorization(for: authorizationStatus)
+    }
+
+    /// The device's authorization status, from a synchronous call to Core Location.
+    static var authorizationStatus: CLAuthorizationStatus {
+        authLocationManager.authorizationStatus
     }
 
     /// The `locationAuthorization` request value for `status`.
