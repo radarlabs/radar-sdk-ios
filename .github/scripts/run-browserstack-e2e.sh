@@ -4,7 +4,7 @@
 #
 # Usage: run-browserstack-e2e.sh <Debug-iphoneos products dir from build-for-testing>
 # Env:   BROWSERSTACK_USERNAME, BROWSERSTACK_ACCESS_KEY, RADAR_E2E_BASE_URL, RADAR_E2E_PUBLISHABLE_KEY
-#        BUILD_NAME (optional), GITHUB_STEP_SUMMARY (optional, set by Actions)
+#        BUILD_NAME (optional), GITHUB_STEP_SUMMARY and GITHUB_OUTPUT (optional, set by Actions)
 #        JUNIT_DIR (optional): writes one JUnit file per device there
 set -euo pipefail
 
@@ -58,6 +58,10 @@ DASHBOARD_URL="https://app-automate.browserstack.com/dashboard/v2/builds/$BUILD_
 echo "BrowserStack build: $DASHBOARD_URL"
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   printf 'BrowserStack build: [%s](%s)\n\n' "$BUILD_ID" "$DASHBOARD_URL" >>"$GITHUB_STEP_SUMMARY"
+fi
+# Set before the build finishes, so the Testmo step can link it after failed tests too.
+if [ -n "${GITHUB_OUTPUT:-}" ]; then
+  echo "build_url=$DASHBOARD_URL" >>"$GITHUB_OUTPUT"
 fi
 
 # The requested matrix, not the response, decides coverage, so a device BrowserStack drops still fails.

@@ -4,6 +4,7 @@
 #
 # Usage: report-e2e-to-testmo.sh <dir of JUnit files named "<device>.xml">
 # Env:   TESTMO_TOKEN, RUN_NAME, RUN_URL (the CI run, linked from the Testmo run)
+#        BROWSERSTACK_URL (optional): the BrowserStack build, also linked from the Testmo run
 set -euo pipefail
 
 JUNIT_DIR=${1:?Pass the JUnit directory}
@@ -17,6 +18,9 @@ WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
 testmo automation:resources:add-link --name "GitHub Actions" --url "$RUN_URL" --resources "$WORK/run.json"
+if [ -n "${BROWSERSTACK_URL:-}" ]; then
+  testmo automation:resources:add-link --name "BrowserStack" --url "$BROWSERSTACK_URL" --resources "$WORK/run.json"
+fi
 
 # create prints progress and the run ID on stdout; the ID is the last all-digit line.
 RUN_ID=$(testmo automation:run:create --instance "$INSTANCE" --project-id "$PROJECT_ID" \

@@ -166,6 +166,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO build-for-testing 2>&1 | xcpretty
 
       - name: Run RadarSDKE2EPermissionUITests on BrowserStack
+        id: browserstack
         if: inputs.runner != 'simulator'
         env:
           BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
@@ -181,4 +182,5 @@ jobs:
         env:
           TESTMO_TOKEN: ${{ secrets.TESTMO_API_KEY }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          BROWSERSTACK_URL: ${{ steps.browserstack.outputs.build_url }}
         run: .github/scripts/report-e2e-to-testmo.sh "$JUNIT_DIR"
