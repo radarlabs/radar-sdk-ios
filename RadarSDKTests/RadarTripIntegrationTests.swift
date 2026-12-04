@@ -7,8 +7,9 @@
 //
 
 import CoreLocation
-@testable import RadarSDK
 import Testing
+
+@testable import RadarSDK
 
 private struct TripLegUpdateResult {
     let status: RadarStatus
