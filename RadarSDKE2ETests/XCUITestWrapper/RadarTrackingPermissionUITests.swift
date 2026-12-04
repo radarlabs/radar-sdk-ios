@@ -73,9 +73,11 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
         return CLLocation(latitude: latitude, longitude: longitude).distance(from: location)
     }
 
-    /// A 200 the SDK rejected still reaches `didFail`, and remote tracking options set `failure`. Either one means the tracks prove nothing.
+    /// A track the SDK rejected, even after a 200, reaches `didFail`, and remote tracking options set `failure`. Either one means the tracks prove nothing.
+    /// `ERROR_LOCATION` is allowed because it sends no track: a real device can fail one location request right after a test moves its spoofed location.
     private func assertTrackedCleanly(_ result: RadarE2EResult, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertEqual(result.status, "SUCCESS", "The SDK reported a failure.", file: file, line: line)
+        XCTAssertNotNil(result.failures, "The host reported no failures list.", file: file, line: line)
+        XCTAssertEqual((result.failures ?? []).filter { $0 != "ERROR_LOCATION" }, [], "The SDK reported a failure.", file: file, line: line)
         XCTAssertNil(result.failure, file: file, line: line)
     }
 

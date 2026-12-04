@@ -36,7 +36,7 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
     private static let fixtureToleranceMeters: CLLocationDistance = 100
     private var trackLog: RadarE2ETrackLog
     private let regionMonitor = CLLocationManager()
-    private var firstFailureStatus: RadarStatus?
+    private var failureStatuses: [RadarStatus] = []
     private var stoppedWith: RadarE2EResult.StoppedWith?
 
     /// With `resume`, keeps the settings and regions an earlier run left, so the SDK starts tracking again by itself. Throws unless the persisted user ID is the configured one.
@@ -83,7 +83,7 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
     nonisolated func didFail(status: RadarStatus) {
         // The SDK may call from any thread.
         Task { @MainActor in
-            firstFailureStatus = firstFailureStatus ?? status
+            failureStatuses.append(status)
         }
     }
 
@@ -296,11 +296,11 @@ extension RadarE2ESDK {
         let isTracking = Radar.isTracking()
         let ranWithOtherOptions = isTracking && !Radar.getTrackingOptions().isEqual(requestedOptions)
         return RadarE2EResult(
-            status: firstFailureStatus.map(Radar.stringForStatus) ?? "SUCCESS", userIdMatches: tracks.allSatisfy(\.userIdMatches), foreground: nil, source: nil, trackRequestCount: tracks.count,
+            status: failureStatuses.first.map(Radar.stringForStatus) ?? "SUCCESS", userIdMatches: tracks.allSatisfy(\.userIdMatches), foreground: nil, source: nil, trackRequestCount: tracks.count,
             failure: ranWithOtherOptions ? "Tracking used options other than the requested preset: the project returned remote tracking options." : nil,
             isTracking: isTracking, tracks: tracks, regions: monitoredRegions(),
             elapsed: ProcessInfo.processInfo.systemUptime - startedAt, useSwiftLocationManager: RadarSettings.sdkConfiguration?.useSwiftLocationManager,
-            stoppedWith: stoppedWith)
+            stoppedWith: stoppedWith, failures: failureStatuses.map(Radar.stringForStatus))
     }
 
     private static func trackingOptions(for form: RadarE2ETrackingForm) -> RadarTrackingOptions {

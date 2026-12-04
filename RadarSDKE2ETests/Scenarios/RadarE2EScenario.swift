@@ -86,6 +86,8 @@ struct RadarE2EResult: Codable {
     var useSwiftLocationManager: Bool?
     /// What the host had logged and monitored when `stopAfterFirstTrack` called `stopTracking`. Nil until then.
     var stoppedWith: StoppedWith?
+    /// Every `didFail(status:)` the delegate got, in order. `status` is only the first. Set for tracking scenarios.
+    var failures: [String]?
 
     /// One logged track exchange: the request the SDK sent and the status of its response.
     struct Track: Codable {
