@@ -121,6 +121,7 @@ To run it by hand, open the workflow in the Actions tab and choose **Run workflo
 | `runner` | `browserstack` (default) or `simulator`, which runs on an iOS 26.2 simulator on the CI runner. |
 | `ios_15`, `ios_16`, `ios_17`, `ios_18`, `ios_26`, `ios_27` | One box per iOS version and its device: iPhone 13, 14, 15, 16, 17 Pro and 18 Pro. All are ticked by default. Untick a box to skip that version. At least one must stay ticked. |
 | `tests` | Optional. Comma-separated test classes or `class/test` ids. Empty runs the whole suite. A pasted `RadarSDKE2EPermissionUITests/` prefix is fine. An unknown id fails the run before the build. |
+| `tracking_options` | `custom` (default) runs the tracking tests with 10 s intervals. `preset` runs them with the SDK presets: 30 s for `continuous` and 2.5 min for `responsive`. PR and push runs always use `custom`. |
 
 For example:
 
@@ -132,6 +133,8 @@ For example:
 The simulator runner takes every box ticked, or only `ios_26`. `tests` works there too.
 
 A run that skips an iOS version or sets `tests` is tagged `[partial]` in its GitHub run title, BrowserStack build and Testmo run. Full runs keep their usual names.
+
+Use `preset` to check the suite under production intervals, for example before a release or when a timing change in the SDK is suspected. Preset runs are long: the job allows 120 minutes and BrowserStack 105 minutes, and the run holds the single BrowserStack queue meanwhile. Narrow it with `tests` (for example `RadarTrackingPermissionUITests`) and one iOS box. A preset run keeps its usual name, and its Selection summary shows `Tracking options: preset`.
 
 ### BrowserStack
 

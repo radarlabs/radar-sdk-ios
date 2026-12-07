@@ -8,6 +8,7 @@
 #        GITHUB_OUTPUT, GITHUB_STEP_SUMMARY (set by Actions)
 # Inputs: ios_<N> booleans pick the iOS versions (none present means all of them).
 #        tests: comma-separated class or class/test ids; empty means the whole suite.
+#        tracking_options: "preset" adds a "Tracking options: preset" line to the Selection summary.
 # Writes devices, only_testing (Class/test ids, [] for the whole suite) and partial to GITHUB_OUTPUT.
 set -euo pipefail
 
@@ -100,6 +101,7 @@ done <<<"$TESTS"
 
 PARTIAL=false
 if [ "$SELECTED" != "$ALL" ] || [ -n "$TESTS" ]; then PARTIAL=true; fi
+PRESET=$(jq -r '.tracking_options == "preset"' <<<"$IN")
 
 json_array() { jq -Rnc '[inputs | select(. != "")]'; }
 SELECTED_JSON=$(json_array <<<"$SELECTED")
@@ -127,4 +129,8 @@ ONLY_JSON=$(awk '!($0 in seen) { seen[$0] = 1; print }' <<<"$ONLY" | json_array)
     done <<<"$TESTS"
   fi
   echo
+  if [ "$PRESET" = true ]; then
+    echo 'Tracking options: preset'
+    echo
+  fi
 } >>"$GITHUB_STEP_SUMMARY"
