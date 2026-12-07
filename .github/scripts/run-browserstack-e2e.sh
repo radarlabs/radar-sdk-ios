@@ -79,6 +79,7 @@ if [ -n "${GITHUB_OUTPUT:-}" ]; then
 fi
 
 # The requested matrix, not the response, decides coverage, so a device BrowserStack drops still fails.
+# A device whose selected tests all skip, as the tracking tests do below iOS 16.4, is not a failure.
 report() {
   jq --argjson devices "$DEVICES" '
     def cell: if . == null then "—" else tostring end;
@@ -89,15 +90,18 @@ report() {
       | ($build | find($name; $major)) as $found
       | ($found | map(.sessions // []) | add | first) as $s
       | ($s.testcases.status // {}) as $t
+      | (($s.testcases.count | numbers) // 0) as $count
+      | (($t.passed // 0) + ($t.failed // 0) + ($t.error // 0) + ($t.timedout // 0)) as $ran
+      | ($s.status == "skipped" and $count > 0 and $ran == 0 and ($t.skipped // 0) == $count) as $allSkipped
       | (if $s == null then "not run"
          elif $s.status != "passed" then ($s.status // "unknown")
-         elif (($s.testcases.count | numbers) // 0) > 0 then "passed"
+         elif $count > 0 then "passed"
          else "no tests ran" end) as $result
-      | {result: $result, label: "\($name) (iOS \($major))",
+      | {ok: ($result == "passed" or $allSkipped), result: $result, label: "\($name) (iOS \($major))",
          row: "| \($name) | \($found[0].os_version | cell) | \($result) | \($t.passed | cell) | \(
            [$t.failed, $t.error, $t.timedout] | map(values) | if length == 0 then null else add end | cell) |"}]
     | {report: (["| Device | iOS | Result | Passed | Failed |", "|---|---|---|---|---|"] + map(.row) | join("\n")),
-       failures: (map(select(.result != "passed") | "\(.label): \(.result)")
+       failures: (map(select(.ok | not) | "\(.label): \(.result)")
          + (if $build.status == "passed" then [] else ["BrowserStack build status: \($build.status // "unknown")"] end))}'
 }
 
