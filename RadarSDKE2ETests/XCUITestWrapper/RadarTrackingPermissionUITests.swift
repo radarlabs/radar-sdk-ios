@@ -7,9 +7,11 @@ private extension RadarE2EResult {
     /// The regions the SDK's bubble geofence made.
     var bubbleRegions: [Region] { (regions ?? []).bubbles }
 
-    /// The responded tracks after the first `count` that are within `tolerance` of `location`. A response to an earlier fix, still in flight when the device moved, isn't one.
-    func respondedTracks(after count: Int, near location: CLLocation, within tolerance: CLLocationDistance) -> [Track] {
-        respondedTracks.dropFirst(count).filter { $0.distance(from: location) < tolerance }
+    /// The first timer track with a 200 response within `tolerance` of `location`, among the responded ones after the first `count`. A response to an earlier fix, still in flight when the device moved, isn't one, nor is a geofence track.
+    func firstRespondedTrack(after count: Int, near location: CLLocation, within tolerance: CLLocationDistance) -> Track? {
+        respondedTracks.dropFirst(count).first {
+            $0.statusCode == 200 && $0.source == "BACKGROUND_LOCATION" && $0.distance(from: location) < tolerance
+        }
     }
 }
 
@@ -30,18 +32,18 @@ private extension RadarE2ETrackingForm {
     /// Slack for the launch, the fix and the round trip.
     static let margin: TimeInterval = 15
 
-    /// The timer starts once the SDK config is stored, and a failed fix (`ERROR_LOCATION` is allowed) costs a whole tick, so the first track can take two.
-    var firstTrackTimeout: TimeInterval { Self.configWait + 2 * updateInterval + Self.margin }
+    /// Counted from launch: the host clears old regions, then waits for the SDK config, and a failed fix (`ERROR_LOCATION` is allowed) costs a whole tick, so the first track can take two.
+    var firstTrackTimeout: TimeInterval { Self.regionsClearedWait + Self.configWait + 2 * updateInterval + Self.margin }
     /// Counted from launch, so it holds the first track's wait plus one more tick and the second round trip.
-    var secondTrackTimeout: TimeInterval { Self.configWait + 3 * updateInterval + 2 * Self.margin }
+    var secondTrackTimeout: TimeInterval { firstTrackTimeout + updateInterval + Self.margin }
     /// The relaunched timer can lose a tick to a failed fix too, and the launch and the round trip add their own margin.
     var resumeTimeout: TimeInterval { 2 * updateInterval + 3 * Self.margin }
-    /// A failed fix, or a fix taken before the move, costs a tick, so the track at the moved location can take two.
-    var trackAfterMoveTimeout: TimeInterval { 2 * updateInterval + Self.margin }
+    /// A fix taken before the move costs a tick and a failed fix another, so the track at the moved location can take three.
+    var trackAfterMoveTimeout: TimeInterval { 3 * updateInterval + Self.margin }
     /// More than one interval: a timer that still ran would send a track in it.
     var quietWindow: TimeInterval { updateInterval + Self.margin }
-    /// More than two ticks. A timer that ran would send a track on each, and one track is allowed from the SDK's location monitoring.
-    var timerQuietWindow: TimeInterval { 2 * updateInterval + Self.margin }
+    /// More than three ticks: a timer that ran would still send two tracks after one failed fix, and one track is allowed from the SDK's location monitoring.
+    var timerQuietWindow: TimeInterval { 3 * updateInterval + Self.margin }
 }
 
 final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
@@ -51,7 +53,7 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
     private static let responsiveForm = RadarE2ETrackingForm(preset: .responsive, script: .keepTracking, intervals: intervals)
     /// A bubble that a later fix replaces is listed twice, or not at all, for a moment. Check the set again after it.
     private static let bubbleSettleWindow: TimeInterval = 10
-    /// A track sent before `stopTracking` still logs its response after it: one API round trip, plus the SDK's 1 s between requests.
+    /// A track queued before `stopTracking` logs its request once the one ahead of it releases the API semaphore, after that response and the SDK's 1 s pause.
     private static let stopSettleWindow: TimeInterval = 3
     /// How long a slow device may take to start tracking once the permission prompts close.
     private static let trackingStartTimeout: TimeInterval = 30
@@ -147,13 +149,13 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
         }
         let afterMove = try XCTUnwrap(
             try result(of: host, within: form.trackAfterMoveTimeout) {
-                !$0.respondedTracks(after: respondedBeforeMove, near: Self.movedLocation, within: Self.fixtureTolerance).isEmpty
+                $0.firstRespondedTrack(after: respondedBeforeMove, near: Self.movedLocation, within: Self.fixtureTolerance) != nil
             },
-            "No track within \(Self.fixtureTolerance) m of the moved location got a response within \(form.trackAfterMoveTimeout) s of the move.")
+            "No timer track within \(Self.fixtureTolerance) m of the moved location got a 200 response within \(form.trackAfterMoveTimeout) s of the move.")
 
         assertTrackedCleanly(afterMove)
         let track = try XCTUnwrap(
-            afterMove.respondedTracks(after: respondedBeforeMove, near: Self.movedLocation, within: Self.fixtureTolerance).first)
+            afterMove.firstRespondedTrack(after: respondedBeforeMove, near: Self.movedLocation, within: Self.fixtureTolerance))
         XCTAssertEqual(track.statusCode, 200)
         XCTAssertEqual(track.source, "BACKGROUND_LOCATION")
     }
@@ -164,11 +166,11 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
         let host = try launchTracking(form, request: .always, answers: [.allowWhileUsing, .changeToAlwaysAllow])
 
         let stopped = try XCTUnwrap(
-            try result(of: host, within: form.firstTrackTimeout) { $0.stoppedWith != nil },
+            try result(of: host, within: form.firstTrackTimeout) { $0.regionsAtStop != nil },
             "stopTracking was not called within \(form.firstTrackTimeout) s: no track got a response while a region was monitored.")
-        let atStop = try XCTUnwrap(stopped.stoppedWith)
+        let regionsAtStop = try XCTUnwrap(stopped.regionsAtStop)
         XCTAssertEqual(stopped.respondedTracks.first?.statusCode, 200)
-        XCTAssertFalse(atStop.regions.bubbles.isEmpty, "No bubble geofence was monitored when stopTracking was called.")
+        XCTAssertFalse(regionsAtStop.bubbles.isEmpty, "No bubble geofence was monitored when stopTracking was called.")
 
         let settled = try laterResult(of: host, after: stopped, seconds: Self.stopSettleWindow)
         let later = try laterResult(of: host, after: settled, seconds: form.quietWindow)

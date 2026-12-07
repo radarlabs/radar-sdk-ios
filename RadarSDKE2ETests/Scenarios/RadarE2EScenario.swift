@@ -43,8 +43,10 @@ struct RadarE2ETrackingForm: Codable {
 
     /// The custom stopped and moving intervals, in seconds. Must stay above 5: at or below it `presetContinuous` switches from its timer to continuous updates.
     static let customInterval: Int32 = 10
-    /// The custom sync interval, in seconds. Below `customInterval`, so the SDK's sync throttle never drops a timer tick's track.
+    /// The custom sync interval, in seconds. Keep it below `customInterval` to allow for variation in when location fixes arrive.
     static let customSyncInterval: Int32 = 5
+    /// How long the host waits for regions from an earlier run to clear before it initializes the SDK, in seconds. The UI tests allow for it.
+    static let regionsClearedWait: TimeInterval = 10
     /// How long the host waits for the SDK config before it starts tracking, in seconds. The UI tests allow for it.
     static let configWait: TimeInterval = 15
 
@@ -107,8 +109,8 @@ struct RadarE2EResult: Codable {
     var elapsed: Double?
     /// The SDK config's `useSwiftLocationManager`, which tells which location manager the run exercised. Set for tracking scenarios.
     var useSwiftLocationManager: Bool?
-    /// What the host monitored when `stopAfterFirstTrack` called `stopTracking`. Nil until then.
-    var stoppedWith: StoppedWith?
+    /// The regions the host monitored when `stopAfterFirstTrack` called `stopTracking`. Nil until then.
+    var regionsAtStop: [Region]?
     /// Every `didFail(status:)` the delegate got, in order. `status` is only the first. Set for tracking scenarios.
     var failures: [String]?
 
@@ -124,11 +126,6 @@ struct RadarE2EResult: Codable {
         let updatedAtMsDiff: Double?
         /// Nil until the SDK logs the response.
         let statusCode: Int?
-    }
-
-    /// The regions at the moment the host called `stopTracking`.
-    struct StoppedWith: Codable {
-        let regions: [Region]
     }
 
     /// One region the app monitors. The center and radius are nil for a region that isn't circular, such as a beacon region.
