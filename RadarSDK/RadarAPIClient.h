@@ -12,6 +12,7 @@
 #import "RadarBeacon.h"
 #import "RadarConfig.h"
 #import "RadarEvent.h"
+#import "RadarPermissionsHelper.h"
 
 @class RadarAddress;
 @class RadarEvent;
@@ -71,6 +72,8 @@ typedef void (^_Nonnull RadarSyncLogsAPICompletionHandler)(RadarStatus status);
 @interface RadarAPIClient : NSObject
 
 @property (nonnull, strong, nonatomic) RadarAPIHelper *apiHelper;
+// Where requests read location permissions. Tests replace it, so building a request never waits on locationd.
+@property (nonnull, strong, nonatomic) RadarPermissionsHelper *permissionsHelper;
 
 + (instancetype)sharedInstance;
 

@@ -64,6 +64,7 @@
     self = [super init];
     if (self) {
         _apiHelper = [RadarAPIHelper new];
+        _permissionsHelper = [RadarPermissionsHelper new];
     }
     return self;
 }
@@ -144,11 +145,12 @@
     [queryString appendFormat:@"installId=%@", [RadarSettings installId]];
     [queryString appendFormat:@"&sessionId=%@", sessionId];
     [queryString appendFormat:@"&id=%@", [RadarSettings _id]];
-    NSString *locationAuthorization = [RadarUtils locationAuthorization];
+    NSString *locationAuthorization = [RadarUtils locationAuthorizationForStatus:[self.permissionsHelper currentLocationAuthorizationStatus]];
     if (locationAuthorization) {
         [queryString appendFormat:@"&locationAuthorization=%@", locationAuthorization];
     }
-    NSString *locationAccuracyAuthorization = [RadarUtils locationAccuracyAuthorization];
+    NSString *locationAccuracyAuthorization =
+        [RadarUtils locationAccuracyAuthorizationForAccuracy:[self.permissionsHelper locationAccuracyAuthorization]];
     if (locationAccuracyAuthorization) {
         [queryString appendFormat:@"&locationAccuracyAuthorization=%@", locationAccuracyAuthorization];
     }
@@ -441,11 +443,12 @@
     if (beacons) {
         params[@"beacons"] = [RadarBeacon arrayForBeacons:beacons];
     }
-    NSString *locationAuthorization = [RadarUtils locationAuthorization];
+    NSString *locationAuthorization = [RadarUtils locationAuthorizationForStatus:[self.permissionsHelper currentLocationAuthorizationStatus]];
     if (locationAuthorization) {
         params[@"locationAuthorization"] = locationAuthorization;
     }
-    NSString *locationAccuracyAuthorization = [RadarUtils locationAccuracyAuthorization];
+    NSString *locationAccuracyAuthorization =
+        [RadarUtils locationAccuracyAuthorizationForAccuracy:[self.permissionsHelper locationAccuracyAuthorization]];
     if (locationAccuracyAuthorization) {
         params[@"locationAccuracyAuthorization"] = locationAccuracyAuthorization;
     }

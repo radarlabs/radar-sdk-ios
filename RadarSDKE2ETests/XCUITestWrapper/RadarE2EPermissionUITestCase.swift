@@ -33,6 +33,10 @@ class RadarE2EPermissionUITestCase: XCTestCase {
         let environment = ProcessInfo.processInfo.environment
         let host = XCUIApplication(bundleIdentifier: "io.radar.RadarE2ETestHost")
         host.resetAuthorizationStatus(for: .location)
+        // On BrowserStack a low-accuracy trackOnce got a real fix with about 5 km accuracy, or none, so set the fixture as the device location.
+        if #available(iOS 16.4, *) {
+            XCUIDevice.shared.location = XCUILocation(location: RadarE2EConfiguration.location)
+        }
         host.launchEnvironment = [
             RadarE2EEnvironment.scenario: scenario.rawValue,
             RadarE2EEnvironment.permissionRequest: request.rawValue,
