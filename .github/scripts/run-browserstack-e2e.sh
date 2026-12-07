@@ -25,8 +25,11 @@ SELECTION=$(jq -nc --argjson devices "$DEVICES" --argjson only "$ONLY_TESTING" \
 FIXTURE_LOCATION=40.78382,-73.97536
 POLL_SECONDS=15
 TIMEOUT_SECONDS=${TIMEOUT_SECONDS:-1800}
-# Checked before any upload: bash evaluates an unchecked string in arithmetic, and a leading zero reads as octal.
-[[ $TIMEOUT_SECONDS =~ ^[1-9][0-9]*$ ]] || { echo "::error::TIMEOUT_SECONDS must be a positive whole number of seconds."; exit 1; }
+# Checked before any upload: bash evaluates an unchecked string in arithmetic, a leading zero reads as octal and a long one overflows.
+if ! [[ $TIMEOUT_SECONDS =~ ^[1-9][0-9]{0,5}$ ]]; then
+  echo "::error::TIMEOUT_SECONDS must be a whole number of seconds from 1 to 999999."
+  exit 1
+fi
 
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
