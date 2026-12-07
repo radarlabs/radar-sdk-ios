@@ -213,8 +213,9 @@ jobs:
         run: |
           set -o pipefail
           # xcodebuild needs the test bundle in -only-testing, which BrowserStack's ids leave out.
+          ONLY_IDS=$(jq -r '.[]' <<<"$ONLY_TESTING")
           ONLY=()
-          for id in $(jq -r '.[]' <<<"$ONLY_TESTING"); do
+          for id in $ONLY_IDS; do
             ONLY+=("-only-testing:RadarSDKE2EPermissionUITests/$id")
           done
           xcodebuild -project RadarSDK.xcodeproj -scheme RadarSDKE2EPermissionUITests \
