@@ -17,6 +17,8 @@ export RADAR_E2E_BASE_URL RADAR_E2E_PUBLISHABLE_KEY # jq reads them from its env
 API=https://api-cloud.browserstack.com/app-automate/xcuitest/v2
 DEVICES=${DEVICES:-$("$(dirname "$0")/resolve-e2e-selection.sh" default-devices)}
 ONLY_TESTING=${ONLY_TESTING:-[]}
+SELECTION=$(jq -nc --argjson devices "$DEVICES" --argjson only "$ONLY_TESTING" \
+  '{devices: $devices} + (if $only == [] then {} else {"only-testing": $only} end)')
 FIXTURE_LOCATION=40.78382,-73.97536
 POLL_SECONDS=15
 TIMEOUT_SECONDS=1800
@@ -49,13 +51,12 @@ APP_URL=$(bs --max-time 600 -X POST "$API/app" -F "file=@$WORK/RadarE2ETestHost.
 SUITE_URL=$(bs --max-time 600 -X POST "$API/test-suite" -F "file=@$WORK/Runner.zip" | field test_suite_url)
 
 BUILD_ID=$(jq -n \
-  --arg app "$APP_URL" --arg suite "$SUITE_URL" --argjson devices "$DEVICES" --argjson only "$ONLY_TESTING" \
+  --arg app "$APP_URL" --arg suite "$SUITE_URL" --argjson selection "$SELECTION" \
   --arg location "$FIXTURE_LOCATION" --arg name "${BUILD_NAME:-local}" \
-  '{app: $app, testSuite: $suite, devices: $devices, gpsLocation: $location,
+  '{app: $app, testSuite: $suite, gpsLocation: $location,
     project: "Radar SDK iOS E2E", customBuildName: $name, video: true, deviceLogs: true,
     setEnvVariables: {RADAR_E2E_BASE_URL: env.RADAR_E2E_BASE_URL,
-                      RADAR_E2E_PUBLISHABLE_KEY: env.RADAR_E2E_PUBLISHABLE_KEY}}
-    + (if $only == [] then {} else {"only-testing": $only} end)' \
+                      RADAR_E2E_PUBLISHABLE_KEY: env.RADAR_E2E_PUBLISHABLE_KEY}} + $selection' \
   | bs --max-time 60 -X POST "$API/build" -H 'Content-Type: application/json' --data @- | field build_id)
 
 DASHBOARD_URL="https://app-automate.browserstack.com/dashboard/v2/builds/$BUILD_ID"
