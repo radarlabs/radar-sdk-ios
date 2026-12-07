@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Resolves which iOS devices and tests an E2E run covers from the workflow's inputs. It fails on a
-# bad selection before anything is built, then writes the result to the step outputs and job summary.
+# Resolves which iOS devices and tests an E2E run covers from the workflow's inputs.
 #
 # Usage: resolve-e2e-selection.sh                   resolve the selection
 #        resolve-e2e-selection.sh default-devices   print every supported device as a JSON array
@@ -33,30 +32,28 @@ IDS=$(awk '
   class != "" && /^[ \t]*func test[A-Za-z0-9_]*\(/ { name = $2; sub(/\(.*/, "", name); print class "/" name }
 ' "$(dirname "$0")"/../../RadarSDKE2ETests/XCUITestWrapper/*.swift | jq -Rnc '[inputs]')
 
-RESULT=$(jq -c --argjson devices "$DEVICES" --argjson ids "$IDS" --arg runner "$RUNNER" '
+RESULT=$(jq -nc --argjson devices "$DEVICES" --argjson ids "$IDS" --arg runner "$RUNNER" '
   def major: capture("-(?<n>[0-9]+)$").n;
-  (. // {}) as $in
+  (input // {}) as $in
   | [$in | keys[] | select(test("\\Aios_[0-9]+\\z"))] as $boxes
-  | [$boxes[] | ltrimstr("ios_")] as $asked
-  | [$boxes[] | select($in[.] == true) | ltrimstr("ios_")] as $ticked
   | ($devices | map(major)) as $majors
-  | (if $boxes == [] then $devices else [$devices[] | select(major | IN($ticked[]))] end) as $selected
+  | [$devices[] | select($boxes == [] or $in["ios_" + major] == true)] as $selected
   | [($in.tests // "") | split(",")[] | gsub("^[ \t]+|[ \t]+$"; "") | select(. != "")
      | ltrimstr("RadarSDKE2EPermissionUITests/")] as $entries
   | (reduce $entries[] as $id ([]; if IN(.[]; $id) then . else . + [$id] end)) as $tests
   | ($entries | map(select(IN($ids[]) | not)) | first) as $unknown
-  | if ($asked | any(IN($majors[]) | not)) then
+  | if any($boxes[]; ltrimstr("ios_") | IN($majors[]) | not) then
       {error: "Unsupported iOS version. Supported: \($majors | join(", "))"}
-    elif $boxes != [] and $ticked == [] then
+    elif $selected == [] then
       {error: "Pick at least one iOS version"}
-    elif $runner == "simulator" and ($selected | length) != ($devices | length) and ($selected | map(major)) != ["26"] then
+    elif $runner == "simulator" and $selected != $devices and ($selected | map(major)) != ["26"] then
       {error: "The simulator runs iOS 26 only. Tick every iOS version, or only iOS 26."}
     elif any($entries[]; test("\\A[A-Za-z0-9_]+(/[A-Za-z0-9_]+)?\\z") | not) then
       {error: "Each tests entry must be a class or class/test name of letters, digits and underscores."}
     elif $unknown != null then
       {error: "Unknown test id \($unknown)"}
     else
-      {devices: $selected, only_testing: $tests, partial: (($selected | length) < ($devices | length) or ($tests | length) > 0)}
+      {devices: $selected, only_testing: $tests, partial: ($selected != $devices or $tests != [])}
     end' <<<"${INPUTS:-null}")
 
 if ERROR=$(jq -er .error <<<"$RESULT"); then
