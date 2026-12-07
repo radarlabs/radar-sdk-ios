@@ -5,11 +5,9 @@ run-name: >-
   ${{ github.event_name == 'workflow_dispatch' && (inputs.tests != '' || !inputs.ios_15 || !inputs.ios_16 ||
   !inputs.ios_17 || !inputs.ios_18 || !inputs.ios_26 || !inputs.ios_27) && 'E2E tests [partial]' || '' }}
 
-# Runs the E2E suite on BrowserStack real devices, one per supported iOS version. It is not a
-# required check, so it never blocks merging. On PRs it runs only with the `run-e2e` label; on
-# master it runs after the merge queue merges, not inside the queue. Both run against staging. A
-# manual run can pick production, a radarlabs/server PR's preview API, the CI simulator, or which
-# iOS versions and tests to run.
+# Runs the E2E suite on BrowserStack devices, one per supported iOS version. Not a required check.
+# PRs run it with the `run-e2e` label, master after the merge queue merges, both against staging.
+# A manual run can pick production, a radarlabs/server PR's preview API, the simulator, iOS versions and tests.
 on:
   pull_request:
     types: [opened, reopened, labeled, synchronize]
