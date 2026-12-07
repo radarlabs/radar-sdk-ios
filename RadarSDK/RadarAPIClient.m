@@ -927,7 +927,10 @@
 
                                 [RadarSettings setUserDebug:user.debug];
 
-                                [[RadarDelegateHolder sharedInstance] didUpdateLocation:location user:user];
+                                // An IP-only check sends no location, so it does not update the location.
+                                if (location) {
+                                    [[RadarDelegateHolder sharedInstance] didUpdateLocation:location user:user];
+                                }
 
                                 if (events.count) {
                                     [[RadarDelegateHolder sharedInstance] didReceiveEvents:events user:user];
