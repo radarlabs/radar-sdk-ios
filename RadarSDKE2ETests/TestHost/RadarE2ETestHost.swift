@@ -83,7 +83,7 @@ private final class TestHostSceneDelegate: UIResponder, UIWindowSceneDelegate, C
             form: try decodeForm(formJSON, variable: RadarE2EEnvironment.trackOnceForm, name: "trackOnce form", default: .plain),
             trackingForm: try decodeForm(
                 trackingFormJSON, variable: RadarE2EEnvironment.trackingForm, name: "tracking form",
-                default: RadarE2ETrackingForm(preset: .continuous, script: .keepTracking)))
+                default: RadarE2ETrackingForm(preset: .continuous, script: .keepTracking, intervals: .custom)))
     }
 
     /// Decodes the JSON in an environment variable, or returns `fallback` when it is absent. The error never echoes the input.

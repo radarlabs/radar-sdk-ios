@@ -6,7 +6,7 @@ enum RadarE2EEnvironment {
     static let permissionRequest = "RADAR_E2E_PERMISSION_REQUEST"
     /// The JSON-encoded `RadarE2ETrackOnceForm`. When absent, the host runs `.plain`.
     static let trackOnceForm = "RADAR_E2E_TRACK_ONCE_FORM"
-    /// The JSON-encoded `RadarE2ETrackingForm`. When absent, the host tracks with `presetContinuous` and `.keepTracking`.
+    /// The JSON-encoded `RadarE2ETrackingForm`. When absent, the host tracks with `presetContinuous` at the `.custom` intervals and `.keepTracking`.
     static let trackingForm = "RADAR_E2E_TRACKING_FORM"
     /// The user ID the UI test generated. The host sets it, or on `resumeTracking` checks the persisted one against it.
     static let userID = "RADAR_E2E_USER_ID"
@@ -39,8 +39,27 @@ enum RadarE2EDesiredAccuracy: String, Codable {
 struct RadarE2ETrackingForm: Codable {
     let preset: RadarE2ETrackingPreset
     let script: RadarE2ETrackingScript
-    /// Overrides the preset's `desiredMovingUpdateInterval`, in seconds, so a journey needs no wait of minutes for a timer tick.
-    var movingUpdateInterval: Int32?
+    let intervals: RadarE2ETrackingIntervals
+
+    /// The custom intervals, in seconds. Must stay above 5: at or below it `presetContinuous` switches from its timer to continuous updates.
+    static let customInterval: Int32 = 10
+
+    /// The moving timer interval tracking runs with: `customInterval`, or the SDK preset's 30 s (`presetContinuous`) or 150 s (`presetResponsive`).
+    var updateInterval: TimeInterval {
+        switch (intervals, preset) {
+        case (.custom, _): TimeInterval(Self.customInterval)
+        case (.preset, .continuous): 30
+        case (.preset, .responsive): 150
+        }
+    }
+}
+
+/// Which intervals a tracking form runs with. `RADAR_E2E_TRACKING_OPTIONS` picks it in the UI test process.
+enum RadarE2ETrackingIntervals: String, Codable {
+    /// The preset with its stopped, moving and sync intervals set to `RadarE2ETrackingForm.customInterval`.
+    case custom
+    /// The SDK preset unchanged.
+    case preset
 }
 
 /// The `RadarTrackingOptions` preset passed to `startTracking`.

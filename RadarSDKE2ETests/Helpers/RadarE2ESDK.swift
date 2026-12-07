@@ -309,8 +309,10 @@ extension RadarE2ESDK {
         case .continuous: options = .presetContinuous
         case .responsive: options = .presetResponsive
         }
-        if let interval = form.movingUpdateInterval {
-            options.desiredMovingUpdateInterval = interval
+        if form.intervals == .custom {
+            options.desiredStoppedUpdateInterval = RadarE2ETrackingForm.customInterval
+            options.desiredMovingUpdateInterval = RadarE2ETrackingForm.customInterval
+            options.desiredSyncInterval = RadarE2ETrackingForm.customInterval
         }
         return options
     }
