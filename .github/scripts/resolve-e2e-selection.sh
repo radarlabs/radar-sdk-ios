@@ -25,7 +25,8 @@ fi
 
 : "${RUNNER:?}" "${GITHUB_OUTPUT:?}" "${GITHUB_STEP_SUMMARY:?}"
 
-# shortcut: sees only direct "[final] class X: RadarE2EPermissionUITestCase" subclasses and their "func test…", upgrade if tests move.
+# shortcut: sees only direct "[final] class X: RadarE2EPermissionUITestCase" subclasses, each closed by a
+# column-0 "}", and their "func test…", upgrade if tests move.
 IDS=$(awk '
   FNR == 1 || /^\}/ { class = "" }
   /^[ \t]*(final )?class [A-Za-z0-9_]+: RadarE2EPermissionUITestCase[ \t]*\{/ {
@@ -34,18 +35,17 @@ IDS=$(awk '
   class != "" && /^[ \t]*func test[A-Za-z0-9_]*\(/ { name = $2; sub(/\(.*/, "", name); print class "/" name }
 ' "$(dirname "$0")"/../../RadarSDKE2ETests/XCUITestWrapper/*.swift)
 
-RESULT=$(jq -nc --argjson devices "$DEVICES" --arg ids "$IDS" --arg runner "$RUNNER" '
+RESULT=$(jq -sc --argjson devices "$DEVICES" --arg ids "$IDS" --arg runner "$RUNNER" '
   def major: capture("-(?<n>[0-9]+)$").n;
   def uniq: reduce .[] as $x ([]; if IN(.[]; $x) then . else . + [$x] end);
   def under($t): . == $t or startswith($t + "/");
-  (input // {}) as $in
+  (if length == 1 then .[0] else error("INPUTS must be one JSON value") end // {}) as $in
   | [$in | keys[] | select(test("\\Aios_[0-9]+\\z"))] as $boxes
   | ($devices | map(major)) as $majors
   | [$devices[] | select($boxes == [] or $in["ios_" + major] == true)] as $selected
   | ($in.tests // "") as $raw
-  | [$raw | split(",")[] | gsub("^[ \t]+|[ \t]+$"; "") | select(. != "")
-     | ltrimstr("RadarSDKE2EPermissionUITests/")] as $entries
-  | ($entries | uniq) as $tests
+  | ([$raw | split(",")[] | gsub("^[ \t]+|[ \t]+$"; "") | select(. != "")
+      | ltrimstr("RadarSDKE2EPermissionUITests/")] | uniq) as $tests
   | ($ids | split("\n")) as $known
   | (first($tests[] | select(. as $t | any($known[]; under($t)) | not)) // null) as $unknown
   | if any($boxes[]; ltrimstr("ios_") | IN($majors[]) | not) then
@@ -54,9 +54,9 @@ RESULT=$(jq -nc --argjson devices "$DEVICES" --arg ids "$IDS" --arg runner "$RUN
       {error: "Pick at least one iOS version"}
     elif $runner == "simulator" and $selected != $devices and ($selected | map(major)) != ["26"] then
       {error: "The simulator runs iOS 26 only. Tick every iOS version, or only iOS 26."}
-    elif $raw != "" and $entries == [] then
+    elif $raw != "" and $tests == [] then
       {error: "tests has no class or class/test ids. Leave it empty to run the whole suite."}
-    elif any($entries[]; test("\\A[A-Za-z0-9_]+(/[A-Za-z0-9_]+)?\\z") | not) then
+    elif any($tests[]; test("\\A[A-Za-z0-9_]+(/[A-Za-z0-9_]+)?\\z") | not) then
       {error: "Each tests entry must be a class or class/test name of letters, digits and underscores."}
     elif $unknown != null then
       {error: "Unknown test id \($unknown)"}
