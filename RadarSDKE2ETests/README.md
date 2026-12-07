@@ -156,7 +156,7 @@ xcodebuild -project RadarSDK.xcodeproj -scheme RadarSDKE2EPermissionUITests \
 
 To narrow the run, set `DEVICES` and `ONLY_TESTING` to JSON arrays. By default it runs every device and the whole suite. `DEVICES` names are `<device>-<iOS major>`, such as `["iPhone 17 Pro-26"]`. `ONLY_TESTING` takes `Class/test` ids, such as `["RadarTrackOncePermissionUITests/testTrackOnceAfterAllowOnce"]`.
 
-To run the tracking tests with the SDK presets, set `RADAR_E2E_TRACKING_OPTIONS=preset`. The default is `custom`. A preset run takes much longer than the default 30 minutes the script waits for a build, so also set `TIMEOUT_SECONDS`, for example `6300`.
+To run the tracking tests with the SDK presets, set `RADAR_E2E_TRACKING_OPTIONS=preset`. The default is `custom`. A preset run can outlast the default 80 minutes the script waits for a build, so also set `TIMEOUT_SECONDS`, for example `6300`.
 
 The workflow builds the API URL itself and never takes a key or URL as an input, because inputs are public in this repository. Each target reads its key from a secret:
 
