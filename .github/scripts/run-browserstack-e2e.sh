@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# Runs RadarSDKE2EPermissionUITests on BrowserStack real devices, one per supported iOS version,
+# Runs RadarSDKE2EPermissionUITests on BrowserStack real devices, one per selected iOS version,
 # and fails unless every device passes.
 #
 # Usage: run-browserstack-e2e.sh <Debug-iphoneos products dir from build-for-testing>
 # Env:   BROWSERSTACK_USERNAME, BROWSERSTACK_ACCESS_KEY, RADAR_E2E_BASE_URL, RADAR_E2E_PUBLISHABLE_KEY
 #        BUILD_NAME (optional), GITHUB_STEP_SUMMARY and GITHUB_OUTPUT (optional, set by Actions)
 #        JUNIT_DIR (optional): writes one JUnit file per device there
+#        DEVICES (optional): JSON array of "<device>-<iOS major>" names, default every supported device
+#        ONLY_TESTING (optional): JSON array of Class or Class/test ids, default the whole suite
 set -euo pipefail
 
 PRODUCTS=${1:?Pass the Debug-iphoneos products directory}
@@ -13,7 +15,8 @@ PRODUCTS=${1:?Pass the Debug-iphoneos products directory}
 export RADAR_E2E_BASE_URL RADAR_E2E_PUBLISHABLE_KEY # jq reads them from its environment, not argv
 
 API=https://api-cloud.browserstack.com/app-automate/xcuitest/v2
-DEVICES='["iPhone 13-15", "iPhone 14-16", "iPhone 15-17", "iPhone 17 Pro-26", "iPhone 18 Pro-27"]'
+DEVICES=${DEVICES:-$("$(dirname "$0")/resolve-e2e-selection.sh" default-devices)}
+ONLY_TESTING=${ONLY_TESTING:-[]}
 FIXTURE_LOCATION=40.78382,-73.97536
 POLL_SECONDS=15
 TIMEOUT_SECONDS=1800
@@ -46,12 +49,13 @@ APP_URL=$(bs --max-time 600 -X POST "$API/app" -F "file=@$WORK/RadarE2ETestHost.
 SUITE_URL=$(bs --max-time 600 -X POST "$API/test-suite" -F "file=@$WORK/Runner.zip" | field test_suite_url)
 
 BUILD_ID=$(jq -n \
-  --arg app "$APP_URL" --arg suite "$SUITE_URL" --argjson devices "$DEVICES" \
+  --arg app "$APP_URL" --arg suite "$SUITE_URL" --argjson devices "$DEVICES" --argjson only "$ONLY_TESTING" \
   --arg location "$FIXTURE_LOCATION" --arg name "${BUILD_NAME:-local}" \
   '{app: $app, testSuite: $suite, devices: $devices, gpsLocation: $location,
     project: "Radar SDK iOS E2E", customBuildName: $name, video: true, deviceLogs: true,
     setEnvVariables: {RADAR_E2E_BASE_URL: env.RADAR_E2E_BASE_URL,
-                      RADAR_E2E_PUBLISHABLE_KEY: env.RADAR_E2E_PUBLISHABLE_KEY}}' \
+                      RADAR_E2E_PUBLISHABLE_KEY: env.RADAR_E2E_PUBLISHABLE_KEY}}
+    + (if $only == [] then {} else {"only-testing": $only} end)' \
   | bs --max-time 60 -X POST "$API/build" -H 'Content-Type: application/json' --data @- | field build_id)
 
 DASHBOARD_URL="https://app-automate.browserstack.com/dashboard/v2/builds/$BUILD_ID"
