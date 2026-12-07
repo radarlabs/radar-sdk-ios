@@ -119,10 +119,12 @@ struct TrackVerifiedTestState {
     static func install() -> TrackVerifiedTestState {
         let client = RadarAPIClient.sharedInstance()
         let apiHelper = client.apiHelper
+        let permissionsHelper = client.permissionsHelper
         let publishableKey = RadarSettings.publishableKey
         let anonymousTrackingEnabled = RadarSettings.anonymousTrackingEnabled
         return TrackVerifiedTestState {
             client.apiHelper = apiHelper
+            client.permissionsHelper = permissionsHelper
             RadarSettings.publishableKey = publishableKey
             RadarSettings.anonymousTrackingEnabled = anonymousTrackingEnabled
         }

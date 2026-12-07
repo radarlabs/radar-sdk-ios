@@ -85,6 +85,7 @@ final class RadarTrackVerifiedIPLevelTests: XCTestCase {
         permissions = RadarPermissionsHelperMock()
         locationManager = CountingLocationManagerMock()
         locationManager.permissionsHelper = permissions
+        RadarAPIClient.sharedInstance().permissionsHelper = permissions
 
         fraudInstance = makeCollectedFraudInstance(result: ["payload": MockFraudEnvelope.payload])
         manager.inject(locationManager: locationManager, fraudSDK: try XCTUnwrap(RadarSDKFraud(instance: fraudInstance)))
@@ -166,6 +167,26 @@ final class RadarTrackVerifiedIPLevelTests: XCTestCase {
         XCTAssertEqual(result.status, .success)
         XCTAssertEqual(result.token?.verificationLevel, .ip)
         XCTAssertEqual(locationManager.requests, 0)
+    }
+
+    func test_ipLevel_denied_reportsTheMockedLocationAuthorization() throws {
+        permissions.mockLocationAuthorizationStatus = .denied
+
+        XCTAssertEqual(trackVerified(.ip).status, .success)
+
+        XCTAssertEqual(try sealedTrackBody()["locationAuthorization"] as? String, "DENIED")
+    }
+
+    // Both values, so one of them differs from whatever the simulator reports.
+    func test_ipLevel_reportsTheMockedLocationAccuracyAuthorization() throws {
+        permissions.mockLocationAuthorizationStatus = .denied
+        for (accuracy, expected) in [(CLAccuracyAuthorization.fullAccuracy, "FULL"), (.reducedAccuracy, "REDUCED")] {
+            permissions.mockLocationAccuracyAuthorization = accuracy
+
+            XCTAssertEqual(trackVerified(.ip).status, .success)
+
+            XCTAssertEqual(try sealedTrackBody()["locationAccuracyAuthorization"] as? String, expected)
+        }
     }
 
     func test_preciseLevel_denied_failsWithPermissionsError() {
