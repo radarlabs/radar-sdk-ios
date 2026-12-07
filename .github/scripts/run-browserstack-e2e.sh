@@ -7,7 +7,7 @@
 #        BUILD_NAME (optional), GITHUB_STEP_SUMMARY and GITHUB_OUTPUT (optional, set by Actions)
 #        JUNIT_DIR (optional): writes one JUnit file per device there
 #        DEVICES (optional): JSON array of "<device>-<iOS major>" names, default every supported device
-#        ONLY_TESTING (optional): JSON array of Class or Class/test ids, default the whole suite
+#        ONLY_TESTING (optional): JSON array of Class/test ids, default the whole suite
 set -euo pipefail
 
 PRODUCTS=${1:?Pass the Debug-iphoneos products directory}

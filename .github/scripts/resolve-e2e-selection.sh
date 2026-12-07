@@ -8,7 +8,7 @@
 #        GITHUB_OUTPUT, GITHUB_STEP_SUMMARY (set by Actions)
 # Inputs: ios_<N> booleans pick the iOS versions (none present means all of them).
 #        tests: comma-separated class or class/test ids; empty means the whole suite.
-# Writes devices, only_testing (bare ids, [] for the whole suite) and partial to GITHUB_OUTPUT.
+# Writes devices, only_testing (Class/test ids, [] for the whole suite) and partial to GITHUB_OUTPUT.
 set -euo pipefail
 
 # Each device name ends in its iOS major version.
@@ -25,35 +25,44 @@ fi
 
 : "${RUNNER:?}" "${GITHUB_OUTPUT:?}" "${GITHUB_STEP_SUMMARY:?}"
 
-# shortcut: sees only direct "final class X: RadarE2EPermissionUITestCase" subclasses and their "func test…", upgrade if tests move.
+# shortcut: sees only direct "[final] class X: RadarE2EPermissionUITestCase" subclasses and their "func test…", upgrade if tests move.
 IDS=$(awk '
-  FNR == 1 { class = "" }
-  /^[ \t]*final class [A-Za-z0-9_]+: RadarE2EPermissionUITestCase[ \t]*\{/ { class = $3; sub(/:$/, "", class); print class; next }
+  FNR == 1 || /^\}/ { class = "" }
+  /^[ \t]*(final )?class [A-Za-z0-9_]+: RadarE2EPermissionUITestCase[ \t]*\{/ {
+    class = $0; sub(/^[ \t]*(final )?class /, "", class); sub(/:.*/, "", class); next
+  }
   class != "" && /^[ \t]*func test[A-Za-z0-9_]*\(/ { name = $2; sub(/\(.*/, "", name); print class "/" name }
-' "$(dirname "$0")"/../../RadarSDKE2ETests/XCUITestWrapper/*.swift | jq -Rnc '[inputs]')
+' "$(dirname "$0")"/../../RadarSDKE2ETests/XCUITestWrapper/*.swift)
 
-RESULT=$(jq -nc --argjson devices "$DEVICES" --argjson ids "$IDS" --arg runner "$RUNNER" '
+RESULT=$(jq -nc --argjson devices "$DEVICES" --arg ids "$IDS" --arg runner "$RUNNER" '
   def major: capture("-(?<n>[0-9]+)$").n;
+  def uniq: reduce .[] as $x ([]; if IN(.[]; $x) then . else . + [$x] end);
+  def under($t): . == $t or startswith($t + "/");
   (input // {}) as $in
   | [$in | keys[] | select(test("\\Aios_[0-9]+\\z"))] as $boxes
   | ($devices | map(major)) as $majors
   | [$devices[] | select($boxes == [] or $in["ios_" + major] == true)] as $selected
-  | [($in.tests // "") | split(",")[] | gsub("^[ \t]+|[ \t]+$"; "") | select(. != "")
+  | ($in.tests // "") as $raw
+  | [$raw | split(",")[] | gsub("^[ \t]+|[ \t]+$"; "") | select(. != "")
      | ltrimstr("RadarSDKE2EPermissionUITests/")] as $entries
-  | (reduce $entries[] as $id ([]; if IN(.[]; $id) then . else . + [$id] end)) as $tests
-  | ($entries | map(select(IN($ids[]) | not)) | first) as $unknown
+  | ($entries | uniq) as $tests
+  | ($ids | split("\n")) as $known
+  | (first($tests[] | select(. as $t | any($known[]; under($t)) | not)) // null) as $unknown
   | if any($boxes[]; ltrimstr("ios_") | IN($majors[]) | not) then
       {error: "Unsupported iOS version. Supported: \($majors | join(", "))"}
     elif $selected == [] then
       {error: "Pick at least one iOS version"}
     elif $runner == "simulator" and $selected != $devices and ($selected | map(major)) != ["26"] then
       {error: "The simulator runs iOS 26 only. Tick every iOS version, or only iOS 26."}
+    elif $raw != "" and $entries == [] then
+      {error: "tests has no class or class/test ids. Leave it empty to run the whole suite."}
     elif any($entries[]; test("\\A[A-Za-z0-9_]+(/[A-Za-z0-9_]+)?\\z") | not) then
       {error: "Each tests entry must be a class or class/test name of letters, digits and underscores."}
     elif $unknown != null then
       {error: "Unknown test id \($unknown)"}
     else
-      {devices: $selected, only_testing: $tests, partial: ($selected != $devices or $tests != [])}
+      {devices: $selected, tests: $tests, partial: ($selected != $devices or $tests != []),
+       only_testing: ([$tests[] as $t | $known[] | select(under($t))] | uniq)}
     end' <<<"${INPUTS:-null}")
 
 if ERROR=$(jq -er .error <<<"$RESULT"); then
@@ -69,5 +78,5 @@ jq -r --arg runner "$RUNNER" '
   (if $runner == "simulator" then "| 26.2 | Simulator |"
    else .devices[] | capture("^(?<name>.*)-(?<n>[0-9]+)$") | "| \(.n) | \(.name) |" end),
   "",
-  (if .only_testing == [] then "- Whole suite" else .only_testing[] | "- \(.)" end),
+  (if .tests == [] then "- Whole suite" else .tests[] | "- \(.)" end),
   ""' <<<"$RESULT" >>"$GITHUB_STEP_SUMMARY"

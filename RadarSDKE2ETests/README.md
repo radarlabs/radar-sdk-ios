@@ -150,7 +150,7 @@ xcodebuild -project RadarSDK.xcodeproj -scheme RadarSDKE2EPermissionUITests \
 .github/scripts/run-browserstack-e2e.sh .build/e2e/Build/Products/Debug-iphoneos
 ```
 
-To narrow the run, set `DEVICES` and `ONLY_TESTING` to JSON arrays. By default it runs every device and the whole suite. `DEVICES` names are `<device>-<iOS major>`, such as `["iPhone 17 Pro-26"]`. `ONLY_TESTING` takes bare ids, a class or `class/test`, such as `["RadarTrackOncePermissionUITests"]`.
+To narrow the run, set `DEVICES` and `ONLY_TESTING` to JSON arrays. By default it runs every device and the whole suite. `DEVICES` names are `<device>-<iOS major>`, such as `["iPhone 17 Pro-26"]`. `ONLY_TESTING` takes `Class/test` ids, such as `["RadarTrackOncePermissionUITests/testTrackOnceAfterAllowOnce"]`.
 
 The workflow builds the API URL itself and never takes a key or URL as an input, because inputs are public in this repository. Each target reads its key from a secret:
 
