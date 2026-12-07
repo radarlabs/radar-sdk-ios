@@ -49,11 +49,11 @@ ALL=$(jq -r '.[]' <<<"$DEVICES")
 MAJORS=$(majors <<<"$ALL")
 SUPPORTED=${MAJORS//$NL/, }
 
-# One "ios_<N> true|false" line per box, true only for the JSON boolean.
+# One "ios_<N> true|false" line per box; only the JSON boolean true counts.
 BOXES=$(jq -r 'to_entries[] | select(.key | test("\\Aios_[0-9]+\\z")) | "\(.key) \(.value == true)"' <<<"$IN")
 SELECTED=$ALL
 if [ -n "$BOXES" ]; then
-  while read -r box _; do
+  while IFS=' ' read -r box _; do
     grep -qx "${box#ios_}" <<<"$MAJORS" || fail "Unsupported iOS version. Supported: $SUPPORTED"
   done <<<"$BOXES"
   SELECTED=$(while IFS= read -r device; do
@@ -65,38 +65,48 @@ if [ "$RUNNER" = simulator ] && [ "$SELECTED" != "$ALL" ] && [ "$(majors <<<"$SE
   fail "The simulator runs iOS 26 only. Tick every iOS version, or only iOS 26."
 fi
 
+# printf -v rather than $(...), which would also strip a trailing newline
+trim() {
+  local s=$1
+  s=${s#"${s%%[![:blank:]]*}"}
+  printf -v "$2" %s "${s%"${s##*[![:blank:]]}"}"
+}
+
 ID_FORMAT='^[A-Za-z0-9_]+(/[A-Za-z0-9_]+)?$'
-RAW=$(jq -j '(.tests // "") + "x"' <<<"$IN") # the x keeps $(...) from trimming a trailing newline
+# The x keeps $(...) from trimming a trailing newline. bash drops a NUL, so jq swaps it for a character
+# the format check rejects.
+RAW=$(jq -j '((.tests // "") | gsub("\u0000"; "\u0001")) + "x"' <<<"$IN")
 RAW=${RAW%x}
 TESTS=
-REST=$RAW,
-while [ -n "$REST" ]; do
-  entry=${REST%%,*}
-  REST=${REST#*,}
-  entry=${entry#"${entry%%[![:blank:]]*}"} # trim spaces and tabs
-  entry=${entry%"${entry##*[![:blank:]]}"}
+while IFS= read -r -d ',' entry; do
+  trim "$entry" entry
   [ -n "$entry" ] || continue
   entry=${entry#RadarSDKE2EPermissionUITests/}
   [[ $entry =~ $ID_FORMAT ]] || fail "Each tests entry must be a class or class/test name of letters, digits and underscores."
-  grep -qx "$entry" <<<"$TESTS" || TESTS=${TESTS:+$TESTS$NL}$entry
-done
+  if ! grep -Fqx "$entry" <<<"$TESTS"; then
+    TESTS+="$entry$NL"
+  fi
+done <<<"$RAW,"
 [ -z "$RAW" ] || [ -n "$TESTS" ] || fail "tests has no class or class/test ids. Leave it empty to run the whole suite."
 
-# Every entry passed the format check, so it is safe in a pattern. A class expands to all its tests.
+# Every entry passed the format check, so it is safe in a pattern.
 ONLY=
-for entry in $TESTS; do
+while IFS= read -r entry; do
+  [ -n "$entry" ] || continue
   MATCHES=$(grep -E "^$entry(/|\$)" <<<"$IDS" || true)
   [ -n "$MATCHES" ] || fail "Unknown test id $entry"
-  ONLY=$ONLY$MATCHES$NL
-done
+  ONLY+="$MATCHES$NL"
+done <<<"$TESTS"
 
 PARTIAL=false
 if [ "$SELECTED" != "$ALL" ] || [ -n "$TESTS" ]; then PARTIAL=true; fi
 
 json_array() { jq -Rnc '[inputs | select(. != "")]'; }
+SELECTED_JSON=$(json_array <<<"$SELECTED")
+ONLY_JSON=$(awk '!($0 in seen) { seen[$0] = 1; print }' <<<"$ONLY" | json_array)
 {
-  echo "devices=$(json_array <<<"$SELECTED")"
-  echo "only_testing=$(awk '!seen[$0]++' <<<"$ONLY" | json_array)"
+  echo "devices=$SELECTED_JSON"
+  echo "only_testing=$ONLY_JSON"
   echo "partial=$PARTIAL"
 } >>"$GITHUB_OUTPUT"
 
@@ -111,7 +121,10 @@ json_array() { jq -Rnc '[inputs | select(. != "")]'; }
   if [ -z "$TESTS" ]; then
     echo '- Whole suite'
   else
-    for entry in $TESTS; do echo "- $entry"; done
+    while IFS= read -r entry; do
+      [ -n "$entry" ] || continue
+      echo "- $entry"
+    done <<<"$TESTS"
   fi
   echo
 } >>"$GITHUB_STEP_SUMMARY"
