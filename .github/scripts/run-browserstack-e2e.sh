@@ -8,11 +8,14 @@
 #        JUNIT_DIR (optional): writes one JUnit file per device there
 #        DEVICES (optional): JSON array of "<device>-<iOS major>" names, default every supported device
 #        ONLY_TESTING (optional): JSON array of Class/test ids, default the whole suite
+#        RADAR_E2E_TRACKING_OPTIONS (optional): "preset" runs the SDK presets, default "custom" (fast intervals)
+#        TIMEOUT_SECONDS (optional): how long to wait for the build, default 1800
 set -euo pipefail
 
 PRODUCTS=${1:?Pass the Debug-iphoneos products directory}
 : "${BROWSERSTACK_USERNAME:?}" "${BROWSERSTACK_ACCESS_KEY:?}" "${RADAR_E2E_BASE_URL:?}" "${RADAR_E2E_PUBLISHABLE_KEY:?}"
-export RADAR_E2E_BASE_URL RADAR_E2E_PUBLISHABLE_KEY # jq reads them from its environment, not argv
+RADAR_E2E_TRACKING_OPTIONS=${RADAR_E2E_TRACKING_OPTIONS:-custom}
+export RADAR_E2E_BASE_URL RADAR_E2E_PUBLISHABLE_KEY RADAR_E2E_TRACKING_OPTIONS # jq reads them from its environment, not argv
 
 API=https://api-cloud.browserstack.com/app-automate/xcuitest/v2
 DEVICES=${DEVICES:-$("$(dirname "$0")/resolve-e2e-selection.sh" default-devices)}
@@ -21,7 +24,9 @@ SELECTION=$(jq -nc --argjson devices "$DEVICES" --argjson only "$ONLY_TESTING" \
   '{devices: $devices} + (if $only == [] then {} else {"only-testing": $only} end)')
 FIXTURE_LOCATION=40.78382,-73.97536
 POLL_SECONDS=15
-TIMEOUT_SECONDS=1800
+TIMEOUT_SECONDS=${TIMEOUT_SECONDS:-1800}
+# Checked before any upload: bash evaluates an unchecked string in arithmetic, and a leading zero reads as octal.
+[[ $TIMEOUT_SECONDS =~ ^[1-9][0-9]*$ ]] || { echo "::error::TIMEOUT_SECONDS must be a positive whole number of seconds."; exit 1; }
 
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
@@ -56,7 +61,8 @@ BUILD_ID=$(jq -n \
   '{app: $app, testSuite: $suite, gpsLocation: $location,
     project: "Radar SDK iOS E2E", customBuildName: $name, video: true, deviceLogs: true,
     setEnvVariables: {RADAR_E2E_BASE_URL: env.RADAR_E2E_BASE_URL,
-                      RADAR_E2E_PUBLISHABLE_KEY: env.RADAR_E2E_PUBLISHABLE_KEY}} + $selection' \
+                      RADAR_E2E_PUBLISHABLE_KEY: env.RADAR_E2E_PUBLISHABLE_KEY,
+                      RADAR_E2E_TRACKING_OPTIONS: env.RADAR_E2E_TRACKING_OPTIONS}} + $selection' \
   | bs --max-time 60 -X POST "$API/build" -H 'Content-Type: application/json' --data @- | field build_id)
 
 DASHBOARD_URL="https://app-automate.browserstack.com/dashboard/v2/builds/$BUILD_ID"
