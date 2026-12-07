@@ -7,7 +7,6 @@ run-name: >-
 
 # Runs the E2E suite on BrowserStack devices, one per supported iOS version. Not a required check.
 # PRs run it with the `run-e2e` label, master after the merge queue merges, both against staging.
-# A manual run can pick production, a radarlabs/server PR's preview API, the simulator, iOS versions, tests and tracking intervals.
 on:
   pull_request:
     types: [opened, reopened, labeled, synchronize]
