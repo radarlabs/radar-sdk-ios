@@ -1,5 +1,5 @@
 //
-//  RadarVerifiedTrackContext.h
+//  RadarVerifiedTrackContext+Internal.h
 //  RadarSDK
 //
 //  Copyright © 2026 Radar Labs, Inc. All rights reserved.
@@ -11,6 +11,7 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+// Implemented in Swift (RadarVerificationManager+TrackVerified.swift). It's internal, so it isn't in RadarSDK-Swift.h.
 // The verified fields of a track request. RadarAPIClient sends a verified track when it gets a context, and a track
 // that is not verified when the context is nil.
 @interface RadarVerifiedTrackContext : NSObject

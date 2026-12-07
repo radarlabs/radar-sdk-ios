@@ -40,10 +40,16 @@ NS_ASSUME_NONNULL_BEGIN
 
 @end
 
+@protocol RadarVerificationManagerSwiftHost;
+
 // Implemented in RadarVerificationManager.swift. It's internal, so it isn't in RadarSDK-Swift.h.
 @interface RadarVerificationManagerSwift : NSObject
 
 + (instancetype)sharedInstance;
++ (void)trackVerifiedWithHost:(id<RadarVerificationManagerSwiftHost>)host
+                      options:(RadarTrackVerifiedOptions *)options
+                   linkStepUp:(BOOL)linkStepUp
+            completionHandler:(RadarTrackVerifiedCompletionHandler _Nullable)completionHandler;
 - (void)setExpectedJurisdictionWithCountryCode:(NSString *_Nullable)countryCode stateCode:(NSString *_Nullable)stateCode;
 - (BOOL)isSharing;
 - (void)clearSharing;

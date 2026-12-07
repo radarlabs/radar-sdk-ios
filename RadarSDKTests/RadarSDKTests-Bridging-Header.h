@@ -3,7 +3,7 @@
 //
 
 #import "../RadarSDK/RadarAPIClient.h"
-#import "../RadarSDK/RadarVerifiedTrackContext.h"
+#import "../RadarSDK/RadarVerifiedTrackContext+Internal.h"
 #import "../RadarSDK/RadarAPIHelper.h"
 #import "../RadarSDK/RadarPermissionsHelper.h"
 #import "../RadarSDK/RadarLocationManager.h"

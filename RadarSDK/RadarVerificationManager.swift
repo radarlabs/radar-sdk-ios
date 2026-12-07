@@ -5,8 +5,10 @@
 //  Copyright © 2026 Radar Labs, Inc. All rights reserved.
 //
 
+import CoreLocation
 import Foundation
 
+// Must match the protocol of the same name in RadarVerificationManager.m.
 @objc(RadarVerificationManagerSwiftHost)
 protocol RadarVerificationManagerSwiftHost: AnyObject {
     var startedInterval: TimeInterval { get set }
@@ -20,6 +22,45 @@ protocol RadarVerificationManagerSwiftHost: AnyObject {
     var expectedCountryCode: String? { get set }
     var expectedStateCode: String? { get set }
     var swiftInstance: RadarVerificationManager? { get set }
+
+    // State and Objective-C calls that trackVerified uses. See RadarVerificationManager+TrackVerified.swift.
+    var expectedAddress: String? { get }
+    var stepUpLink: RadarStepUpLink? { get set }
+    /// Tests set this to inject the fraud SDK. Nil uses the installed fraud SDK.
+    var requestPreparerFactory: (([String: Any]) -> RadarTrackVerifiedRequestPreparer)? { get }
+    /// Reads the app state on the main thread.
+    func readForegroundOnMainThread() -> Bool
+    func didFail(status: RadarStatus)
+    /// The same check that `RadarLocationManager` makes before it fails with `errorPermissions`.
+    func canGetLocationWithoutPrompt() -> Bool
+    @objc(getLocationWithDesiredAccuracy:completionHandler:)
+    func getLocation(
+        desiredAccuracy: RadarTrackingOptionsDesiredAccuracy,
+        completionHandler: @escaping (RadarStatus, CLLocation?, Bool) -> Void
+    )
+    func updateTrackingFromMeta(_ meta: RadarMeta?)
+    @objc(getVerifiedConfigWithSecondaryHost:traceSpan:completionHandler:)
+    func getVerifiedConfig(
+        useSecondaryVerifiedHost: Bool,
+        traceSpan: RadarTraceSpan,
+        completionHandler: @escaping (RadarStatus, RadarConfig?) -> Void
+    )
+    @objc(searchBeaconsNear:traceSpan:completionHandler:)
+    func searchBeacons(
+        near location: CLLocation,
+        traceSpan: RadarTraceSpan,
+        completionHandler: @escaping (RadarStatus, [RadarBeacon]?, [String]?) -> Void
+    )
+    /// Sends a verified track. A nil location sends an IP-only check.
+    @objc(sendVerifiedTrackWithLocation:beacons:foreground:verifiedContext:traceSpan:completionHandler:)
+    func sendVerifiedTrack(  // swiftlint:disable:this function_parameter_count
+        location: CLLocation?,
+        beacons: [RadarBeacon]?,
+        foreground: Bool,
+        verifiedContext: RadarVerifiedContext,
+        traceSpan: RadarTraceSpan,
+        completionHandler: @escaping (RadarStatus, RadarConfig?, RadarVerifiedLocationToken?) -> Void
+    )
 }
 
 @objc(RadarVerificationManagerSwift)

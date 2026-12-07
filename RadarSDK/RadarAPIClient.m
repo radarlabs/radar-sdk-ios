@@ -7,7 +7,7 @@
 
 #import "RadarAPIClient.h"
 #import "RadarAPIClient+Internal.h"
-#import "RadarVerifiedTrackContext.h"
+#import "RadarVerifiedTrackContext+Internal.h"
 #import "RadarTrackVerifiedRequestPreparer.h"
 
 #import "Radar+Internal.h"
