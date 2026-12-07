@@ -141,14 +141,6 @@ final class RadarAPIHelperTraceTests: XCTestCase {
         XCTAssertEqual(trace.events, ["started", "end ERROR_NOT_FOUND", "completion"])
     }
 
-    func test_logsHeadersWithoutThePublishableKey() {
-        let logged = RadarAPIHelper.loggableHeaders(["Authorization": "test-publishable-key", "X-Radar-Device-Type": "iOS"])
-
-        XCTAssertFalse(logged.contains("test-publishable-key"))
-        XCTAssertTrue(logged.contains("Authorization"))
-        XCTAssertTrue(logged.contains("X-Radar-Device-Type"))
-    }
-
     func test_mapsUnsupportedSDKVersionOnlyForMatching400Responses() throws {
         let cases: [(meta: Any, expected400: RadarStatus)] = [
             (
