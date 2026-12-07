@@ -57,7 +57,7 @@ on:
         type: string
         default: ''
       tracking_options:
-        description: "custom: 10 s intervals; preset: the SDK presets, much slower"
+        description: "custom: 10 s timer, 5 s sync; preset: the SDK presets, much slower"
         type: choice
         options: [custom, preset]
         default: custom

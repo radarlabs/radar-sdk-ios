@@ -259,7 +259,7 @@ extension RadarE2ESDK {
         }
         while !Task.isCancelled {
             if stoppedWith == nil, shouldStop(for: form.script) {
-                stoppedWith = RadarE2EResult.StoppedWith(trackRequestCount: trackLog.exchanges.count, regions: monitoredRegions())
+                stoppedWith = RadarE2EResult.StoppedWith(regions: monitoredRegions())
                 Radar.stopTracking()
             }
             progress(trackingResult(requestedOptions: options, startedAt: startedAt))

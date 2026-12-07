@@ -61,7 +61,7 @@ Each published result carries:
 | `status` | The first `didFail(status:)` the delegate got, otherwise `SUCCESS`. |
 | `failure` | A broken precondition: remote tracking options, which replace the preset, or a fresh launch that couldn't start cleanly (the SDK config never arrived, or regions from an earlier run were still monitored). |
 | `elapsed` | Seconds since `startTracking` was called, or since the scenario started on `resumeTracking`, on a monotonic clock. |
-| `stoppedWith` | The track request count and regions at the moment `stopAfterFirstTrack` called `stopTracking`. Nil until then. |
+| `stoppedWith` | The regions at the moment `stopAfterFirstTrack` called `stopTracking`. Nil until then. |
 | `failures` | Every `didFail(status:)` the delegate got, in order. Tracking tests fail on any of them except `ERROR_LOCATION`, which sends no track: a real device can fail one location request right after a test moves its spoofed location. |
 | `useSwiftLocationManager` | The SDK config's flag, which tells which location manager the run exercised. Tests don't assert on it. |
 
@@ -121,7 +121,7 @@ To run it by hand, open the workflow in the Actions tab and choose **Run workflo
 | `runner` | `browserstack` (default) or `simulator`, which runs on an iOS 26.2 simulator on the CI runner. |
 | `ios_15`, `ios_16`, `ios_17`, `ios_18`, `ios_26`, `ios_27` | One box per iOS version and its device: iPhone 13, 14, 15, 16, 17 Pro and 18 Pro. All are ticked by default. Untick a box to skip that version. At least one must stay ticked. |
 | `tests` | Optional. Comma-separated test classes or `class/test` ids. Empty runs the whole suite. A pasted `RadarSDKE2EPermissionUITests/` prefix is fine. An unknown id fails the run before the build. |
-| `tracking_options` | `custom` (default) runs the tracking tests with 10 s intervals. `preset` runs them with the SDK presets: 30 s for `continuous` and 2.5 min for `responsive`. PR and push runs always use `custom`. |
+| `tracking_options` | `custom` (default) runs the tracking tests with a 10 s timer and a 5 s sync interval. `preset` runs them with the SDK presets: 30 s for `continuous` and 2.5 min for `responsive`. PR and push runs always use `custom`. |
 
 For example:
 
