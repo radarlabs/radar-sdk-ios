@@ -34,7 +34,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)updateMonitoringState;
 - (void)getVerifiedLocationTokenWithBeacons:(BOOL)beacons desiredAccuracy:(RadarTrackingOptionsDesiredAccuracy)desiredAccuracy completionHandler:(RadarTrackVerifiedCompletionHandler _Nullable)completionHandler;
 - (void)clearVerifiedLocationToken;
-- (void)setExpectedJurisdictionWithCountryCode:(NSString *)countryCode stateCode:(NSString *)stateCode;
+- (void)setExpectedJurisdictionWithCountryCode:(NSString *_Nullable)countryCode stateCode:(NSString *_Nullable)stateCode;
 - (BOOL)isSharing;
 - (void)clearSharing;
 
@@ -44,7 +44,7 @@ NS_ASSUME_NONNULL_BEGIN
 @interface RadarVerificationManagerSwift : NSObject
 
 + (instancetype)sharedInstance;
-- (void)setExpectedJurisdictionWithCountryCode:(NSString *)countryCode stateCode:(NSString *)stateCode;
+- (void)setExpectedJurisdictionWithCountryCode:(NSString *_Nullable)countryCode stateCode:(NSString *_Nullable)stateCode;
 - (BOOL)isSharing;
 - (void)clearSharing;
 
