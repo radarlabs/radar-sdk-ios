@@ -23,6 +23,11 @@ if [ $# -gt 0 ]; then
   exit 0
 fi
 
+fail() {
+  echo "::error::$1"
+  exit 1
+}
+
 : "${RUNNER:?}" "${GITHUB_OUTPUT:?}" "${GITHUB_STEP_SUMMARY:?}"
 
 # shortcut: sees only direct "[final] class X: RadarE2EPermissionUITestCase" subclasses, each closed by a
@@ -35,48 +40,78 @@ IDS=$(awk '
   class != "" && /^[ \t]*func test[A-Za-z0-9_]*\(/ { name = $2; sub(/\(.*/, "", name); print class "/" name }
 ' "$(dirname "$0")"/../../RadarSDKE2ETests/XCUITestWrapper/*.swift)
 
-RESULT=$(jq -sc --argjson devices "$DEVICES" --arg ids "$IDS" --arg runner "$RUNNER" '
-  def major: capture("-(?<n>[0-9]+)$").n;
-  def uniq: reduce .[] as $x ([]; if IN(.[]; $x) then . else . + [$x] end);
-  def under($t): . == $t or startswith($t + "/");
-  (if length == 1 then .[0] else error("INPUTS must be one JSON value") end // {}) as $in
-  | [$in | keys[] | select(test("\\Aios_[0-9]+\\z"))] as $boxes
-  | ($devices | map(major)) as $majors
-  | [$devices[] | select($boxes == [] or $in["ios_" + major] == true)] as $selected
-  | ($in.tests // "") as $raw
-  | ([$raw | split(",")[] | gsub("^[ \t]+|[ \t]+$"; "") | select(. != "")
-      | ltrimstr("RadarSDKE2EPermissionUITests/")] | uniq) as $tests
-  | ($ids | split("\n")) as $known
-  | (first($tests[] | select(. as $t | any($known[]; under($t)) | not)) // null) as $unknown
-  | if any($boxes[]; ltrimstr("ios_") | IN($majors[]) | not) then
-      {error: "Unsupported iOS version. Supported: \($majors | join(", "))"}
-    elif $selected == [] then
-      {error: "Pick at least one iOS version"}
-    elif $runner == "simulator" and $selected != $devices and ($selected | map(major)) != ["26"] then
-      {error: "The simulator runs iOS 26 only. Tick every iOS version, or only iOS 26."}
-    elif $raw != "" and $tests == [] then
-      {error: "tests has no class or class/test ids. Leave it empty to run the whole suite."}
-    elif any($tests[]; test("\\A[A-Za-z0-9_]+(/[A-Za-z0-9_]+)?\\z") | not) then
-      {error: "Each tests entry must be a class or class/test name of letters, digits and underscores."}
-    elif $unknown != null then
-      {error: "Unknown test id \($unknown)"}
-    else
-      {devices: $selected, tests: $tests, partial: ($selected != $devices or $tests != []),
-       only_testing: ([$tests[] as $t | $known[] | select(under($t))] | uniq)}
-    end' <<<"${INPUTS:-null}")
+# One value only, so a stray second one can't slip past the checks below.
+IN=$(jq -sc 'if length == 1 then .[0] // {} else error("INPUTS must be one JSON value") end' <<<"${INPUTS:-null}")
 
-if ERROR=$(jq -er .error <<<"$RESULT"); then
-  echo "::error::$ERROR"
-  exit 1
+NL=$'\n'
+majors() { sed 's/.*-//'; }
+ALL=$(jq -r '.[]' <<<"$DEVICES")
+MAJORS=$(majors <<<"$ALL")
+SUPPORTED=${MAJORS//$NL/, }
+
+# One "ios_<N> true|false" line per box, true only for the JSON boolean.
+BOXES=$(jq -r 'to_entries[] | select(.key | test("\\Aios_[0-9]+\\z")) | "\(.key) \(.value == true)"' <<<"$IN")
+SELECTED=$ALL
+if [ -n "$BOXES" ]; then
+  while read -r box _; do
+    grep -qx "${box#ios_}" <<<"$MAJORS" || fail "Unsupported iOS version. Supported: $SUPPORTED"
+  done <<<"$BOXES"
+  SELECTED=$(while IFS= read -r device; do
+    if grep -qx "ios_${device##*-} true" <<<"$BOXES"; then echo "$device"; fi
+  done <<<"$ALL")
+  [ -n "$SELECTED" ] || fail "Pick at least one iOS version"
+fi
+if [ "$RUNNER" = simulator ] && [ "$SELECTED" != "$ALL" ] && [ "$(majors <<<"$SELECTED")" != 26 ]; then
+  fail "The simulator runs iOS 26 only. Tick every iOS version, or only iOS 26."
 fi
 
-jq -r '"devices=\(.devices | tojson)", "only_testing=\(.only_testing | tojson)", "partial=\(.partial)"' \
-  <<<"$RESULT" >>"$GITHUB_OUTPUT"
+ID_FORMAT='^[A-Za-z0-9_]+(/[A-Za-z0-9_]+)?$'
+RAW=$(jq -j '(.tests // "") + "x"' <<<"$IN") # the x keeps $(...) from trimming a trailing newline
+RAW=${RAW%x}
+TESTS=
+REST=$RAW,
+while [ -n "$REST" ]; do
+  entry=${REST%%,*}
+  REST=${REST#*,}
+  entry=${entry#"${entry%%[![:blank:]]*}"} # trim spaces and tabs
+  entry=${entry%"${entry##*[![:blank:]]}"}
+  [ -n "$entry" ] || continue
+  entry=${entry#RadarSDKE2EPermissionUITests/}
+  [[ $entry =~ $ID_FORMAT ]] || fail "Each tests entry must be a class or class/test name of letters, digits and underscores."
+  grep -qx "$entry" <<<"$TESTS" || TESTS=${TESTS:+$TESTS$NL}$entry
+done
+[ -z "$RAW" ] || [ -n "$TESTS" ] || fail "tests has no class or class/test ids. Leave it empty to run the whole suite."
 
-jq -r --arg runner "$RUNNER" '
-  "", "## Selection", "", "| iOS | Device |", "|---|---|",
-  (if $runner == "simulator" then "| 26.2 | Simulator |"
-   else .devices[] | capture("^(?<name>.*)-(?<n>[0-9]+)$") | "| \(.n) | \(.name) |" end),
-  "",
-  (if .tests == [] then "- Whole suite" else .tests[] | "- \(.)" end),
-  ""' <<<"$RESULT" >>"$GITHUB_STEP_SUMMARY"
+# Every entry passed the format check, so it is safe in a pattern. A class expands to all its tests.
+ONLY=
+for entry in $TESTS; do
+  MATCHES=$(grep -E "^$entry(/|\$)" <<<"$IDS" || true)
+  [ -n "$MATCHES" ] || fail "Unknown test id $entry"
+  ONLY=$ONLY$MATCHES$NL
+done
+
+PARTIAL=false
+if [ "$SELECTED" != "$ALL" ] || [ -n "$TESTS" ]; then PARTIAL=true; fi
+
+json_array() { jq -Rnc '[inputs | select(. != "")]'; }
+{
+  echo "devices=$(json_array <<<"$SELECTED")"
+  echo "only_testing=$(awk '!seen[$0]++' <<<"$ONLY" | json_array)"
+  echo "partial=$PARTIAL"
+} >>"$GITHUB_OUTPUT"
+
+{
+  printf '\n## Selection\n\n| iOS | Device |\n|---|---|\n'
+  if [ "$RUNNER" = simulator ]; then
+    echo '| 26.2 | Simulator |'
+  else
+    while IFS= read -r device; do echo "| ${device##*-} | ${device%-*} |"; done <<<"$SELECTED"
+  fi
+  echo
+  if [ -z "$TESTS" ]; then
+    echo '- Whole suite'
+  else
+    for entry in $TESTS; do echo "- $entry"; done
+  fi
+  echo
+} >>"$GITHUB_STEP_SUMMARY"
