@@ -49,7 +49,7 @@ The UI test passes the form to the host as JSON in `RADAR_E2E_TRACKING_FORM`. Wh
 |---|---|
 | `preset` | `continuous` is `presetContinuous`. `responsive` is `presetResponsive`. |
 | `script` | `keepTracking` tracks until the app ends. `stopAfterFirstTrack` calls `stopTracking` once, when a track has a response and the app monitors a region of the SDK's, and keeps publishing. |
-| `intervals` | `custom` sets the preset's stopped, moving and sync intervals to 10 s, so a test waits seconds for a timer tick, not minutes. `preset` runs the SDK preset unchanged. |
+| `intervals` | `custom` sets the preset's stopped and moving intervals to 10 s and its sync interval to 5 s, so a test waits seconds for a timer tick, not minutes. `preset` runs the SDK preset unchanged. |
 
 Each published result carries:
 
@@ -60,7 +60,7 @@ Each published result carries:
 | `regions` | One `Region` for each region the app monitors: its `identifier`, and its center and radius, which are nil for a beacon region. |
 | `status` | The first `didFail(status:)` the delegate got, otherwise `SUCCESS`. |
 | `failure` | A broken precondition: remote tracking options, which replace the preset, or a fresh launch that couldn't start cleanly (the SDK config never arrived, or regions from an earlier run were still monitored). |
-| `elapsed` | Seconds since the scenario started, on a monotonic clock. |
+| `elapsed` | Seconds since `startTracking` was called, or since the scenario started on `resumeTracking`, on a monotonic clock. |
 | `stoppedWith` | The track request count and regions at the moment `stopAfterFirstTrack` called `stopTracking`. Nil until then. |
 | `failures` | Every `didFail(status:)` the delegate got, in order. Tracking tests fail on any of them except `ERROR_LOCATION`, which sends no track: a real device can fail one location request right after a test moves its spoofed location. |
 | `useSwiftLocationManager` | The SDK config's flag, which tells which location manager the run exercised. Tests don't assert on it. |
@@ -68,7 +68,7 @@ Each published result carries:
 What the tracking tests rely on:
 
 - Tracking sends `BACKGROUND_LOCATION` with `foreground: true` while the host is open.
-- `startTracking` sends no track at once. Under While Using with `continuous`, the first track comes on the first timer tick of the interval in use, and the next one a tick later. That interval is 10 s with `custom` and 30 s with `preset`. With `custom` the SDK can skip a tick, because the sync interval equals the update interval, so a track can take up to two intervals.
+- `startTracking` sends no track at once. Under While Using with `continuous`, the first track comes on the first timer tick of the interval in use, and the next one a tick later. That interval is 10 s with `custom` and 30 s with `preset`. A failed location fix costs a whole tick, so the tests wait two.
 - `resumeTracking` is the scenario `relaunch` starts after it terminates the host. It keeps the settings and regions the earlier run left, fails unless the persisted user ID is `RADAR_E2E_USER_ID`, and never calls `startTracking`. The SDK starts tracking again from its stored settings. `relaunch` doesn't reset the permission or set the device location.
 - Every other launch wipes the host's stored settings and stops monitoring every region the app still has, then waits until none is listed. Regions outlive the process, so without this a tracking test's regions would reach the next test's region checks.
 - A fresh tracking launch calls `startTracking` only once the SDK has stored its config, because the config selects the location manager `startTracking` uses.
@@ -80,7 +80,7 @@ You need:
 - A dedicated simulator. Set `SIMULATOR_UDID` to its UDID. `xcrun simctl list devices` prints it.
 - A Radar test project. In its SDK configuration, turn off `syncAfterSetUser`, `trackOnceOnAppOpen`, and `startTrackingOnInitialize`, and set replay to none in its tracking options. Otherwise the SDK can send extra or replayed track requests, and the run fails.
 - For the tracking tests, the project must return no remote tracking options in `meta`, and `startUpdatesWhileInUse` must be off in its SDK configuration. Remote options replace the preset, and the host reports that in `failure`. `startUpdatesWhileInUse` makes the responsive preset start timed updates under While Using, which the `testStartTrackingResponsiveWhileInUseStartsNoUpdates` test forbids.
-- The environment variables below, set in the shell that runs `xcodebuild`. The last one is optional.
+- The environment variables below, set in the shell that runs `xcodebuild`.
 
 | Variable | Value |
 |---|---|
@@ -134,7 +134,7 @@ The simulator runner takes every box ticked, or only `ios_26`. `tests` works the
 
 A run that skips an iOS version or sets `tests` is tagged `[partial]` in its GitHub run title, BrowserStack build and Testmo run. Full runs keep their usual names.
 
-Use `preset` to check the suite under production intervals, for example before a release or when a timing change in the SDK is suspected. Preset runs are long: the job allows 120 minutes and BrowserStack 105 minutes, and the run holds the single BrowserStack queue meanwhile. Narrow it with `tests` (for example `RadarTrackingPermissionUITests`) and one iOS box. A preset run keeps its usual name, and its Selection summary shows `Tracking options: preset`.
+Use `preset` to check the suite under production intervals, for example before a release or when a timing change in the SDK is suspected. Preset runs are long: the job allows 120 minutes and BrowserStack 105 minutes, and the run holds the single BrowserStack queue meanwhile. Narrow it with `tests` (for example `RadarTrackingPermissionUITests`) and one iOS box. The Selection summary shows `Tracking options: preset` on those runs.
 
 ### BrowserStack
 

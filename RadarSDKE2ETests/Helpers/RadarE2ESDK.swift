@@ -31,7 +31,6 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
     let userID: String
 
     private static let trackOnceTimeoutSeconds = 25
-    private static let configTimeoutSeconds: TimeInterval = 15
     private static let regionsClearedTimeoutSeconds: TimeInterval = 10
     private static let fixtureToleranceMeters: CLLocationDistance = 100
     private var trackLog: RadarE2ETrackLog
@@ -247,13 +246,15 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
 extension RadarE2ESDK {
     /// Starts tracking with the form's preset unless `resume`, then calls `progress` with a snapshot about every second until the task is cancelled.
     private func track(_ form: RadarE2ETrackingForm, resume: Bool, progress: (RadarE2EResult) -> Void) async -> RadarE2EResult {
-        let startedAt = ProcessInfo.processInfo.systemUptime
+        var startedAt = ProcessInfo.processInfo.systemUptime
         let options = Self.trackingOptions(for: form)
         if !resume {
             // The config arrives after initialize and picks the location manager that startTracking uses, so start only once it is stored.
             // RadarSettings.sdkConfiguration is never nil: it falls back to defaults.
-            let configArrived = await Self.wait(seconds: Self.configTimeoutSeconds) { RadarUserDefaults.dictionary(forKey: .sdkConfiguration) != nil }
+            let configArrived = await Self.wait(seconds: RadarE2ETrackingForm.configWait) { RadarUserDefaults.dictionary(forKey: .sdkConfiguration) != nil }
             guard configArrived else { return .failed("The SDK config never arrived.") }
+            // Counted from here, not from the config wait, so a track sooner than one interval means startTracking sent one at once.
+            startedAt = ProcessInfo.processInfo.systemUptime
             Radar.startTracking(trackingOptions: options)
         }
         while !Task.isCancelled {
@@ -312,7 +313,7 @@ extension RadarE2ESDK {
         if form.intervals == .custom {
             options.desiredStoppedUpdateInterval = RadarE2ETrackingForm.customInterval
             options.desiredMovingUpdateInterval = RadarE2ETrackingForm.customInterval
-            options.desiredSyncInterval = RadarE2ETrackingForm.customInterval
+            options.desiredSyncInterval = RadarE2ETrackingForm.customSyncInterval
         }
         return options
     }

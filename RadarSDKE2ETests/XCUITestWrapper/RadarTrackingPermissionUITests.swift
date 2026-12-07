@@ -6,6 +6,18 @@ private extension RadarE2EResult {
     var respondedTracks: [Track] { (tracks ?? []).filter { $0.statusCode != nil } }
     /// The regions the SDK's bubble geofence made.
     var bubbleRegions: [Region] { (regions ?? []).bubbles }
+
+    /// The responded tracks after the first `count` that are within `tolerance` of `location`. A response to an earlier fix, still in flight when the device moved, isn't one.
+    func respondedTracks(after count: Int, near location: CLLocation, within tolerance: CLLocationDistance) -> [Track] {
+        respondedTracks.dropFirst(count).filter { $0.distance(from: location) < tolerance }
+    }
+}
+
+private extension RadarE2EResult.Track {
+    func distance(from location: CLLocation) -> CLLocationDistance {
+        guard let latitude, let longitude else { return .infinity }
+        return CLLocation(latitude: latitude, longitude: longitude).distance(from: location)
+    }
 }
 
 private extension [RadarE2EResult.Region] {
@@ -14,20 +26,17 @@ private extension [RadarE2EResult.Region] {
     var sdkRegions: [Element] { filter { $0.identifier.hasPrefix("radar_") } }
 }
 
-/// How long the tests wait for the timer, from the interval the form tracks with.
 private extension RadarE2ETrackingForm {
-    /// The host's own wait for the SDK config before it starts tracking.
-    static let configWait: TimeInterval = 15
     /// Slack for the launch, the fix and the round trip.
     static let margin: TimeInterval = 15
 
-    /// `startTracking` sends nothing at once: the timer starts once the SDK config is stored, and the first track comes one tick after that.
-    var firstTrackTimeout: TimeInterval { Self.configWait + updateInterval + Self.margin }
-    /// Counted from launch: the config wait, then two ticks, with margin for each of the two tracks.
-    var secondTrackTimeout: TimeInterval { Self.configWait + 2 * updateInterval + 2 * Self.margin }
-    /// After a relaunch: one tick, plus margin for the launch, the fix and the round trip.
-    var resumeTimeout: TimeInterval { updateInterval + 3 * Self.margin }
-    /// Two ticks after the device moves, because the SDK skips a tick when the sync interval equals the update interval.
+    /// The timer starts once the SDK config is stored, and a failed fix (`ERROR_LOCATION` is allowed) costs a whole tick, so the first track can take two.
+    var firstTrackTimeout: TimeInterval { Self.configWait + 2 * updateInterval + Self.margin }
+    /// Counted from launch, so it holds the first track's wait plus one more tick and the second round trip.
+    var secondTrackTimeout: TimeInterval { Self.configWait + 3 * updateInterval + 2 * Self.margin }
+    /// The relaunched timer can lose a tick to a failed fix too, and the launch and the round trip add their own margin.
+    var resumeTimeout: TimeInterval { 2 * updateInterval + 3 * Self.margin }
+    /// A failed fix, or a fix taken before the move, costs a tick, so the track at the moved location can take two.
     var trackAfterMoveTimeout: TimeInterval { 2 * updateInterval + Self.margin }
     /// More than one interval: a timer that still ran would send a track in it.
     var quietWindow: TimeInterval { updateInterval + Self.margin }
@@ -37,16 +46,20 @@ private extension RadarE2ETrackingForm {
 
 final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
     /// `RADAR_E2E_TRACKING_OPTIONS=preset` runs the SDK presets unchanged. Unset, empty or anything else runs the custom intervals.
-    private static let intervals = RadarE2ETrackingIntervals(rawValue: ProcessInfo.processInfo.environment["RADAR_E2E_TRACKING_OPTIONS"] ?? "") ?? .custom
+    private static let intervals: RadarE2ETrackingIntervals = ProcessInfo.processInfo.environment["RADAR_E2E_TRACKING_OPTIONS"] == "preset" ? .preset : .custom
+    private static let continuousForm = RadarE2ETrackingForm(preset: .continuous, script: .keepTracking, intervals: intervals)
+    private static let responsiveForm = RadarE2ETrackingForm(preset: .responsive, script: .keepTracking, intervals: intervals)
     /// A bubble that a later fix replaces is listed twice, or not at all, for a moment. Check the set again after it.
     private static let bubbleSettleWindow: TimeInterval = 10
+    /// A track sent before `stopTracking` still logs its response after it: one API round trip, plus the SDK's 1 s between requests.
+    private static let stopSettleWindow: TimeInterval = 3
     /// How long a slow device may take to start tracking once the permission prompts close.
     private static let trackingStartTimeout: TimeInterval = 30
     /// The host publishes about once a second.
     private static let snapshotTimeout: TimeInterval = 5
-    private static let fixtureTolerance: CLLocationDistance = 100
+    private nonisolated static let fixtureTolerance: CLLocationDistance = 100
     /// About 500 m north of the fixture.
-    private static let movedLocation = CLLocation(latitude: 40.78832, longitude: -73.97536)
+    private nonisolated static let movedLocation = CLLocation(latitude: 40.78832, longitude: -73.97536)
 
     override func setUpWithError() throws {
         try super.setUpWithError()
@@ -77,11 +90,6 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
         }.joined(separator: "; ")
     }
 
-    private func distance(of track: RadarE2EResult.Track, from location: CLLocation) -> CLLocationDistance {
-        guard let latitude = track.latitude, let longitude = track.longitude else { return .infinity }
-        return CLLocation(latitude: latitude, longitude: longitude).distance(from: location)
-    }
-
     /// A track the SDK rejected, even after a 200, reaches `didFail`, and remote tracking options set `failure`. Either one means the tracks prove nothing.
     /// `ERROR_LOCATION` is allowed because it sends no track: a real device can fail one location request right after a test moves its spoofed location.
     private func assertTrackedCleanly(_ result: RadarE2EResult, file: StaticString = #filePath, line: UInt = #line) {
@@ -92,14 +100,14 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
 
     // @TestmoId:1784
     func testStartTrackingContinuousSendsTracks() throws {
-        let form = RadarE2ETrackingForm(preset: .continuous, script: .keepTracking, intervals: Self.intervals)
+        let form = Self.continuousForm
         let host = try launchTracking(form, request: .whenInUse, answers: [.allowWhileUsing])
         let launched = Date()
 
         let first = try XCTUnwrap(
             try result(of: host, within: form.firstTrackTimeout) { !$0.respondedTracks.isEmpty },
             "No track got a response within \(form.firstTrackTimeout) s.")
-        // The host's clock starts before startTracking, so a track before one interval means startTracking sent one at once.
+        // The host's clock starts at startTracking, so a track before one interval means startTracking sent one at once.
         XCTAssertGreaterThanOrEqual(
             try XCTUnwrap(first.elapsed), form.updateInterval, "A track got a response before the first \(form.updateInterval) s tick.")
         let snapshot = try XCTUnwrap(
@@ -116,7 +124,7 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
             XCTAssertEqual(track.source, "BACKGROUND_LOCATION")
             XCTAssertEqual(track.statusCode, 200)
             XCTAssertLessThan(
-                distance(of: track, from: RadarE2EConfiguration.location), Self.fixtureTolerance,
+                track.distance(from: RadarE2EConfiguration.location), Self.fixtureTolerance,
                 "A track location was \(String(describing: track.latitude)), \(String(describing: track.longitude)), more than 100 m from the fixture.")
         }
         XCTAssertEqual(snapshot.isTracking, true)
@@ -125,7 +133,7 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
 
     // @TestmoId:1784
     func testTimerTrackSendsCurrentLocation() throws {
-        let form = RadarE2ETrackingForm(preset: .continuous, script: .keepTracking, intervals: Self.intervals)
+        let form = Self.continuousForm
         let host = try launchTracking(form, request: .whenInUse, answers: [.allowWhileUsing])
 
         let first = try XCTUnwrap(
@@ -138,16 +146,16 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
             addTeardownBlock { @MainActor in XCUIDevice.shared.location = XCUILocation(location: RadarE2EConfiguration.location) }
         }
         let afterMove = try XCTUnwrap(
-            try result(of: host, within: form.trackAfterMoveTimeout) { $0.respondedTracks.count > respondedBeforeMove },
-            "No track got a response within \(form.trackAfterMoveTimeout) s of the move.")
+            try result(of: host, within: form.trackAfterMoveTimeout) {
+                !$0.respondedTracks(after: respondedBeforeMove, near: Self.movedLocation, within: Self.fixtureTolerance).isEmpty
+            },
+            "No track within \(Self.fixtureTolerance) m of the moved location got a response within \(form.trackAfterMoveTimeout) s of the move.")
 
         assertTrackedCleanly(afterMove)
-        let track = try XCTUnwrap(afterMove.respondedTracks.last)
+        let track = try XCTUnwrap(
+            afterMove.respondedTracks(after: respondedBeforeMove, near: Self.movedLocation, within: Self.fixtureTolerance).first)
         XCTAssertEqual(track.statusCode, 200)
         XCTAssertEqual(track.source, "BACKGROUND_LOCATION")
-        XCTAssertLessThan(
-            distance(of: track, from: Self.movedLocation), Self.fixtureTolerance,
-            "The track after the move was at \(String(describing: track.latitude)), \(String(describing: track.longitude)), more than 100 m from the moved location.")
     }
 
     // @TestmoId:1794
@@ -162,10 +170,11 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
         XCTAssertEqual(stopped.respondedTracks.first?.statusCode, 200)
         XCTAssertFalse(atStop.regions.bubbles.isEmpty, "No bubble geofence was monitored when stopTracking was called.")
 
-        let later = try laterResult(of: host, after: stopped, seconds: form.quietWindow)
+        let settled = try laterResult(of: host, after: stopped, seconds: Self.stopSettleWindow)
+        let later = try laterResult(of: host, after: settled, seconds: form.quietWindow)
         XCTAssertEqual(later.isTracking, false)
-        XCTAssertTrue(try XCTUnwrap(later.regions).sdkRegions.isEmpty, "A region of the SDK's was still monitored \(form.quietWindow) s after stopTracking.")
-        XCTAssertEqual(later.trackRequestCount, atStop.trackRequestCount, "A track was sent within \(form.quietWindow) s after stopTracking.")
+        XCTAssertTrue(try XCTUnwrap(later.regions).sdkRegions.isEmpty, "A region of the SDK's was still monitored \(form.quietWindow) s after stopTracking settled.")
+        XCTAssertEqual(later.trackRequestCount, settled.trackRequestCount, "A track was sent within \(form.quietWindow) s after stopTracking settled.")
         assertTrackedCleanly(later)
     }
 
@@ -176,7 +185,7 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
         // was created at the desired spoofed location. This test can be run in a simulator.
         try XCTSkipIf(true, "Running on a real device uses the device's physical location rather than the spoofed location.")
 
-        let form = RadarE2ETrackingForm(preset: .responsive, script: .keepTracking, intervals: Self.intervals)
+        let form = Self.responsiveForm
         let host = try launchTracking(form, request: .always, answers: [.allowWhileUsing, .changeToAlwaysAllow])
 
         let bubbled = try XCTUnwrap(
@@ -202,7 +211,7 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
 
     // @TestmoId:1785
     func testStartTrackingResponsiveWhileInUseStartsNoUpdates() throws {
-        let form = RadarE2ETrackingForm(preset: .responsive, script: .keepTracking, intervals: Self.intervals)
+        let form = Self.responsiveForm
         let host = try launchTracking(form, request: .whenInUse, answers: [.allowWhileUsing])
 
         let started = try XCTUnwrap(
@@ -216,7 +225,7 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
 
     // @TestmoId:1790
     func testTrackingResumesAfterRelaunch() throws {
-        let form = RadarE2ETrackingForm(preset: .continuous, script: .keepTracking, intervals: Self.intervals)
+        let form = Self.continuousForm
         let host = try launchTracking(form, request: .whenInUse, answers: [.allowWhileUsing])
         _ = try XCTUnwrap(
             try result(of: host, within: form.firstTrackTimeout) { !$0.respondedTracks.isEmpty },
@@ -234,14 +243,14 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
             XCTAssertEqual(track.foreground, true)
             XCTAssertEqual(track.statusCode, 200)
             XCTAssertLessThan(
-                distance(of: track, from: RadarE2EConfiguration.location), Self.fixtureTolerance,
+                track.distance(from: RadarE2EConfiguration.location), Self.fixtureTolerance,
                 "A track location was \(String(describing: track.latitude)), \(String(describing: track.longitude)), more than 100 m from the fixture.")
         }
     }
 
     // @TestmoId:2022
     func testStartTrackingAfterDontAllowFails() throws {
-        let form = RadarE2ETrackingForm(preset: .continuous, script: .keepTracking, intervals: Self.intervals)
+        let form = Self.continuousForm
         let host = try launchTracking(form, request: .whenInUse, answers: [.dontAllow])
 
         let failed = try XCTUnwrap(

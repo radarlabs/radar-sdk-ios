@@ -41,8 +41,12 @@ struct RadarE2ETrackingForm: Codable {
     let script: RadarE2ETrackingScript
     let intervals: RadarE2ETrackingIntervals
 
-    /// The custom intervals, in seconds. Must stay above 5: at or below it `presetContinuous` switches from its timer to continuous updates.
+    /// The custom stopped and moving intervals, in seconds. Must stay above 5: at or below it `presetContinuous` switches from its timer to continuous updates.
     static let customInterval: Int32 = 10
+    /// The custom sync interval, in seconds. Below `customInterval`, so the SDK's sync throttle never drops a timer tick's track.
+    static let customSyncInterval: Int32 = 5
+    /// How long the host waits for the SDK config before it starts tracking, in seconds. The UI tests allow for it.
+    static let configWait: TimeInterval = 15
 
     /// The moving timer interval tracking runs with: `customInterval`, or the SDK preset's 30 s (`presetContinuous`) or 150 s (`presetResponsive`).
     var updateInterval: TimeInterval {
@@ -56,7 +60,7 @@ struct RadarE2ETrackingForm: Codable {
 
 /// Which intervals a tracking form runs with. `RADAR_E2E_TRACKING_OPTIONS` picks it in the UI test process.
 enum RadarE2ETrackingIntervals: String, Codable {
-    /// The preset with its stopped, moving and sync intervals set to `RadarE2ETrackingForm.customInterval`.
+    /// The preset with its stopped and moving intervals set to `RadarE2ETrackingForm.customInterval` and its sync interval to `customSyncInterval`.
     case custom
     /// The SDK preset unchanged.
     case preset
@@ -99,7 +103,7 @@ struct RadarE2EResult: Codable {
     var tracks: [Track]?
     /// Every region the app monitors. Set for tracking scenarios.
     var regions: [Region]?
-    /// Seconds since the tracking scenario started, on a monotonic clock. A UI test waits for it to advance, so a host that stopped publishing can't pass a quiet window. Set for tracking scenarios.
+    /// Seconds since `startTracking` was called, or since the scenario started on `resumeTracking`, on a monotonic clock. A UI test waits for it to advance, so a host that stopped publishing can't pass a quiet window. Set for tracking scenarios.
     var elapsed: Double?
     /// The SDK config's `useSwiftLocationManager`, which tells which location manager the run exercised. Set for tracking scenarios.
     var useSwiftLocationManager: Bool?
