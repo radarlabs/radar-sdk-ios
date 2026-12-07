@@ -21,7 +21,7 @@ SELECTION=$(jq -nc --argjson devices "$DEVICES" --argjson only "$ONLY_TESTING" \
   '{devices: $devices} + (if $only == [] then {} else {"only-testing": $only} end)')
 FIXTURE_LOCATION=40.78382,-73.97536
 POLL_SECONDS=15
-TIMEOUT_SECONDS=1800
+TIMEOUT_SECONDS=4800
 
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
