@@ -152,7 +152,13 @@
           "proxy": true,
           "mocked": true,
           "compromised": true,
-          "jumped": true
+          "jumped": true,
+          "bot": {
+              "result": "good",
+              "type": "ai_agent",
+              "confidence": "high",
+              "name": "Example Agent"
+          }
       },
       "trip": {
          "_id": "5f3e50491c2b7d005c81f5d9",

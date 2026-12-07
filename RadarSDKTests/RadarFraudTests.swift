@@ -129,6 +129,99 @@ struct RadarFraudTests {
         #expect(!json.contains(":1"))
     }
 
+    // MARK: - Bot
+
+    @Test("decodes a full bot object")
+    func decodesFullBot() throws {
+        let fraud = try fraud(
+            from: #"{"passed": true, "bot": {"result": "good", "type": "ai_agent", "confidence": "high", "name": "Example Agent"}}"#
+        )
+
+        let bot = try #require(fraud.bot)
+        #expect(bot.result == "good")
+        #expect(bot.type == "ai_agent")
+        #expect(bot.confidence == "high")
+        #expect(bot.name == "Example Agent")
+    }
+
+    @Test("decodes a bot object with only a result")
+    func decodesBotWithOnlyResult() throws {
+        let bot = try #require(try fraud(from: #"{"bot": {"result": "not_detected"}}"#).bot)
+
+        #expect(bot.result == "not_detected")
+        #expect(bot.type == nil)
+        #expect(bot.confidence == nil)
+        #expect(bot.name == nil)
+    }
+
+    @Test("bot is nil when the server omits it")
+    func missingBotIsNil() throws {
+        #expect(try fraud(from: #"{"passed": true}"#).bot == nil)
+        #expect(try fraud(from: #"{"bot": null}"#).bot == nil)
+    }
+
+    @Test("bot is nil without a string result")
+    func botWithoutResultIsNil() throws {
+        #expect(try fraud(from: #"{"bot": {"type": "crawler", "confidence": "low"}}"#).bot == nil)
+        #expect(try fraud(from: #"{"bot": {"result": 1}}"#).bot == nil)
+        #expect(try fraud(from: #"{"bot": {"result": ""}}"#).bot == nil)
+        #expect(try fraud(from: #"{"bot": "good"}"#).bot == nil)
+        #expect(RadarFraudBot(object: ["good"]) == nil)
+    }
+
+    @Test("keeps values the SDK does not know yet")
+    func keepsUnknownBotValues() throws {
+        let bot = try #require(
+            try fraud(from: #"{"bot": {"result": "suspicious", "type": "new_kind", "confidence": "very_high"}}"#).bot
+        )
+
+        #expect(bot.result == "suspicious")
+        #expect(bot.type == "new_kind")
+        #expect(bot.confidence == "very_high")
+    }
+
+    @Test("non-string optional bot fields read as nil")
+    func nonStringBotFieldsAreNil() throws {
+        let bot = try #require(try fraud(from: #"{"bot": {"result": "bad", "type": 2, "name": null}}"#).bot)
+
+        #expect(bot.result == "bad")
+        #expect(bot.type == nil)
+        #expect(bot.name == nil)
+    }
+
+    @Test("bot round-trips through dictionaryValue")
+    func botRoundTrips() throws {
+        let original = try fraud(
+            from: #"{"passed": true, "bot": {"result": "bad", "type": "browser_automation", "confidence": "medium", "name": "Example"}}"#
+        )
+
+        let dictionary = original.dictionaryValue()
+        let botDictionary = try #require(dictionary["bot"] as? [AnyHashable: Any])
+        #expect(botDictionary["result"] as? String == "bad")
+        #expect(botDictionary["type"] as? String == "browser_automation")
+        #expect(botDictionary["confidence"] as? String == "medium")
+        #expect(botDictionary["name"] as? String == "Example")
+        #expect(JSONSerialization.isValidJSONObject(dictionary))
+
+        let restored = try #require(RadarFraud(object: dictionary))
+        let bot = try #require(restored.bot)
+        #expect(restored.passed)
+        #expect(bot.result == "bad")
+        #expect(bot.type == "browser_automation")
+        #expect(bot.confidence == "medium")
+        #expect(bot.name == "Example")
+    }
+
+    @Test("dictionaryValue omits a missing bot and missing bot fields")
+    func dictionaryValueOmitsNilBotFields() throws {
+        #expect(try fraud(from: "{}").dictionaryValue()["bot"] == nil)
+
+        let bot = try #require(try fraud(from: #"{"bot": {"result": "unknown"}}"#).bot)
+        let dictionary = bot.dictionaryValue()
+        #expect(dictionary.count == 1)
+        #expect(dictionary["result"] as? String == "unknown")
+    }
+
     // MARK: - Memberwise initializer
 
     @Test("memberwise initializer stores each flag")
@@ -146,6 +239,7 @@ struct RadarFraudTests {
             blocked: false
         )
 
+        #expect(fraud.bot == nil)
         #expect(fraud.passed)
         #expect(!fraud.bypassed)
         #expect(fraud.verified)

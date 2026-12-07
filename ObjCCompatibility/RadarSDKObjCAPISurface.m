@@ -109,7 +109,17 @@ RADAR_API_SURFACE BOOL get_RadarFraud_jumped(RadarFraud *obj) { return obj.jumpe
 RADAR_API_SURFACE BOOL get_RadarFraud_inaccurate(RadarFraud *obj) { return obj.inaccurate; }
 RADAR_API_SURFACE BOOL get_RadarFraud_sharing(RadarFraud *obj) { return obj.sharing; }
 RADAR_API_SURFACE BOOL get_RadarFraud_blocked(RadarFraud *obj) { return obj.blocked; }
+RADAR_API_SURFACE RadarFraudBot *_Nullable get_RadarFraud_bot(RadarFraud *obj) { return obj.bot; }
 RADAR_API_SURFACE NSDictionary *_Nonnull call_RadarFraud_dictionaryValue(RadarFraud *obj) { return [obj dictionaryValue]; }
+
+#pragma mark - RadarFraudBot
+
+RADAR_API_SURFACE Class class_RadarFraudBot(void) { return [RadarFraudBot class]; }
+RADAR_API_SURFACE NSString *_Nonnull get_RadarFraudBot_result(RadarFraudBot *obj) { return obj.result; }
+RADAR_API_SURFACE NSString *_Nullable get_RadarFraudBot_type(RadarFraudBot *obj) { return obj.type; }
+RADAR_API_SURFACE NSString *_Nullable get_RadarFraudBot_confidence(RadarFraudBot *obj) { return obj.confidence; }
+RADAR_API_SURFACE NSString *_Nullable get_RadarFraudBot_name(RadarFraudBot *obj) { return obj.name; }
+RADAR_API_SURFACE NSDictionary *_Nonnull call_RadarFraudBot_dictionaryValue(RadarFraudBot *obj) { return [obj dictionaryValue]; }
 
 #pragma mark - RadarInitializeOptions
 

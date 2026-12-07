@@ -313,6 +313,7 @@
 		CA5E9A0330A4000000000002 /* RadarTimeZone.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA5E9A0330A4000000000001 /* RadarTimeZone.swift */; };
 		CA5E9A0330A4000000000004 /* RadarTimeZoneTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA5E9A0330A4000000000003 /* RadarTimeZoneTests.swift */; };
 		CA5E9A0430A5000000000002 /* RadarFraud.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA5E9A0430A5000000000001 /* RadarFraud.swift */; };
+		CA5E9A0430A6000000000002 /* RadarFraudBot.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA5E9A0430A6000000000001 /* RadarFraudBot.swift */; };
 		CA5E9A0430A5000000000004 /* RadarFraudTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA5E9A0430A5000000000003 /* RadarFraudTests.swift */; };
 		CDB81723305A100000000002 /* RadarRevealRiskRetryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDB81723305A100000000001 /* RadarRevealRiskRetryTests.swift */; };
 		DD103215237F1795003DD408 /* track.json in Resources */ = {isa = PBXBuildFile; fileRef = DD103214237F1795003DD408 /* track.json */; };
@@ -701,6 +702,7 @@
 		CA5E9A0330A4000000000001 /* RadarTimeZone.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarTimeZone.swift; sourceTree = "<group>"; };
 		CA5E9A0330A4000000000003 /* RadarTimeZoneTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarTimeZoneTests.swift; sourceTree = "<group>"; };
 		CA5E9A0430A5000000000001 /* RadarFraud.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarFraud.swift; sourceTree = "<group>"; };
+		CA5E9A0430A6000000000001 /* RadarFraudBot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarFraudBot.swift; sourceTree = "<group>"; };
 		CA5E9A0430A5000000000003 /* RadarFraudTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarFraudTests.swift; sourceTree = "<group>"; };
 		CDB81723305A100000000001 /* RadarRevealRiskRetryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarRevealRiskRetryTests.swift; sourceTree = "<group>"; };
 		D0F1913DB4BA4B4DBD6D0336 /* RadarBeaconTracing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarBeaconTracing.swift; sourceTree = "<group>"; };
@@ -1226,6 +1228,7 @@
 				BEEF0A0030C2000000000001 /* RadarEvent.swift */,
 				96A5A0AD27AD9F40007B960B /* RadarFraud+Internal.h */,
 				CA5E9A0430A5000000000001 /* RadarFraud.swift */,
+				CA5E9A0430A6000000000001 /* RadarFraudBot.swift */,
 				96A5A0BC27AD9F41007B960B /* RadarGeofence+Internal.h */,
 				DD236CA92308812600EB88F9 /* RadarGeofence.m */,
 				CA5E9A0130B6000000000001 /* RadarGeofenceGeometry.swift */,
@@ -1689,6 +1692,7 @@
 				CA5E9A0230A3000000000002 /* RadarInitializeOptions.swift in Sources */,
 				BA353F8F2F8D4D0E00E553A1 /* RadarOfflineEventManager.swift in Sources */,
 				CA5E9A0430A5000000000002 /* RadarFraud.swift in Sources */,
+				CA5E9A0430A6000000000002 /* RadarFraudBot.swift in Sources */,
 				CA5E9A0330A4000000000002 /* RadarTimeZone.swift in Sources */,
 				F6EFF1952F71972000E48CE1 /* RadarSdkConfiguration.swift in Sources */,
 				BAE805BC3048D3F2000DA607 /* RadarTrackingOptions.swift in Sources */,

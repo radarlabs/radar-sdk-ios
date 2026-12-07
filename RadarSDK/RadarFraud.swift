@@ -44,6 +44,8 @@ public final class RadarFraud: NSObject {
     public let sharing: Bool
     /// A boolean indicating whether the user has been manually blocked. May be `false` if Fraud is not enabled.
     public let blocked: Bool
+    /// The result of bot detection. `nil` if bot detection did not run.
+    public let bot: RadarFraudBot?
 
     override init() {
         passed = false
@@ -56,11 +58,12 @@ public final class RadarFraud: NSObject {
         inaccurate = false
         sharing = false
         blocked = false
+        bot = nil
         super.init()
     }
 
     public func dictionaryValue() -> [AnyHashable: Any] {
-        [
+        var dictionary: [AnyHashable: Any] = [
             "passed": NSNumber(value: passed),
             "bypassed": NSNumber(value: bypassed),
             "verified": NSNumber(value: verified),
@@ -72,6 +75,10 @@ public final class RadarFraud: NSObject {
             "sharing": NSNumber(value: sharing),
             "blocked": NSNumber(value: blocked),
         ]
+        if let bot {
+            dictionary["bot"] = bot.dictionaryValue()
+        }
+        return dictionary
     }
 
     /// Mirrors the legacy `asBool:` helper: anything that is not a number reads as `false`.
@@ -103,6 +110,7 @@ public final class RadarFraud: NSObject {
         self.inaccurate = inaccurate
         self.sharing = sharing
         self.blocked = blocked
+        self.bot = nil
     }
 
     // Keeps the hand-written Objective-C header's `initWithObject:` selector working.
@@ -122,5 +130,6 @@ public final class RadarFraud: NSObject {
         inaccurate = Self.boolValue(dictionary["inaccurate"])
         sharing = Self.boolValue(dictionary["sharing"])
         blocked = Self.boolValue(dictionary["blocked"])
+        bot = dictionary["bot"].flatMap { RadarFraudBot(object: $0) }
     }
 }
