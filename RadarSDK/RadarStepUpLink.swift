@@ -24,9 +24,4 @@ final class RadarStepUpLink: NSObject {
         self.reason = reason
         self.transactionId = transactionId
     }
-
-    /// Two nil values are equal.
-    func matches(userId: String?, reason: String?, transactionId: String?) -> Bool {
-        self.userId == userId && self.reason == reason && self.transactionId == transactionId
-    }
 }

@@ -362,8 +362,9 @@ private final class TrackVerifiedCall: @unchecked Sendable {
 // The step-up link.
 extension TrackVerifiedCall {
     private func matchingPreviousCheckId() -> String? {
-        guard let link = host.stepUpLink,
-            link.matches(userId: RadarSettings.userId, reason: reason, transactionId: transactionId)
+        // Two nil values are equal.
+        guard let link = host.stepUpLink, link.userId == RadarSettings.userId, link.reason == reason,
+            link.transactionId == transactionId
         else {
             return nil
         }
