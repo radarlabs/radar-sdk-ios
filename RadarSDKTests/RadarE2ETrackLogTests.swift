@@ -57,6 +57,21 @@ final class RadarE2ETrackLogTests: XCTestCase {
         XCTAssertEqual(request?.longitude, -73.97536)
     }
 
+    func testRecordDecodesRequestAccuracyAndAge() {
+        var log = makeLog()
+        log.record(requestLine("/v1/track", params: #"{"accuracy":1414.5,"updatedAtMsDiff":195000}"#))
+        XCTAssertEqual(log.exchanges.first?.request?.accuracy, 1414.5)
+        XCTAssertEqual(log.exchanges.first?.request?.updatedAtMsDiff, 195000)
+    }
+
+    func testRecordLeavesAccuracyAndAgeEmptyWhenParamsHaveNone() {
+        var log = makeLog()
+        log.record(requestLine("/v1/track"))
+        XCTAssertNotNil(log.exchanges.first?.request)
+        XCTAssertNil(log.exchanges.first?.request?.accuracy)
+        XCTAssertNil(log.exchanges.first?.request?.updatedAtMsDiff)
+    }
+
     func testRecordPairsResponseWithItsRequest() {
         var log = makeLog()
         log.record(requestLine("/v1/track"))
