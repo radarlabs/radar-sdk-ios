@@ -85,7 +85,7 @@ class RadarE2EPermissionUITestCase: XCTestCase {
         return try XCTUnwrap(reported, "The host did not report a result.")
     }
 
-    /// Polls the host's result until `condition` holds, and returns that result. Returns nil when `timeout` passes first.
+    /// Polls the host's result until `condition` holds, and returns the snapshot that first met it. Returns nil when `timeout` passes first.
     /// A scenario that finishes publishes one result, so the first one decoded is the final one. A tracking scenario publishes about once a second.
     /// Throws when the host publishes a failure before the condition holds, because it can then never hold.
     /// Wait for something that happens, never for something that doesn't: a host that stopped publishing would pass that wait.
@@ -93,22 +93,46 @@ class RadarE2EPermissionUITestCase: XCTestCase {
         of host: XCUIApplication, within timeout: TimeInterval, where condition: @escaping @Sendable (RadarE2EResult) -> Bool
     ) throws -> RadarE2EResult? {
         let label = host.staticTexts["radar-e2e-result"]
+        // Reading the label again after the wait could return a later snapshot that no longer meets `condition`.
+        let matched = FirstMatch()
         let matches = XCTNSPredicateExpectation(
-            predicate: NSPredicate { element, _ in Self.decodedResult(of: element).map { condition($0) || $0.failure != nil } ?? false }, object: label)
+            predicate: NSPredicate { element, _ in
+                guard let result = Self.decodedResult(of: element), condition(result) || result.failure != nil else { return false }
+                matched.keep(result)
+                return true
+            }, object: label)
         switch XCTWaiter.wait(for: [matches], timeout: timeout) {
         case .completed: break
         case .timedOut: return nil
         case let outcome: throw WaitError(errorDescription: "The wait for the host's result ended early: \(outcome).")
         }
-        let latest = try XCTUnwrap(Self.decodedResult(of: label), "The host reported no result value.")
-        if let failure = latest.failure, !condition(latest) {
+        let first = try XCTUnwrap(matched.value, "The host reported no result value.")
+        if let failure = first.failure, !condition(first) {
             throw WaitError(errorDescription: "The host reported a failure: \(failure)")
         }
-        return latest
+        return first
     }
 
     private struct WaitError: LocalizedError {
         let errorDescription: String?
+    }
+
+    /// The first result the wait's predicate matched. XCTest evaluates the predicate off the main actor, so a lock guards it.
+    private final class FirstMatch: @unchecked Sendable {
+        private let lock = NSLock()
+        private var stored: RadarE2EResult?
+
+        var value: RadarE2EResult? {
+            lock.lock()
+            defer { lock.unlock() }
+            return stored
+        }
+
+        func keep(_ result: RadarE2EResult) {
+            lock.lock()
+            defer { lock.unlock() }
+            if stored == nil { stored = result }
+        }
     }
 
     /// Nonisolated because XCTest evaluates the predicate outside the main actor.
