@@ -85,6 +85,7 @@ jobs:
       simulator: ${{ steps.selection.outputs.simulator }}
       run_name: ${{ steps.run-name.outputs.run_name }}
       run_id: ${{ steps.testmo.outputs.run_id }}
+      attempt: ${{ github.run_attempt }}
 
     steps:
       - name: Checkout
@@ -328,9 +329,20 @@ jobs:
           merge-multiple: true
           path: ${{ env.JUNIT_DIR }}
 
+      # "Re-run failed jobs" reuses start's outputs from an earlier attempt, and that attempt's Testmo
+      # run is complete, so it takes no more threads. Report to a new run then.
+      - name: Start a new Testmo run for this attempt
+        id: rerun
+        if: github.run_attempt != needs.start.outputs.attempt
+        env:
+          TESTMO_TOKEN: ${{ secrets.TESTMO_API_KEY }}
+          RUN_NAME: ${{ needs.start.outputs.run_name }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: .github/scripts/report-e2e-to-testmo.sh start
+
       - name: Report results to Testmo
         env:
           TESTMO_TOKEN: ${{ secrets.TESTMO_API_KEY }}
-          TESTMO_RUN_ID: ${{ needs.start.outputs.run_id }}
+          TESTMO_RUN_ID: ${{ steps.rerun.outputs.run_id || needs.start.outputs.run_id }}
           BROWSERSTACK_URL: ${{ needs.browserstack.outputs.build_url }}
         run: .github/scripts/report-e2e-to-testmo.sh finish "$JUNIT_DIR"
