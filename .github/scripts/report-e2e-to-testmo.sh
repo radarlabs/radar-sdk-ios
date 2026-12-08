@@ -35,12 +35,19 @@ case "${1:?Pass start or finish}" in
     JUNIT_DIR=${2:?Pass the JUnit directory}
     RUN_ID=${TESTMO_RUN_ID:?}
     shopt -s nullglob # A job that failed before the tests has no JUnit files; the run still completes.
+    # One rejected file must not drop the other lane's results or leave the run open, so fail at the end.
+    failed=0
     for results in "$JUNIT_DIR"/*.xml; do
       device=$(basename "$results" .xml)
-      testmo automation:resources:add-field --type string --name Device --value "$device" \
-        --resources "$WORK/$device.json"
-      testmo automation:run:submit-thread --instance "$INSTANCE" --run-id "$RUN_ID" \
-        --thread-resources "$WORK/$device.json" --results "$results"
+      if ! {
+        testmo automation:resources:add-field --type string --name Device --value "$device" \
+          --resources "$WORK/$device.json" &&
+          testmo automation:run:submit-thread --instance "$INSTANCE" --run-id "$RUN_ID" \
+            --thread-resources "$WORK/$device.json" --results "$results"
+      }; then
+        echo "::error::Testmo rejected the results for $device."
+        failed=1
+      fi
     done
 
     complete=(--instance "$INSTANCE" --run-id "$RUN_ID")
@@ -57,6 +64,7 @@ case "${1:?Pass start or finish}" in
     if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
       printf '\nTestmo run: [%s](%s/automation/runs/view/%s)\n' "$RUN_ID" "$INSTANCE" "$RUN_ID" >>"$GITHUB_STEP_SUMMARY"
     fi
+    [ "$failed" = 0 ] || exit 1
     ;;
   *)
     echo "Pass start or finish" >&2
