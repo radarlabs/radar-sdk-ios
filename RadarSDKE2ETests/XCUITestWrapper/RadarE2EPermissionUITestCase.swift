@@ -26,8 +26,7 @@ class RadarE2EPermissionUITestCase: XCTestCase {
     ) throws -> RadarE2EResult {
         let environment = try form == .plain ? [:] : [RadarE2EEnvironment.trackOnceForm: XCTUnwrap(String(data: JSONEncoder().encode(form), encoding: .utf8))]
         let host = try launch(scenario, request: request, answers: answers, environment: environment)
-        let reported = try result(of: host, within: Self.resultTimeout) { _ in true }
-        return try XCTUnwrap(reported, "The host did not report a result.")
+        return try trackOnceResult(of: host)
     }
 
     /// Resets the host's location permission, launches it with `environment` added to the variables it reads, and answers each prompt in order.
@@ -68,6 +67,22 @@ class RadarE2EPermissionUITestCase: XCTestCase {
         host.launchEnvironment[RadarE2EEnvironment.scenario] = RadarE2EScenario.resumeTracking.rawValue
         host.launchEnvironment[RadarE2EEnvironment.permissionRequest] = RadarE2EPermissionRequest.noRequest.rawValue
         host.launch()
+    }
+
+    /// Terminates the host and launches it again to make the `trackOnce` call that `form` names, without a permission request. It neither resets the permission nor sets the device location.
+    /// Keeps the scenario, user ID, base URL and key from `launch`.
+    func relaunch(_ host: XCUIApplication, form: RadarE2ETrackOnceForm) throws {
+        let formJSON = try XCTUnwrap(String(data: JSONEncoder().encode(form), encoding: .utf8))
+        host.terminate()
+        host.launchEnvironment[RadarE2EEnvironment.trackOnceForm] = formJSON
+        host.launchEnvironment[RadarE2EEnvironment.permissionRequest] = RadarE2EPermissionRequest.noRequest.rawValue
+        host.launch()
+    }
+
+    /// Waits for the result of the host's `trackOnce` run. Call it after `launch` or `relaunch` returns, so it can't read an earlier run's result.
+    func trackOnceResult(of host: XCUIApplication) throws -> RadarE2EResult {
+        let reported = try result(of: host, within: Self.resultTimeout) { _ in true }
+        return try XCTUnwrap(reported, "The host did not report a result.")
     }
 
     /// Polls the host's result until `condition` holds, and returns that result. Returns nil when `timeout` passes first.

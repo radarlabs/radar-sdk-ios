@@ -1,13 +1,6 @@
 import XCTest
 
 final class RadarTrackOncePermissionUITests: RadarE2EPermissionUITestCase {
-    // @TestmoId:1761
-    func testTrackOnceAfterAllowWhileUsing() throws {
-        let result = try run(.trackOnce, request: .whenInUse, answers: [.allowWhileUsing])
-        assertForegroundSuccess(result)
-        XCTAssertEqual(result.locationAuthorization, "authorizedWhenInUse")
-    }
-
     // @TestmoId:1770
     func testTrackOnceAfterAllowOnce() throws {
         let result = try run(.trackOnce, request: .whenInUse, answers: [.allowOnce])
@@ -37,27 +30,28 @@ final class RadarTrackOncePermissionUITests: RadarE2EPermissionUITestCase {
         XCTAssertEqual(result.locationAuthorization, "authorizedWhenInUse")
     }
 
+    // @TestmoId:1761
     // @TestmoId:1775
-    func testTrackOnceWithHighAccuracy() throws {
-        let result = try run(.trackOnce, request: .whenInUse, answers: [.allowWhileUsing], form: .desiredAccuracy(.high, beacons: false))
-        assertForegroundSuccess(result)
-    }
-
     // @TestmoId:1776
-    func testTrackOnceWithMediumAccuracy() throws {
-        let result = try run(.trackOnce, request: .whenInUse, answers: [.allowWhileUsing], form: .desiredAccuracy(.medium, beacons: false))
-        assertForegroundSuccess(result)
-    }
-
     // @TestmoId:1777
-    func testTrackOnceWithLowAccuracy() throws {
-        let result = try run(.trackOnce, request: .whenInUse, answers: [.allowWhileUsing], form: .desiredAccuracy(.low, beacons: false))
-        assertForegroundSuccess(result)
-    }
-
-    func testTrackOnceWithMediumAccuracyAndBeacons() throws {
-        let result = try run(.trackOnce, request: .whenInUse, answers: [.allowWhileUsing], form: .desiredAccuracy(.medium, beacons: true))
-        assertForegroundSuccess(result)
+    func testTrackOnceWithEachAccuracyAfterAllowWhileUsing() throws {
+        let host = try launch(.trackOnce, request: .whenInUse, answers: [.allowWhileUsing])
+        let forms: [RadarE2ETrackOnceForm] = [
+            .plain,
+            .desiredAccuracy(.high, beacons: false),
+            .desiredAccuracy(.medium, beacons: false),
+            .desiredAccuracy(.low, beacons: false),
+            .desiredAccuracy(.medium, beacons: true),
+        ]
+        for (index, form) in forms.enumerated() {
+            try XCTContext.runActivity(named: "trackOnce \(form)") { _ in
+                // The launch above ran the first form, and the prompt answer it kept applies to each relaunch.
+                if index > 0 { try relaunch(host, form: form) }
+                let result = try trackOnceResult(of: host)
+                assertForegroundSuccess(result)
+                XCTAssertEqual(result.locationAuthorization, "authorizedWhenInUse")
+            }
+        }
     }
 
     // @TestmoId:1774

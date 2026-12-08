@@ -69,7 +69,7 @@ What the tracking tests rely on:
 
 - Tracking sends `BACKGROUND_LOCATION` with `foreground: true` while the host is open.
 - `startTracking` sends no track at once. Under While Using with `continuous`, the first track comes on the first timer tick of the interval in use, and the next one a tick later. That interval is 10 s with `custom` and 30 s with `preset`. A failed location fix costs a whole tick, so the tests allow extra ticks for it.
-- `resumeTracking` is the scenario `relaunch` starts after it terminates the host. It keeps the settings and regions the earlier run left, fails unless the persisted user ID is `RADAR_E2E_USER_ID`, and never calls `startTracking`. The SDK starts tracking again from its stored settings. `relaunch` doesn't reset the permission or set the device location.
+- `resumeTracking` is the scenario `relaunch(_:)` starts after it terminates the host. It keeps the settings and regions the earlier run left, fails unless the persisted user ID is `RADAR_E2E_USER_ID`, and never calls `startTracking`. The SDK starts tracking again from its stored settings. `relaunch(_:)` doesn't reset the permission or set the device location.
 - Every other launch wipes the host's stored settings and stops monitoring every region the app still has, then waits until none is listed. Regions outlive the process, so without this a tracking test's regions would reach the next test's region checks.
 - A fresh tracking launch calls `startTracking` only once the SDK has stored its config, because the config selects the location manager `startTracking` uses.
 
@@ -171,13 +171,13 @@ Set the production secret on the `production` environment only. Restrict that en
 
 Each CI run reports its results to the Native SDKs project in Testmo, after failed or cancelled tests too. `.github/scripts/report-e2e-to-testmo.sh start` creates one automation run with source `radar-sdk-ios-e2e` and the **iOS SDK** configuration just before the tests start, so its time covers the test run. `finish` adds the results, links the Actions run and, on BrowserStack runs, the BrowserStack build, and completes the run. If Testmo is down at the start, the tests still run, unreported. Each device is a thread, with its name in the **Device** field. BrowserStack doesn't return failure messages, so a failed test links to its BrowserStack session.
 
-The script then runs `testmo-link`, which links each test to the repository case named in the `@TestmoId:<case id>` comment above it (`.github/testmo-linking.yml`). When you add a test that covers a case, add that comment. A test with no comment still reports, unlinked.
+The script then runs `testmo-link`, which links each test to the repository case named in the `@TestmoId:<case id>` comment above it (`.github/testmo-linking.yml`). When you add a test that covers a case, add that comment. A test that covers several cases stacks one `@TestmoId` comment per case, consecutively, directly above the `func`, as `testTrackOnceWithEachAccuracyAfterAllowWhileUsing` does. A test with no comment still reports, unlinked.
 
 It reads a Testmo API token from the `TESTMO_API_KEY` repository secret.
 
 ## Add a test
 
-A new `trackOnce` permutation is one test in `RadarTrackOncePermissionUITests`: call `run(.trackOnce, request:answers:form:)`, then `assertForegroundSuccess`. Pass `source:` when the form reports a source other than `FOREGROUND_LOCATION`, as `trackOnce(location:)` does. `testTrackOnceWithLowAccuracy` shows the pattern.
+A new `trackOnce` form that needs only Allow While Using is one more entry in `testTrackOnceWithEachAccuracyAfterAllowWhileUsing`. That test answers the prompt once, then calls `relaunch(_:form:)` for each form, each in its own `XCTContext.runActivity(named:)` so a failure names the form. A permutation with a different prompt answer is its own test in `RadarTrackOncePermissionUITests`: call `run(.trackOnce, request:answers:form:)`, then `assertForegroundSuccess`. Pass `source:` when the form reports a source other than `FOREGROUND_LOCATION`, as `trackOnce(location:)` does. `testTrackOnceAfterAllowOnce` shows the pattern.
 
 The UI test passes the form to the host as JSON in `RADAR_E2E_TRACK_ONCE_FORM`. When the variable is absent, the host runs `trackOnce()`.
 
