@@ -51,7 +51,7 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
     private static let intervals: RadarE2ETrackingIntervals = ProcessInfo.processInfo.environment["RADAR_E2E_TRACKING_OPTIONS"] == "preset" ? .preset : .custom
     private static let continuousForm = RadarE2ETrackingForm(preset: .continuous, script: .keepTracking, intervals: intervals)
     private static let responsiveForm = RadarE2ETrackingForm(preset: .responsive, script: .keepTracking, intervals: intervals)
-    /// A bubble that a later fix replaces is listed twice, or not at all, for a moment. Check the set once this long has passed since the first one, and only in a snapshot that lists exactly one.
+    /// A bubble that a later fix replaces is listed twice, or not at all, for a moment.
     private static let bubbleSettleWindow: TimeInterval = 10
     /// A track queued before `stopTracking` logs its request once the one ahead of it releases the API semaphore, after that response and the SDK's 1 s pause.
     private static let stopSettleWindow: TimeInterval = 3
@@ -197,7 +197,6 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
         let snapshot = try XCTUnwrap(
             try result(of: host, within: settleTimeout) { ($0.elapsed ?? 0) >= settledAt && $0.bubbleRegions.count == 1 },
             "No snapshot with one bubble geofence came \(Self.bubbleSettleWindow) s after the first one, within \(settleTimeout) s.")
-        XCTAssertEqual(snapshot.bubbleRegions.count, 1)
         let bubble = try XCTUnwrap(snapshot.bubbleRegions.first)
         XCTAssertEqual(bubble.radius, 100)
         let center = CLLocation(latitude: try XCTUnwrap(bubble.latitude), longitude: try XCTUnwrap(bubble.longitude))
