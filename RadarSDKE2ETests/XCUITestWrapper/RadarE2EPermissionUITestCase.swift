@@ -30,7 +30,19 @@ class RadarE2EPermissionUITestCase: XCTestCase {
 
     /// Like `run(_:request:answers:form:)`, but sets the host's form variable to `formJSON` as is, or leaves it unset when `nil`. Use it to launch the host with a form it can't decode.
     func run(_ scenario: RadarE2EScenario, request: RadarE2EPermissionRequest, answers: [PromptAnswer], formJSON: String?) throws -> RadarE2EResult {
-        let environment = ProcessInfo.processInfo.environment
+        let environment = formJSON.map { [RadarE2EEnvironment.trackOnceForm: $0] } ?? [:]
+        let host = try launch(scenario, request: request, answers: answers, environment: environment)
+        let reported = try result(of: host, within: Self.resultTimeout) { _ in true }
+        return try XCTUnwrap(reported, "The host did not report a result.")
+    }
+
+    /// Resets the host's location permission, launches it with `environment` added to the variables it reads, and answers each prompt in order.
+    /// A key in `environment` never replaces the scenario, permission request, base URL or key.
+    /// The host is terminated when the test ends.
+    func launch(
+        _ scenario: RadarE2EScenario, request: RadarE2EPermissionRequest, answers: [PromptAnswer], environment: [String: String] = [:]
+    ) throws -> XCUIApplication {
+        let processEnvironment = ProcessInfo.processInfo.environment
         let host = XCUIApplication(bundleIdentifier: "io.radar.RadarE2ETestHost")
         host.resetAuthorizationStatus(for: .location)
         // On BrowserStack a low-accuracy trackOnce got a real fix with about 5 km accuracy, or none, so set the fixture as the device location.
@@ -40,11 +52,12 @@ class RadarE2EPermissionUITestCase: XCTestCase {
         host.launchEnvironment = [
             RadarE2EEnvironment.scenario: scenario.rawValue,
             RadarE2EEnvironment.permissionRequest: request.rawValue,
-            "RADAR_E2E_BASE_URL": try XCTUnwrap(environment["RADAR_E2E_BASE_URL"], "Set RADAR_E2E_BASE_URL."),
-            "RADAR_E2E_PUBLISHABLE_KEY": try XCTUnwrap(environment["RADAR_E2E_PUBLISHABLE_KEY"], "Set RADAR_E2E_PUBLISHABLE_KEY."),
-        ]
-        host.launchEnvironment[RadarE2EEnvironment.trackOnceForm] = formJSON
+            RadarE2EEnvironment.userID: "ios-e2e-" + UUID().uuidString,
+            "RADAR_E2E_BASE_URL": try XCTUnwrap(processEnvironment["RADAR_E2E_BASE_URL"], "Set RADAR_E2E_BASE_URL."),
+            "RADAR_E2E_PUBLISHABLE_KEY": try XCTUnwrap(processEnvironment["RADAR_E2E_PUBLISHABLE_KEY"], "Set RADAR_E2E_PUBLISHABLE_KEY."),
+        ].merging(environment) { current, _ in current }
         host.launch()
+        addTeardownBlock { @MainActor in host.terminate() }
 
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         for answer in answers {
@@ -52,12 +65,47 @@ class RadarE2EPermissionUITestCase: XCTestCase {
             XCTAssertTrue(button.waitForExistence(timeout: Self.promptTimeout), "The location prompt never offered \(answer).")
             button.tap()
         }
+        return host
+    }
 
+    /// Terminates the host and launches it again with `resumeTracking`. It neither resets the permission nor sets the device location.
+    func relaunch(_ host: XCUIApplication) {
+        host.terminate()
+        host.launchEnvironment[RadarE2EEnvironment.scenario] = RadarE2EScenario.resumeTracking.rawValue
+        host.launchEnvironment[RadarE2EEnvironment.permissionRequest] = RadarE2EPermissionRequest.noRequest.rawValue
+        host.launch()
+    }
+
+    /// Polls the host's result until `condition` holds, and returns that result. Returns nil when `timeout` passes first.
+    /// A scenario that finishes publishes one result, so the first one decoded is the final one. A tracking scenario publishes about once a second.
+    /// Throws when the host publishes a failure before the condition holds, because it can then never hold.
+    /// Wait for something that happens, never for something that doesn't: a host that stopped publishing would pass that wait.
+    func result(
+        of host: XCUIApplication, within timeout: TimeInterval, where condition: @escaping @Sendable (RadarE2EResult) -> Bool
+    ) throws -> RadarE2EResult? {
         let label = host.staticTexts["radar-e2e-result"]
-        let done = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "Done"), object: label)
-        XCTAssertEqual(XCTWaiter.wait(for: [done], timeout: Self.resultTimeout), .completed, "The host did not report a result.")
-        let json = try XCTUnwrap(label.value as? String, "The host reported no result value.")
-        return try JSONDecoder().decode(RadarE2EResult.self, from: Data(json.utf8))
+        let matches = XCTNSPredicateExpectation(
+            predicate: NSPredicate { element, _ in Self.decodedResult(of: element).map { condition($0) || $0.failure != nil } ?? false }, object: label)
+        switch XCTWaiter.wait(for: [matches], timeout: timeout) {
+        case .completed: break
+        case .timedOut: return nil
+        case let outcome: throw WaitError(errorDescription: "The wait for the host's result ended early: \(outcome).")
+        }
+        let latest = try XCTUnwrap(Self.decodedResult(of: label), "The host reported no result value.")
+        if let failure = latest.failure, !condition(latest) {
+            throw WaitError(errorDescription: "The host reported a failure: \(failure)")
+        }
+        return latest
+    }
+
+    private struct WaitError: LocalizedError {
+        let errorDescription: String?
+    }
+
+    /// Nonisolated because XCTest evaluates the predicate outside the main actor.
+    private nonisolated static func decodedResult(of element: Any?) -> RadarE2EResult? {
+        guard let json = (element as? NSObject)?.value(forKey: "value") as? String else { return nil }
+        return try? JSONDecoder().decode(RadarE2EResult.self, from: Data(json.utf8))
     }
 
     /// Fails unless `trackOnce` succeeded and the host's request, response and callback checks all passed. `source` is the location source the form must report.
