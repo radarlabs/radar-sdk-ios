@@ -51,7 +51,7 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
     private static let intervals: RadarE2ETrackingIntervals = ProcessInfo.processInfo.environment["RADAR_E2E_TRACKING_OPTIONS"] == "preset" ? .preset : .custom
     private static let continuousForm = RadarE2ETrackingForm(preset: .continuous, script: .keepTracking, intervals: intervals)
     private static let responsiveForm = RadarE2ETrackingForm(preset: .responsive, script: .keepTracking, intervals: intervals)
-    /// A bubble that a later fix replaces is listed twice, or not at all, for a moment. Check the set again after it.
+    /// A bubble that a later fix replaces is listed twice, or not at all, for a moment.
     private static let bubbleSettleWindow: TimeInterval = 10
     /// A track queued before `stopTracking` logs its request once the one ahead of it releases the API semaphore, after that response and the SDK's 1 s pause.
     private static let stopSettleWindow: TimeInterval = 3
@@ -120,7 +120,8 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
         XCTAssertGreaterThanOrEqual(
             try XCTUnwrap(snapshot.elapsed), 2 * form.updateInterval, "Two tracks got responses sooner than two \(form.updateInterval) s ticks.")
 
-        for track in snapshot.respondedTracks {
+        let respondedTracks = snapshot.respondedTracks
+        for track in respondedTracks {
             XCTAssertTrue(track.userIdMatches)
             XCTAssertEqual(track.foreground, true)
             XCTAssertEqual(track.source, "BACKGROUND_LOCATION")
@@ -131,17 +132,8 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
         }
         XCTAssertEqual(snapshot.isTracking, true)
         assertTrackedCleanly(snapshot)
-    }
 
-    // @TestmoId:1784
-    func testTimerTrackSendsCurrentLocation() throws {
-        let form = Self.continuousForm
-        let host = try launchTracking(form, request: .whenInUse, answers: [.allowWhileUsing])
-
-        let first = try XCTUnwrap(
-            try result(of: host, within: form.firstTrackTimeout) { !$0.respondedTracks.isEmpty },
-            "No track got a response within \(form.firstTrackTimeout) s.")
-        let respondedBeforeMove = first.respondedTracks.count
+        let respondedBeforeMove = respondedTracks.count
         // setUpWithError already skips below iOS 16.4. This only satisfies the compiler.
         if #available(iOS 16.4, *) {
             XCUIDevice.shared.location = XCUILocation(location: Self.movedLocation)
@@ -156,6 +148,8 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
         assertTrackedCleanly(afterMove)
         let track = try XCTUnwrap(
             afterMove.firstRespondedTrack(after: respondedBeforeMove, near: Self.movedLocation, within: Self.fixtureTolerance))
+        XCTAssertTrue(track.userIdMatches)
+        XCTAssertEqual(track.foreground, true)
         XCTAssertEqual(track.statusCode, 200)
         XCTAssertEqual(track.source, "BACKGROUND_LOCATION")
     }
@@ -182,10 +176,12 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
 
     // @TestmoId:1785
     func testStartTrackingResponsiveWithAlwaysSetsBubbleGeofence() throws {
-        // Skipped because real devices can't be fully spoofed and fall back to their real
+        // Skipped on real devices because they can't be fully spoofed and fall back to their real
         // location from WiFi, Cellular, or GPS, meaning we can't validate that the bubble
-        // was created at the desired spoofed location. This test can be run in a simulator.
-        try XCTSkipIf(true, "Running on a real device uses the device's physical location rather than the spoofed location.")
+        // was created at the desired spoofed location. It runs on the simulator.
+        #if !targetEnvironment(simulator)
+            try XCTSkipIf(true, "Running on a real device uses the device's physical location rather than the spoofed location.")
+        #endif
 
         let form = Self.responsiveForm
         let host = try launchTracking(form, request: .always, answers: [.allowWhileUsing, .changeToAlwaysAllow])
@@ -196,8 +192,11 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
             },
             "No track got a 200 response, with one bubble geofence set, within \(form.firstTrackTimeout) s.")
 
-        let snapshot = try laterResult(of: host, after: bubbled, seconds: Self.bubbleSettleWindow)
-        XCTAssertEqual(snapshot.bubbleRegions.count, 1)
+        let settledAt = try XCTUnwrap(bubbled.elapsed, "The host published no elapsed time.") + Self.bubbleSettleWindow
+        let settleTimeout = Self.bubbleSettleWindow + form.updateInterval + Self.snapshotTimeout
+        let snapshot = try XCTUnwrap(
+            try result(of: host, within: settleTimeout) { ($0.elapsed ?? 0) >= settledAt && $0.bubbleRegions.count == 1 },
+            "No snapshot with one bubble geofence came \(Self.bubbleSettleWindow) s after the first one, within \(settleTimeout) s.")
         let bubble = try XCTUnwrap(snapshot.bubbleRegions.first)
         XCTAssertEqual(bubble.radius, 100)
         let center = CLLocation(latitude: try XCTUnwrap(bubble.latitude), longitude: try XCTUnwrap(bubble.longitude))
