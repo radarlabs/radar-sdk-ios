@@ -124,49 +124,37 @@ extension RadarSerializedTests {
             #expect(appGroupDefaults.string(forKey: "radar-appGroup") == "test.app.group")
         }
 
-        @Test("RadarSdkConfiguration turns on the Swift location manager when no key is sent")
-        func sdkConfigurationUsesSwiftLocationManagerByDefault() {
-            #expect(RadarSdkConfiguration(dict: nil).disableSwiftLocationManager == false)
-            #expect(RadarSdkConfiguration(dict: [:]).disableSwiftLocationManager == false)
+        @Test("RadarSdkConfiguration handles useSwiftLocationManagerV2")
+        func sdkConfigurationHandlesUseSwiftLocationManager() {
+            let defaultConfiguration = RadarSdkConfiguration(dict: nil)
+            let enabledConfiguration = RadarSdkConfiguration(dict: [
+                "useSwiftLocationManagerV2": true
+            ])
+
+            #expect(defaultConfiguration.useSwiftLocationManagerV2 == false)
+            #expect(enabledConfiguration.useSwiftLocationManagerV2 == true)
+            #expect(enabledConfiguration.dictionaryValue()["useSwiftLocationManagerV2"] as? Bool == true)
         }
 
-        @Test("RadarSdkConfiguration turns off the Swift location manager when disableSwiftLocationManager is true")
-        func sdkConfigurationDisableSwiftLocationManager() {
-            let disabled = RadarSdkConfiguration(dict: ["disableSwiftLocationManager": true])
-            let notDisabled = RadarSdkConfiguration(dict: ["disableSwiftLocationManager": false])
+        @Test("RadarSdkConfiguration ignores the old useSwiftLocationManager key")
+        func sdkConfigurationIgnoresOldUseSwiftLocationManagerKey() {
+            let configuration = RadarSdkConfiguration(dict: ["useSwiftLocationManager": true])
 
-            #expect(disabled.disableSwiftLocationManager == true)
-            #expect(notDisabled.disableSwiftLocationManager == false)
+            #expect(configuration.useSwiftLocationManagerV2 == false)
         }
 
-        @Test("RadarSdkConfiguration keeps disableSwiftLocationManager through dictionaryValue", arguments: [true, false])
-        func sdkConfigurationRoundTripsDisableSwiftLocationManager(disable: Bool) {
-            let configuration = RadarSdkConfiguration(dict: ["disableSwiftLocationManager": disable])
-            let roundTripped = RadarSdkConfiguration(dict: configuration.dictionaryValue())
-
-            #expect(roundTripped.disableSwiftLocationManager == disable)
-        }
-
-        @Test("RadarSdkConfiguration built without a dictionary writes disableSwiftLocationManager")
-        func sdkConfigurationWithoutDictWritesDisableSwiftLocationManager() {
-            let dictionary = RadarSdkConfiguration(dict: nil).dictionaryValue()
-
-            #expect(dictionary["disableSwiftLocationManager"] as? Bool == false)
-            #expect(RadarSdkConfiguration(dict: dictionary).disableSwiftLocationManager == false)
-        }
-
-        @Test("RadarSettings persists sdkConfiguration disableSwiftLocationManager", arguments: [true, false])
-        func radarSettingsPersistsSdkConfigurationDisableSwiftLocationManager(disable: Bool) {
+        @Test("RadarSettings persists sdkConfiguration useSwiftLocationManagerV2")
+        func radarSettingsPersistsSdkConfigurationUseSwiftLocationManager() {
             clearSdkConfiguration()
             defer {
                 clearSdkConfiguration()
             }
 
             RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: [
-                "disableSwiftLocationManager": disable
+                "useSwiftLocationManagerV2": true
             ])
 
-            #expect(RadarSettings.sdkConfiguration?.disableSwiftLocationManager == disable)
+            #expect(RadarSettings.sdkConfiguration?.useSwiftLocationManagerV2 == true)
         }
     }
 }

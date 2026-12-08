@@ -299,7 +299,7 @@ extension RadarE2ESDK {
             status: failureStatuses.first.map(Radar.stringForStatus) ?? "SUCCESS", userIdMatches: tracks.allSatisfy(\.userIdMatches), foreground: nil, source: nil, trackRequestCount: tracks.count,
             failure: ranWithOtherOptions ? "Tracking used options other than the requested preset: the project returned remote tracking options." : nil,
             isTracking: isTracking, tracks: tracks, regions: monitoredRegions(),
-            elapsed: ProcessInfo.processInfo.systemUptime - startedAt, useSwiftLocationManager: RadarSettings.sdkConfiguration?.useSwiftLocationManager,
+            elapsed: ProcessInfo.processInfo.systemUptime - startedAt, useSwiftLocationManager: RadarSettings.sdkConfiguration?.useSwiftLocationManagerV2,
             stoppedWith: stoppedWith, failures: failureStatuses.map(Radar.stringForStatus))
     }
 

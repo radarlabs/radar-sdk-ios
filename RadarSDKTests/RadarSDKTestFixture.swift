@@ -74,7 +74,6 @@ struct RadarSDKTestFixture {
         locationManager.lowPowerLocationManager = locationManagerMock
         locationManagerMock.delegate = locationManager
         locationManager.permissionsHelper = permissionsHelperMock
-        RadarLocationManagerSwift.permissionsHelper = permissionsHelperMock
 
         RadarReplayBuffer.sharedInstance.clearBuffer()
         RadarReplayBuffer.sharedInstance.cancelBatchTimer()

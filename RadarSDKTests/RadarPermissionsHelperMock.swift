@@ -26,12 +26,3 @@ final class RadarPermissionsHelperMock: RadarPermissionsHelper {
         mockLocationAccuracyAuthorization
     }
 }
-
-// The Swift location manager reads `RadarLocationManagerSwift.permissionsHelper`, not the Objective-C
-// manager's helper. Test fixtures set both to the same mock, so the Swift path (the default) and the
-// Objective-C path see the same status. Tests set the mock on the main actor before the SDK reads it.
-extension RadarPermissionsHelperMock: RadarPermissionsHelping, @unchecked Sendable {
-    func isRangingAvailable() -> Bool {
-        CLLocationManager.isRangingAvailable()
-    }
-}

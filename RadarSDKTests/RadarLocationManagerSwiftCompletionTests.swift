@@ -172,11 +172,11 @@ extension RadarSerializedTests {
 
         // MARK: - Objective-C dispatch
 
-        @Test("the Objective-C completion methods dispatch to Swift only when the Swift location manager is on", arguments: [true, false])
-        func objcCompletionMethodsDispatchByFlag(useSwift: Bool) throws {
+        @Test("the Objective-C completion methods dispatch to Swift only when useSwiftLocationManagerV2 is on", arguments: [true, false])
+        func objcCompletionMethodsDispatchByFlag(useSwiftLocationManagerV2: Bool) throws {
             RadarLocationManagerSwiftTestHelpers.clearState()
             defer { RadarLocationManagerSwiftTestHelpers.clearState() }
-            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["disableSwiftLocationManager": !useSwift])
+            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["useSwiftLocationManagerV2": useSwiftLocationManagerV2])
 
             try RadarLocationManagerSwiftTestHelpers.withRecordingCompletionStore { completions in
                 let manager = RadarLocationManager.sharedInstance()
@@ -198,18 +198,18 @@ extension RadarSerializedTests {
                 let countBefore = count(manager, countSelector)
                 add(manager, addSelector, block)
 
-                #expect(completions.addCallCount == (useSwift ? 1 : 0))
+                #expect(completions.addCallCount == (useSwiftLocationManagerV2 ? 1 : 0))
                 #expect(count(manager, countSelector) == countBefore + 1)
 
                 call(manager, callSelector, .success, nil)
 
                 #expect(statuses == [.success])
-                #expect(completions.statuses == (useSwift ? [.success] : []))
+                #expect(completions.statuses == (useSwiftLocationManagerV2 ? [.success] : []))
                 #expect(count(manager, countSelector) == 0)
             }
         }
 
-        @Test("after the Swift location manager turns on, an Objective-C timeout calls only the Objective-C store")
+        @Test("after useSwiftLocationManagerV2 turns on, an Objective-C timeout calls only the Objective-C store")
         func objcTimeoutAfterFlagChangeCallsOnlyObjCStore() throws {
             RadarLocationManagerSwiftTestHelpers.clearState()
             defer { RadarLocationManagerSwiftTestHelpers.clearState() }
@@ -228,10 +228,10 @@ extension RadarSerializedTests {
                 manager.perform(timeoutSelector, with: nil)
 
                 var objcStatuses: [RadarStatus] = []
-                RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["disableSwiftLocationManager": true])
+                RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["useSwiftLocationManagerV2": false])
                 add(manager, addSelector, { status, _, _ in objcStatuses.append(status) })
 
-                RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["disableSwiftLocationManager": false])
+                RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["useSwiftLocationManagerV2": true])
                 RadarLocationManagerSwift.addCompletionHandler { _, _, _ in }
                 #expect(count(manager, countSelector) == 2)
 

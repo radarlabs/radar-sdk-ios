@@ -291,7 +291,7 @@ extension RadarSerializedTests {
     actor UpdateTrackingRoutingTests {
 
         @Test("Public updateTracking reaches the same end state with the flag on or off", arguments: [true, false])
-        func publicUpdateTrackingReachesSameEndState(useSwift: Bool) async {
+        func publicUpdateTrackingReachesSameEndState(useSwiftLocationManagerV2: Bool) async {
             RadarLocationManagerSwiftTestHelpers.clearState()
             let manager = RadarLocationManager.sharedInstance()
             let originalLocationManager = manager.locationManager
@@ -302,7 +302,7 @@ extension RadarSerializedTests {
                 RadarLocationManagerSwiftTestHelpers.clearState()
             }
 
-            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["disableSwiftLocationManager": !useSwift])
+            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["useSwiftLocationManagerV2": useSwiftLocationManagerV2])
             RadarSettings.tracking = true
             RadarSettings.trackingOptions = trackingOptions { $0.stopTrackingAfter = Date(timeIntervalSinceNow: -60) }
             manager.locationManager = locationManager
@@ -316,7 +316,7 @@ extension RadarSerializedTests {
             #expect(locationManager.stopMonitoringSLCCallCount == 1)
         }
 
-        @Test("Public updateTracking routes to the Swift twin when the Swift location manager is on")
+        @Test("Public updateTracking routes to the Swift twin when useSwiftLocationManagerV2 is enabled")
         func publicUpdateTrackingRoutesToSwiftTwin() async {
             let manager = RadarLocationManager.sharedInstance()
             let originalLocationManager = manager.locationManager
@@ -347,7 +347,7 @@ extension RadarSerializedTests {
 
             RadarLocationManagerSwiftTestHelpers.clearState()
             defer { RadarLocationManagerSwiftTestHelpers.clearState() }
-            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["disableSwiftLocationManager": false])
+            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["useSwiftLocationManagerV2": true])
             RadarSettings.tracking = true
             RadarSettings.trackingOptions = trackingOptions {
                 $0.desiredMovingUpdateInterval = 0

@@ -12,7 +12,7 @@ import Testing
 @testable import RadarSDK
 
 // Covers `startUpdates:blueBar:` in RadarLocationManager.m, the body that runs while
-// the Swift location manager is off. The Swift twin in RadarLocationManager+Swift.swift is
+// `useSwiftLocationManagerV2` is off. The Swift twin in RadarLocationManager+Swift.swift is
 // covered by RadarLocationManagerSwiftLifecycleTests.
 
 private func invokeStartUpdates(on manager: RadarLocationManager, interval: Int32, blueBar: Bool) {
@@ -58,7 +58,7 @@ extension RadarSerializedTests {
                 RadarLocationManagerSwiftTestHelpers.clearState()
             }
 
-            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["disableSwiftLocationManager": true])
+            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["useSwiftLocationManagerV2": false])
             manager.setValue(false, forKey: "started")
             manager.setValue(false, forKey: "startedContinuousUpdates")
             manager.locationManager = locationManager
