@@ -31,14 +31,33 @@ fail() {
 
 : "${RUNNER:?}" "${GITHUB_OUTPUT:?}" "${GITHUB_STEP_SUMMARY:?}"
 
-# shortcut: sees only direct "[final] class X: RadarE2EPermissionUITestCase" subclasses, each closed by a
-# column-0 "}", and their "func test…", upgrade if tests move.
+# shortcut: sees only direct "[final] class X: RadarE2EPermissionUITestCase" subclasses, their extensions and their
+# one-line "[attributes] func test…" (types end at a column-0 "}"); any other *Tests type fails, upgrade if tests move.
 IDS=$(awk '
-  FNR == 1 || /^\}/ { class = "" }
-  /^[ \t]*(final )?class [A-Za-z0-9_]+: RadarE2EPermissionUITestCase[ \t]*\{/ {
-    class = $0; sub(/^[ \t]*(final )?class /, "", class); sub(/:.*/, "", class); next
+  FNR == 1 || /^\}/ { type = "" }
+  /^[A-Za-z@]/ {
+    for (i = 1; i < NF; i++) if ($i ~ /^(class|struct|enum|actor|extension)$/) {
+      type = $(i + 1); sub(/[:<{].*/, "", type); break
+    }
   }
-  class != "" && /^[ \t]*func test[A-Za-z0-9_]*\(/ { name = $2; sub(/\(.*/, "", name); print class "/" name }
+  /^[ \t]*(final )?class [A-Za-z0-9_]+: RadarE2EPermissionUITestCase[ \t]*\{/ {
+    type = $0; sub(/^[ \t]*(final )?class /, "", type); sub(/:.*/, "", type); scanned[type] = 1; next
+  }
+  /^[ \t]*((@[A-Za-z]+(\([^)]*\))?|override|final|public|internal|open|nonisolated)[ \t]+)*func test[A-Za-z0-9_]*\(/ {
+    match($0, /func test[A-Za-z0-9_]*\(/)
+    n++; owner[n] = type; name[n] = substr($0, RSTART + 5, RLENGTH - 6); file[n] = FILENAME; sub(/.*\//, "", file[n])
+  }
+  END {
+    for (i = 1; i <= n; i++) {
+      if (owner[i] in scanned) print owner[i] "/" name[i]
+      else if (owner[i] ~ /Tests$/) {
+        print "::error::" file[i] ": " owner[i] "/" name[i] " is not in a direct RadarE2EPermissionUITestCase subclass" \
+          " or its extension, so the resolver cannot attribute it" > "/dev/stderr"
+        failed = 1
+      }
+    }
+    exit failed
+  }
 ' "$(dirname "$0")"/../../RadarSDKE2ETests/XCUITestWrapper/*.swift)
 
 # One value only, so a stray second one can't slip past the checks below.
