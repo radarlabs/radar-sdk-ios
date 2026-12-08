@@ -26,15 +26,15 @@ extension RadarSerializedTests {
         @MainActor
         func expectedAddressIncludedInTrackRequest() async throws {
             let manager = try #require(ObjCVerificationManager.shared)
-            let originalFactory = manager.instance.value(forKey: "trackVerifiedPayloadFactory")
-            defer { manager.instance.setValue(originalFactory, forKey: "trackVerifiedPayloadFactory") }
+            let originalFactory = manager.instance.value(forKey: "requestPreparerFactory")
+            defer { manager.instance.setValue(originalFactory, forKey: "requestPreparerFactory") }
             let prepared = MockPreparedFraudPayloadInstance(result: ["payload": MockFraudEnvelope.payload])
             let instance = MockCollectingFraudInstance(result: ["preparedPayload": prepared])
             let fraudSDK = try #require(RadarSDKFraud(instance: instance))
             let factory: @convention(block) ([String: Any]) -> NSObject = { options in
                 RadarTrackVerifiedRequestPreparer(fraudSDK: fraudSDK, options: options)
             }
-            manager.instance.setValue(factory as AnyObject, forKey: "trackVerifiedPayloadFactory")
+            manager.instance.setValue(factory as AnyObject, forKey: "requestPreparerFactory")
 
             Radar.setExpectedAddress("111 5th Ave, NY")
             defer { Radar.setExpectedAddress(nil) }

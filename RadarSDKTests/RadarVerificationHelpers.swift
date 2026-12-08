@@ -6,6 +6,7 @@
 //  Copyright © 2026 Radar Labs, Inc. All rights reserved.
 //
 
+import CoreLocation
 import Foundation
 import Network
 import Testing
@@ -27,6 +28,45 @@ final class StubRadarVerificationManagerHost: NSObject, RadarVerificationManager
     var expectedCountryCode: String?
     var expectedStateCode: String?
     var swiftInstance: RadarSDK.RadarVerificationManager?
+
+    // trackVerified members. The tests that use this stub don't call trackVerified.
+    var expectedAddress: String?
+    var stepUpLink: RadarStepUpLink?
+    var requestPreparerFactory: (([String: Any]) -> RadarTrackVerifiedRequestPreparer)?
+    func readForegroundOnMainThread() -> Bool { false }
+    func didFail(status: RadarStatus) {}
+    func canGetLocationWithoutPrompt() -> Bool { false }
+    func getLocation(
+        desiredAccuracy: RadarTrackingOptionsDesiredAccuracy,
+        completionHandler: @escaping (RadarStatus, CLLocation?, Bool) -> Void
+    ) {
+        completionHandler(.errorLocation, nil, false)
+    }
+    func updateTrackingFromMeta(_ meta: RadarSDK.RadarMeta?) {}
+    func getVerifiedConfig(
+        useSecondaryVerifiedHost: Bool,
+        traceSpan: RadarTraceSpan,
+        completionHandler: @escaping (RadarStatus, RadarSDK.RadarConfig?) -> Void
+    ) {
+        completionHandler(.errorNetwork, nil)
+    }
+    func searchBeacons(
+        near location: CLLocation,
+        traceSpan: RadarTraceSpan,
+        completionHandler: @escaping (RadarStatus, [RadarBeacon]?, [String]?) -> Void
+    ) {
+        completionHandler(.errorNetwork, nil, nil)
+    }
+    func sendVerifiedTrack(  // swiftlint:disable:this function_parameter_count
+        location: CLLocation?,
+        beacons: [RadarBeacon]?,
+        foreground: Bool,
+        verifiedContext: RadarVerifiedContext,
+        traceSpan: RadarTraceSpan,
+        completionHandler: @escaping (RadarStatus, RadarSDK.RadarConfig?, RadarVerifiedLocationToken?) -> Void
+    ) {
+        completionHandler(.errorNetwork, nil, nil)
+    }
 }
 
 /// The Objective-C `RadarVerificationManager`, reached through the runtime.
@@ -170,7 +210,7 @@ enum RadarVerificationManagerSwiftTestHelpers {
             apiClient: RadarAPIClient.shared,
             fraudSDK: RadarSDKFraud.shared,
             locationManagerHost: nil as RadarLocationManagerSwiftHost?,
-            verificationmanagerHost: host
+            verificationManagerHost: host
         )
     }
 

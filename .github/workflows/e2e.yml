@@ -1,9 +1,12 @@
 name: E2E tests
 
-# Runs the E2E suite on BrowserStack real devices, one per supported iOS version. It is not a
-# required check, so it never blocks merging. On PRs it runs only with the `run-e2e` label; on
-# master it runs after the merge queue merges, not inside the queue. Both run against staging. A
-# manual run can pick production, a radarlabs/server PR's preview API, or the CI simulator.
+# Mirrors resolve-e2e-selection.sh's partial rule; empty keeps GitHub's default title.
+run-name: >-
+  ${{ github.event_name == 'workflow_dispatch' && (inputs.tests != '' || !inputs.ios_15 || !inputs.ios_16 ||
+  !inputs.ios_17 || !inputs.ios_18 || !inputs.ios_26 || !inputs.ios_27) && 'E2E tests [partial]' || '' }}
+
+# Runs the E2E suite on BrowserStack devices, one per supported iOS version. Not a required check.
+# PRs run it with the `run-e2e` label, master after the merge queue merges, both against staging.
 on:
   pull_request:
     types: [opened, reopened, labeled, synchronize]
@@ -25,6 +28,39 @@ on:
         type: choice
         options: [browserstack, simulator]
         default: browserstack
+      ios_15:
+        description: iOS 15 (iPhone 13)
+        type: boolean
+        default: true
+      ios_16:
+        description: iOS 16 (iPhone 14)
+        type: boolean
+        default: true
+      ios_17:
+        description: iOS 17 (iPhone 15)
+        type: boolean
+        default: true
+      ios_18:
+        description: iOS 18 (iPhone 16)
+        type: boolean
+        default: true
+      ios_26:
+        description: iOS 26 (iPhone 17 Pro)
+        type: boolean
+        default: true
+      ios_27:
+        description: iOS 27 (iPhone 18 Pro)
+        type: boolean
+        default: true
+      tests:
+        description: Comma-separated test classes or class/test ids to run. Empty runs the whole suite.
+        type: string
+        default: ''
+      tracking_options:
+        description: "custom: 10 s timer, 5 s sync; preset: the SDK presets, much slower"
+        type: choice
+        options: [custom, preset]
+        default: custom
 
 permissions:
   contents: read
@@ -50,7 +86,8 @@ jobs:
       name: ${{ inputs.target == 'production' && 'production' || 'staging' }}
       deployment: false
     runs-on: macos-15
-    timeout-minutes: 45
+    # Keep this above TIMEOUT_SECONDS in run-browserstack-e2e.sh, so the Testmo report step can still run.
+    timeout-minutes: ${{ inputs.tracking_options == 'preset' && 120 || 90 }}
     env:
       JUNIT_DIR: .build/e2e-junit
 
@@ -63,6 +100,13 @@ jobs:
           token: ${{ secrets.SUBMODULESTOKEN }}
           persist-credentials: false
 
+      - name: Resolve the selection
+        id: selection
+        env:
+          INPUTS: ${{ toJSON(inputs) }}
+          RUNNER: ${{ inputs.runner || 'browserstack' }}
+        run: .github/scripts/resolve-e2e-selection.sh
+
       # BrowserStack and Testmo share this name. BrowserStack turns '#' and parentheses into spaces.
       - name: Name the run
         env:
@@ -70,7 +114,8 @@ jobs:
           RUN_REF: ${{ github.event.pull_request.number && format('PR {0}', github.event.pull_request.number) || github.ref_name }}
           # On a PR, github.sha is the merge commit, which isn't on the branch.
           COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: echo "RUN_NAME=iOS SDK E2E ${PROD_TAG}[$RUN_REF] [${COMMIT:0:7}]" >> "$GITHUB_ENV"
+          PARTIAL_TAG: ${{ steps.selection.outputs.partial == 'true' && ' [partial]' || '' }}
+        run: echo "RUN_NAME=iOS SDK E2E ${PROD_TAG}[$RUN_REF] [${COMMIT:0:7}]${PARTIAL_TAG}" >> "$GITHUB_ENV"
 
       - name: Use Xcode 26.3
         run: sudo xcode-select -switch /Applications/Xcode_26.3.app
@@ -167,11 +212,19 @@ jobs:
         env:
           TEST_RUNNER_RADAR_E2E_BASE_URL: ${{ steps.target.outputs.base_url }}
           TEST_RUNNER_RADAR_E2E_PUBLISHABLE_KEY: ${{ secrets[steps.target.outputs.secret_name] }}
+          TEST_RUNNER_RADAR_E2E_TRACKING_OPTIONS: ${{ inputs.tracking_options || 'custom' }}
+          ONLY_TESTING: ${{ steps.selection.outputs.only_testing }}
         run: |
           set -o pipefail
+          # xcodebuild needs the test bundle in -only-testing, which BrowserStack's ids leave out.
+          ONLY_IDS=$(jq -r '.[]' <<<"$ONLY_TESTING")
+          ONLY=()
+          for id in $ONLY_IDS; do
+            ONLY+=("-only-testing:RadarSDKE2EPermissionUITests/$id")
+          done
           xcodebuild -project RadarSDK.xcodeproj -scheme RadarSDKE2EPermissionUITests \
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID" -derivedDataPath .build/e2e \
-            -parallel-testing-enabled NO test 2>&1 \
+            -parallel-testing-enabled NO "${ONLY[@]}" test 2>&1 \
             | xcpretty --report junit --output "$JUNIT_DIR/iOS 26.2 Simulator.xml"
 
       - name: Run RadarSDKE2EPermissionUITests on BrowserStack
@@ -182,7 +235,11 @@ jobs:
           BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
           RADAR_E2E_BASE_URL: ${{ steps.target.outputs.base_url }}
           RADAR_E2E_PUBLISHABLE_KEY: ${{ secrets[steps.target.outputs.secret_name] }}
+          RADAR_E2E_TRACKING_OPTIONS: ${{ inputs.tracking_options || 'custom' }}
+          TIMEOUT_SECONDS: ${{ inputs.tracking_options == 'preset' && 6300 || 4800 }}
           BUILD_NAME: ${{ env.RUN_NAME }}
+          DEVICES: ${{ steps.selection.outputs.devices }}
+          ONLY_TESTING: ${{ steps.selection.outputs.only_testing }}
         run: .github/scripts/run-browserstack-e2e.sh .build/e2e/Build/Products/Debug-iphoneos
 
       # Runs after failed or cancelled tests too, so Testmo records them and no run stays open.

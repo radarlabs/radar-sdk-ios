@@ -15,17 +15,15 @@
 #import "RadarAPIClient.h"
 #import "RadarAPIClient+Internal.h"
 #import "RadarSdkConfiguration.h"
-#import "RadarOneShotBeaconManager+Internal.h"
 #import "RadarNearbyBeaconSearch+Internal.h"
-#import "RadarContinuousBeaconManager+Internal.h"
 #import "RadarDelegateHolder.h"
 #import "RadarLocationManager.h"
 #import "RadarLogger.h"
 #import "RadarSettings.h"
 #import "RadarState.h"
 #import "RadarUtils.h"
-#import "RadarRevealRiskManager.h"
 #import "RadarTrackVerifiedRequestPreparer.h"
+#import "RadarVerifiedTrackContext+Internal.h"
 
 #include <ifaddrs.h>
 #include <arpa/inet.h>
@@ -36,6 +34,10 @@
 #import "RadarSDK-Swift.h"
 #endif
 
+// Defined in RadarVerificationManager+TrackVerified.swift. Only the Swift code uses its members.
+@class RadarStepUpLink;
+
+// Must match the protocol of the same name in RadarVerificationManager.swift.
 @protocol RadarVerificationManagerSwiftHost
 
 @property (assign, nonatomic) NSTimeInterval startedInterval;
@@ -50,8 +52,32 @@
 @property (copy, nonatomic) NSString *expectedStateCode;
 @property (weak, nonatomic) RadarVerificationManagerSwift *swiftInstance;
 
-@end
+// State and Objective-C calls that trackVerified uses. See RadarVerificationManager+TrackVerified.swift.
+@property (copy, nonatomic, readonly, nullable) NSString *expectedAddress;
+@property (strong, nonatomic, nullable) RadarStepUpLink *stepUpLink;
+@property (nonatomic, copy, readonly, nullable) RadarTrackVerifiedRequestPreparer * _Nonnull (^requestPreparerFactory)(NSDictionary<NSString *, id> *options);
+- (BOOL)readForegroundOnMainThread;
+- (void)didFailWithStatus:(RadarStatus)status;
+- (BOOL)canGetLocationWithoutPrompt;
+- (void)getLocationWithDesiredAccuracy:(RadarTrackingOptionsDesiredAccuracy)desiredAccuracy
+                     completionHandler:(void (^)(RadarStatus status, CLLocation *_Nullable location, BOOL stopped))completionHandler;
+- (void)updateTrackingFromMeta:(RadarMeta *_Nullable)meta;
+- (void)getVerifiedConfigWithSecondaryHost:(BOOL)useSecondaryVerifiedHost
+                                 traceSpan:(RadarTraceSpan *)traceSpan
+                         completionHandler:(void (^)(RadarStatus status, RadarConfig *_Nullable config))completionHandler;
+- (void)searchBeaconsNear:(CLLocation *)location
+                traceSpan:(RadarTraceSpan *)traceSpan
+        completionHandler:(void (^)(RadarStatus status, NSArray<RadarBeacon *> *_Nullable beacons,
+                                    NSArray<NSString *> *_Nullable beaconUUIDs))completionHandler;
+- (void)sendVerifiedTrackWithLocation:(CLLocation *_Nullable)location
+                              beacons:(NSArray<RadarBeacon *> *_Nullable)beacons
+                           foreground:(BOOL)foreground
+                      verifiedContext:(RadarVerifiedTrackContext *)verifiedContext
+                            traceSpan:(RadarTraceSpan *)traceSpan
+                    completionHandler:(void (^)(RadarStatus status, RadarConfig *_Nullable config,
+                                                RadarVerifiedLocationToken *_Nullable token))completionHandler;
 
+@end
 
 @interface RadarVerificationManager () <RadarVerificationManagerSwiftHost>
 
@@ -59,17 +85,9 @@
 @property (nullable, nonatomic, strong) RadarLocationManager *trackVerifiedLocationManager;
 
 // Allows tests to inject a fraud helper per instance; nil uses the installed fraud SDK.
-@property (nonatomic, copy, nullable) RadarTrackVerifiedRequestPreparer * _Nonnull (^trackVerifiedPayloadFactory)(NSDictionary<NSString *, id> *options);
+@property (nonatomic, copy, nullable) RadarTrackVerifiedRequestPreparer * _Nonnull (^requestPreparerFactory)(NSDictionary<NSString *, id> *options);
 
 @property (nonatomic, retain) nw_path_monitor_t monitor;
-
-// The IP-only check that asked for a precise check (step-up), with the values of that call. The next precise
-// trackVerified call sends previousCheckId only if it has the same user ID, reason, and transaction ID. This is kept in
-// memory only, so it does not survive an app restart.
-@property (nonatomic, copy, nullable) NSString *stepUpPreviousCheckId;
-@property (nonatomic, copy, nullable) NSString *stepUpUserId;
-@property (nonatomic, copy, nullable) NSString *stepUpReason;
-@property (nonatomic, copy, nullable) NSString *stepUpTransactionId;
 
 @end
 
@@ -87,6 +105,7 @@
 @synthesize startedInterval;
 @synthesize swiftInstance;
 @synthesize expectedCountryCode;
+@synthesize stepUpLink;
 
 
 + (instancetype)sharedInstance {
@@ -123,54 +142,33 @@
 }
 
 - (void)trackVerifiedWithBeacons:(BOOL)beacons desiredAccuracy:(RadarTrackingOptionsDesiredAccuracy)desiredAccuracy reason:(NSString *)reason transactionId:(NSString *)transactionId completionHandler:(RadarTrackVerifiedCompletionHandler)completionHandler {
-    [self trackVerifiedWithBeacons:beacons
-                   desiredAccuracy:desiredAccuracy
-                            reason:reason
-                     transactionId:transactionId
-                 verificationLevel:RadarVerificationLevelPrecise
-                        linkStepUp:NO
-                 completionHandler:completionHandler];
+    RadarTrackVerifiedOptions *options = [RadarTrackVerifiedOptions new];
+    options.beacons = beacons;
+    options.desiredAccuracy = desiredAccuracy;
+    options.reason = reason;
+    options.transactionId = transactionId;
+    options.verificationLevel = RadarVerificationLevelPrecise;
+    [self trackVerifiedWithOptions:options linkStepUp:NO completionHandler:completionHandler];
 }
 
-- (void)clearStepUpLink {
-    self.stepUpPreviousCheckId = nil;
-    self.stepUpUserId = nil;
-    self.stepUpReason = nil;
-    self.stepUpTransactionId = nil;
-}
-
-// Two nil strings are equal.
-static BOOL RadarStepUpValuesMatch(NSString *_Nullable a, NSString *_Nullable b) {
-    return a == b || [a isEqualToString:b];
-}
-
-- (NSString *_Nullable)matchingPreviousCheckIdWithReason:(NSString *)reason transactionId:(NSString *_Nullable)transactionId {
-    BOOL matches = RadarStepUpValuesMatch(self.stepUpUserId, [RadarSettings userId]) &&
-                   RadarStepUpValuesMatch(self.stepUpReason, reason) &&
-                   RadarStepUpValuesMatch(self.stepUpTransactionId, transactionId);
-    return matches ? self.stepUpPreviousCheckId : nil;
-}
-
-// The same check that RadarLocationManager makes before it fails with RadarStatusErrorPermissions.
-- (BOOL)canGetLocationWithoutPromptWithLocationManager:(RadarLocationManager *)locationManager {
-    CLAuthorizationStatus authorizationStatus = [locationManager.permissionsHelper locationAuthorizationStatus];
-    return authorizationStatus == kCLAuthorizationStatusAuthorizedWhenInUse || authorizationStatus == kCLAuthorizationStatusAuthorizedAlways;
-}
-
-- (void)trackVerifiedWithBeacons:(BOOL)beacons
-                 desiredAccuracy:(RadarTrackingOptionsDesiredAccuracy)desiredAccuracy
-                          reason:(NSString *)reason
-                   transactionId:(NSString *)transactionId
-               verificationLevel:(RadarVerificationLevel)verificationLevel
+// Implemented in RadarVerificationManager+TrackVerified.swift.
+- (void)trackVerifiedWithOptions:(RadarTrackVerifiedOptions *)options
                       linkStepUp:(BOOL)linkStepUp
                completionHandler:(RadarTrackVerifiedCompletionHandler)completionHandler {
-    if (!reason) {
-        reason = @"manual";
-    }
-    
-    BOOL lastTokenBeacons = beacons;
-    
-    // Capture foreground state on main thread before entering background thread context
+    [RadarVerificationManagerSwift trackVerifiedWithHost:self options:options linkStepUp:linkStepUp completionHandler:completionHandler];
+}
+
++ (BOOL)fraudSDKAvailable {
+    return NSClassFromString(@"RadarSDKFraud") != nil;
+}
+
+#pragma mark - RadarVerificationManagerSwiftHost
+
+- (RadarLocationManager *)locationManager {
+    return self.trackVerifiedLocationManager ?: [RadarLocationManager sharedInstance];
+}
+
+- (BOOL)readForegroundOnMainThread {
     __block BOOL foreground = NO;
     if ([NSThread isMainThread]) {
         foreground = [RadarUtilsDeprecated foreground];
@@ -179,319 +177,85 @@ static BOOL RadarStepUpValuesMatch(NSString *_Nullable a, NSString *_Nullable b)
             foreground = [RadarUtilsDeprecated foreground];
         });
     }
-    
-    // Every exit calls completionHandler on the main thread, so the wrapper ends the root on each of them. reason and
-    // transactionId can come from the app, so they're never recorded.
-    RadarTraceSpan *trace = [RadarTraceSpan startWithName:@"radar.track_verified"];
-    [trace setVerifiedRequestedLevel:verificationLevel];
-    if (verificationLevel == RadarVerificationLevelIp) {
-        // An IP-level call can run an IP-only check, where desiredAccuracy and beacons have no effect. Its span
-        // gets them only when a precise check runs.
-        [trace recordAppContextWithForeground:foreground];
-    } else {
-        [trace recordTrackWithDesiredAccuracy:desiredAccuracy beacons:beacons foreground:foreground];
-    }
-    [trace setVerifiedFailover:NO];
-    completionHandler = [trace endingTrackVerifiedHandler:completionHandler];
+    return foreground;
+}
 
-    void (^continueWithConfig)(RadarStatus, RadarConfig * _Nullable, BOOL) =
-    ^(RadarStatus status, RadarConfig * _Nullable config, BOOL useSecondaryVerifiedHost) {
-        if (status != RadarStatusSuccess || !config) {
-            [RadarUtilsDeprecated runOnMainThread:^{
-                if (status != RadarStatusSuccess) {
-                    [[RadarDelegateHolder sharedInstance] didFailWithStatus:status];
-                }
+- (void)didFailWithStatus:(RadarStatus)status {
+    [[RadarDelegateHolder sharedInstance] didFailWithStatus:status];
+}
 
-                if (completionHandler) {
-                    completionHandler(status, nil);
-                }
-            }];
+- (BOOL)canGetLocationWithoutPrompt {
+    CLAuthorizationStatus authorizationStatus = [self.locationManager.permissionsHelper locationAuthorizationStatus];
+    return authorizationStatus == kCLAuthorizationStatusAuthorizedWhenInUse || authorizationStatus == kCLAuthorizationStatusAuthorizedAlways;
+}
 
-            return;
-        }
+- (void)getLocationWithDesiredAccuracy:(RadarTrackingOptionsDesiredAccuracy)desiredAccuracy
+                     completionHandler:(void (^)(RadarStatus, CLLocation *_Nullable, BOOL))completionHandler {
+    [self.locationManager getLocationWithDesiredAccuracy:desiredAccuracy completionHandler:completionHandler];
+}
 
-        RadarLocationManager *locationManager =
-            self.trackVerifiedLocationManager ?: [RadarLocationManager sharedInstance];
+- (void)updateTrackingFromMeta:(RadarMeta *_Nullable)meta {
+    [self.locationManager updateTrackingFromMeta:meta];
+}
 
-        // A nil location means an IP-only check: no beacons, no location request, and no permission prompt.
-        void (^continueWithLocation)(RadarStatus, CLLocation *_Nullable, BOOL) =
-        ^(RadarStatus status, CLLocation *_Nullable location, BOOL stopped) {
-            if (status != RadarStatusSuccess) {
-                [RadarUtilsDeprecated runOnMainThread:^{
-                    [[RadarDelegateHolder sharedInstance] didFailWithStatus:status];
-                    
-                    if (completionHandler) {
-                        completionHandler(status, nil);
-                    }
-                }];
-                
-                return;
-            }
-            
-            Class RadarSDKFraud = NSClassFromString(@"RadarSDKFraud");
-            if (!RadarSDKFraud && !self.trackVerifiedPayloadFactory) {
-                [[RadarLogger sharedInstance]
-                    logWithLevel:RadarLogLevelError
-                         message:@"A compatible Radar Fraud SDK is required for verified requests."];
-                [RadarUtilsDeprecated runOnMainThread:^{
-                    [[RadarDelegateHolder sharedInstance] didFailWithStatus:RadarStatusErrorPlugin];
-                    
-                    if (completionHandler) {
-                        completionHandler(RadarStatusErrorPlugin, nil);
-                    }
-                }];
-                return;
-            }
+- (void)getVerifiedConfigWithSecondaryHost:(BOOL)useSecondaryVerifiedHost
+                                 traceSpan:(RadarTraceSpan *)traceSpan
+                         completionHandler:(void (^)(RadarStatus, RadarConfig *_Nullable))completionHandler {
+    [[RadarAPIClient sharedInstance] getConfigForUsage:@"verify"
+                                              verified:YES
+                              useSecondaryVerifiedHost:useSecondaryVerifiedHost
+                                             traceSpan:traceSpan
+                                     completionHandler:completionHandler];
+}
 
-            NSMutableDictionary *options = [NSMutableDictionary dictionary];
+- (void)searchBeaconsNear:(CLLocation *)location
+                traceSpan:(RadarTraceSpan *)traceSpan
+        completionHandler:(void (^)(RadarStatus, NSArray<RadarBeacon *> *_Nullable, NSArray<NSString *> *_Nullable))completionHandler {
+    [[RadarAPIClient sharedInstance] searchBeaconsNear:location
+                                                radius:RadarNearbyBeaconSearch.radius
+                                                 limit:RadarNearbyBeaconSearch.limit
+                                             traceSpan:traceSpan
+                                     completionHandler:^(RadarStatus status, NSDictionary *_Nullable res, NSArray<RadarBeacon *> *_Nullable beacons,
+                                                         NSArray<NSString *> *_Nullable beaconUUIDs) {
+                                         completionHandler(status, beacons, beaconUUIDs);
+                                     }];
+}
 
-            if (location) {
-                options[@"location"] = location;
-            }
-
-            if (config.nonce) {
-                options[@"nonce"] = config.nonce;
-            }
-
-            RadarTrackVerifiedRequestPreparer *requestPreparer =
-                self.trackVerifiedPayloadFactory
-                    ? self.trackVerifiedPayloadFactory(options)
-                    : [[RadarTrackVerifiedRequestPreparer alloc] initWithOptions:options];
-
-            NSString *revealRiskId = [RadarRevealRiskManager shared].revealRiskId;
-
-            void (^callTrackAPI)(NSArray<RadarBeacon *> *_Nullable) = ^(NSArray<RadarBeacon *> *_Nullable beacons) {
-                void (^failCollection)(RadarStatus) = ^(RadarStatus failureStatus) {
-                    [RadarUtilsDeprecated runOnMainThread:^{
-                        [[RadarDelegateHolder sharedInstance] didFailWithStatus:failureStatus];
-                        if (completionHandler) {
-                            completionHandler(failureStatus, nil);
-                        }
-                    }];
-                };
-
-                NSString *publishableKey = [RadarSettings publishableKey];
-                if (!publishableKey) {
-                    failCollection(RadarStatusErrorPublishableKey);
-                    return;
-                }
-                [requestPreparer preparePayloadWithCompletionHandler:[trace tracingFraudPrepareHandler:^(RadarStatus status, RadarPreparedFraudPayloadWrapper *_Nullable payload, NSError *_Nullable error) {
-                                                    if (status != RadarStatusSuccess || !payload || error) {
-                                                        failCollection(status == RadarStatusSuccess ? RadarStatusErrorUnknown : status);
-                                                        return;
-                                                    }
-                                                    // Anonymous requests omit the install ID required by encrypted payloads.
-                                                    if ([RadarSettings anonymousTrackingEnabled]) {
-                                                        failCollection(RadarStatusErrorUnknown);
-                                                        return;
-                                                    }
-
-                                                    // Save the link for the user that sends the request. The app can change the
-                                                    // user while the request is in flight.
-                                                    NSString *requestUserId = [RadarSettings userId];
-                                                    RadarTrackAPICompletionHandler trackCompletion =
-                                                        ^(RadarStatus status, NSDictionary *_Nullable res, NSArray<RadarEvent *> *_Nullable events,
-                                                          RadarUser *_Nullable user, NSArray<RadarGeofence *> *_Nullable nearbyGeofences,
-                                                          RadarConfig *_Nullable config, RadarVerifiedLocationToken *_Nullable token) {
-                                                                   if (status == RadarStatusSuccess && config != nil) {
-                                                                       [RadarRevealRiskManager shared].revealRiskId = nil;
-                                                                       [[RadarLocationManager sharedInstance] updateTrackingFromMeta:config.meta];
-                                                                   }
-
-                                                                   if (status == RadarStatusSuccess && linkStepUp) {
-                                                                       if (location) {
-                                                                           // A successful precise check ends the step-up attempt, also when
-                                                                           // the link did not match (the app started a new attempt).
-                                                                           [self clearStepUpLink];
-                                                                       } else if (token._id.length > 0 &&
-                                                                                  token.requiredVerificationLevel == RadarVerificationLevelPrecise) {
-                                                                           self.stepUpPreviousCheckId = token._id;
-                                                                           self.stepUpUserId = requestUserId;
-                                                                           self.stepUpReason = reason;
-                                                                           self.stepUpTransactionId = transactionId;
-                                                                       }
-                                                                   }
-
-                                                                   // Only a precise token is cached, so getVerifiedLocationToken and
-                                                                   // startTrackingVerified keep returning precise tokens.
-                                                                   if (token && location) {
-                                                                       self.lastToken = token;
-                                                                       self.lastTokenSystemUptime = [NSProcessInfo processInfo].systemUptime;
-                                                                       self.lastTokenBeacons = lastTokenBeacons;
-                                                                   }
-
-                                                                   [RadarUtilsDeprecated runOnMainThread:^{
-                                                                       if (status != RadarStatusSuccess) {
-                                                                           [[RadarDelegateHolder sharedInstance] didFailWithStatus:status];
-                                                                       }
-
-                                                                       if (completionHandler) {
-                                                                           completionHandler(status, token);
-                                                                       }
-                                                                   }];
-                                                    };
-
-                                                    if (!location) {
-                                                        [[RadarAPIClient sharedInstance] trackIPWithStopped:RadarState.shared.stopped
-                                                                                                 foreground:foreground
-                                                                                       preparedFraudPayload:payload
-                                                                                        expectedCountryCode:self.expectedCountryCode
-                                                                                          expectedStateCode:self.expectedStateCode
-                                                                                            expectedAddress:self.expectedAddress
-                                                                                                     reason:reason
-                                                                                              transactionId:transactionId
-                                                                                               revealRiskId:revealRiskId
-                                                                                   useSecondaryVerifiedHost:useSecondaryVerifiedHost
-                                                                                                  traceSpan:trace
-                                                                                          completionHandler:trackCompletion];
-                                                        return;
-                                                    }
-
-                                                    [[RadarAPIClient sharedInstance]
-                                                               trackWithLocation:location
-                                                                         stopped:RadarState.shared.stopped
-                                                                      foreground:foreground
-                                                                          source:RadarLocationSourceForegroundLocation
-                                                                        replayed:NO
-                                                                         beacons:beacons
-                                                                  indoorLocation:nil
-                                                                        verified:YES
-                                                                    preparedFraudPayload:payload
-                                                             expectedCountryCode:self.expectedCountryCode
-                                                               expectedStateCode:self.expectedStateCode
-                                                                 expectedAddress:self.expectedAddress
-                                                                          reason:reason
-                                                                   transactionId:transactionId
-                                                                    revealRiskId:revealRiskId
-                                                                 previousCheckId:linkStepUp ? [self matchingPreviousCheckIdWithReason:reason transactionId:transactionId] : nil
-                                                        useSecondaryVerifiedHost:useSecondaryVerifiedHost
-                                                                       traceSpan:trace
-                                                               completionHandler:trackCompletion];
-                                                }]];
-            };
-
-            void (^rangeBeaconsAndTrack)(void) = ^{
-                [[RadarAPIClient sharedInstance]
-                     searchBeaconsNear:location
-                     radius:RadarNearbyBeaconSearch.radius
-                     limit:RadarNearbyBeaconSearch.limit
-                     traceSpan:trace
-                     completionHandler:^(RadarStatus status, NSDictionary *_Nullable res, NSArray<RadarBeacon *> *_Nullable beacons,
-                                         NSArray<NSString *> *_Nullable beaconUUIDs) {
-                        // Continuous ranging couldn't serve this request, so it ranges this
-                        // search's beacons from now on rather than searching again itself.
-                        [RadarUtilsDeprecated runOnMainThread:^{
-                            [[RadarContinuousBeaconManager shared] handleSearchFrom:location status:status beaconUUIDs:beaconUUIDs beacons:beacons];
-                        }];
-
-                        if (beaconUUIDs && beaconUUIDs.count) {
-                            [RadarUtilsDeprecated runOnMainThread:^{
-                                [[RadarOneShotBeaconManager shared]
-                                 rangeBeaconUUIDs:beaconUUIDs
-                                 completionHandler:[trace tracingBeaconHandler:^(RadarStatus status, NSArray<RadarBeacon *> *_Nullable beacons) {
-                                    if (status != RadarStatusSuccess || !beacons) {
-                                        callTrackAPI(nil);
-                                        
-                                        return;
-                                    }
-                                    
-                                    callTrackAPI(beacons);
-                                } mode:@"uuids"]];
-                            }];
-                        } else if (beacons && beacons.count) {
-                            [RadarUtilsDeprecated runOnMainThread:^{
-                                [[RadarOneShotBeaconManager shared]
-                                 rangeBeacons:beacons
-                                 completionHandler:[trace tracingBeaconHandler:^(RadarStatus status, NSArray<RadarBeacon *> *_Nullable beacons) {
-                                    if (status != RadarStatusSuccess || !beacons) {
-                                        callTrackAPI(nil);
-                                        
-                                        return;
-                                    }
-                                    
-                                    callTrackAPI(beacons);
-                                } mode:@"beacons"]];
-                            }];
-                        } else {
-                            callTrackAPI(@[]);
-                        }
-                    }];
-            };
-
-            if (beacons && location) {
-                [RadarUtilsDeprecated runOnMainThread:^{
-                    NSArray<RadarBeacon *> *continuousBeacons = [[RadarContinuousBeaconManager shared] beaconsNear:location];
-                    if (!continuousBeacons) {
-                        [trace setBeaconSource:@"search"];
-                        rangeBeaconsAndTrack();
-                        return;
-                    }
-
-                    [trace setBeaconSource:@"continuous"];
-
-                    [[RadarLogger sharedInstance] logWithLevel:RadarLogLevelDebug
-                                                       message:[NSString stringWithFormat:@"Using continuously ranged beacons | beacons.count = %lu", (unsigned long)continuousBeacons.count]];
-
-                    callTrackAPI(continuousBeacons);
-                }];
-            } else {
-                callTrackAPI(nil);
-            }
+- (void)sendVerifiedTrackWithLocation:(CLLocation *_Nullable)location
+                              beacons:(NSArray<RadarBeacon *> *_Nullable)beacons
+                           foreground:(BOOL)foreground
+                      verifiedContext:(RadarVerifiedTrackContext *)verifiedContext
+                            traceSpan:(RadarTraceSpan *)traceSpan
+                    completionHandler:(void (^)(RadarStatus, RadarConfig *_Nullable, RadarVerifiedLocationToken *_Nullable))completionHandler {
+    RadarTrackAPICompletionHandler trackCompletion =
+        ^(RadarStatus status, NSDictionary *_Nullable res, NSArray<RadarEvent *> *_Nullable events, RadarUser *_Nullable user,
+          NSArray<RadarGeofence *> *_Nullable nearbyGeofences, RadarConfig *_Nullable config, RadarVerifiedLocationToken *_Nullable token) {
+            completionHandler(status, config, token);
         };
 
-        if (verificationLevel == RadarVerificationLevelIp && ![self canGetLocationWithoutPromptWithLocationManager:locationManager]) {
-            // Each IP-only check starts a new step-up attempt.
-            if (linkStepUp) {
-                [self clearStepUpLink];
-            }
-            [trace setVerifiedLevel:RadarVerificationLevelIp];
-            continueWithLocation(RadarStatusSuccess, nil, NO);
-            return;
-        }
+    if (!location) {
+        [[RadarAPIClient sharedInstance] trackIPWithStopped:RadarState.shared.stopped
+                                                 foreground:foreground
+                                            verifiedContext:verifiedContext
+                                                  traceSpan:traceSpan
+                                          completionHandler:trackCompletion];
+        return;
+    }
 
-        [trace setVerifiedLevel:RadarVerificationLevelPrecise];
-        if (verificationLevel == RadarVerificationLevelIp) {
-            [trace recordLocationRequestWithDesiredAccuracy:desiredAccuracy beacons:beacons];
-        }
-
-        [locationManager getLocationWithDesiredAccuracy:desiredAccuracy
-                                      completionHandler:[trace tracingLocationHandler:^(RadarStatus status, CLLocation *_Nullable location, BOOL stopped) {
-            // A precise check never falls back to IP, so a success without a location is a location error.
-            if (status == RadarStatusSuccess && !location) {
-                continueWithLocation(RadarStatusErrorLocation, nil, stopped);
-                return;
-            }
-            continueWithLocation(status, location, stopped);
-        }]];
-    };
-
-    [[RadarAPIClient sharedInstance]
-     getConfigForUsage:@"verify"
-     verified:YES
-     useSecondaryVerifiedHost:NO
-     traceSpan:trace
-     completionHandler:^(RadarStatus status, RadarConfig * _Nullable config) {
-        BOOL primaryRadarResponse = (config && config.meta);
-        if (primaryRadarResponse) {
-            continueWithConfig(status, config, NO);
-            return;
-        }
-
-        [[RadarLogger sharedInstance]
-            logWithLevel:RadarLogLevelInfo
-                 message:@"trackVerified: primary verified host returned non-Radar response, retrying on secondary"];
-
-        [trace setVerifiedFailover:YES];
-        [[RadarAPIClient sharedInstance]
-         getConfigForUsage:@"verify"
-         verified:YES
-         useSecondaryVerifiedHost:YES
-         traceSpan:trace
-         completionHandler:^(RadarStatus status2, RadarConfig * _Nullable config2) {
-            continueWithConfig(status2, config2, YES);
-        }];
-    }];
+    [[RadarAPIClient sharedInstance] trackWithLocation:location
+                                               stopped:RadarState.shared.stopped
+                                            foreground:foreground
+                                                source:RadarLocationSourceForegroundLocation
+                                              replayed:NO
+                                               beacons:beacons
+                                        indoorLocation:nil
+                                       verifiedContext:verifiedContext
+                                             traceSpan:traceSpan
+                                     completionHandler:trackCompletion];
 }
+
+#pragma mark - Tracking
+
 
 - (void)intervalFired {
     [[RadarLogger sharedInstance] logWithLevel:RadarLogLevelDebug message:@"Token request interval fired"];
@@ -541,8 +305,7 @@ static BOOL RadarStepUpValuesMatch(NSString *_Nullable a, NSString *_Nullable b)
 }
 
 - (void)startTrackingVerifiedWithInterval:(NSTimeInterval)interval beacons:(BOOL)beacons {
-    Class RadarSDKFraud = NSClassFromString(@"RadarSDKFraud");
-    if (!RadarSDKFraud) {
+    if (![RadarVerificationManager fraudSDKAvailable]) {
         [[RadarLogger sharedInstance] logWithLevel:RadarLogLevelDebug message:@"Skipping startTrackingVerified: RadarSDKFraud submodule not available"];
         return;
     }
@@ -563,8 +326,7 @@ static BOOL RadarStepUpValuesMatch(NSString *_Nullable a, NSString *_Nullable b)
 }
 
 - (void)stopTrackingVerified {
-    Class RadarSDKFraud = NSClassFromString(@"RadarSDKFraud");
-    if (!RadarSDKFraud) {
+    if (![RadarVerificationManager fraudSDKAvailable]) {
         [[RadarLogger sharedInstance] logWithLevel:RadarLogLevelDebug message:@"Skipping stopTrackingVerified: RadarSDKFraud submodule not available"];
         return;
     }

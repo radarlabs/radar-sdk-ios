@@ -31,16 +31,14 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
     let userID: String
 
     private static let trackOnceTimeoutSeconds = 25
-    private static let configTimeoutSeconds: TimeInterval = 15
-    private static let regionsClearedTimeoutSeconds: TimeInterval = 10
     private static let fixtureToleranceMeters: CLLocationDistance = 100
     private var trackLog: RadarE2ETrackLog
     private let regionMonitor = CLLocationManager()
     private var failureStatuses: [RadarStatus] = []
-    private var stoppedWith: RadarE2EResult.StoppedWith?
+    private var regionsAtStop: [RadarE2EResult.Region]?
 
     /// With `resume`, keeps the settings and regions an earlier run left, so the SDK starts tracking again by itself. Throws unless the persisted user ID is the configured one.
-    /// Without it, throws when regions from an earlier run are still monitored after 10 s.
+    /// Without it, throws when regions from an earlier run are still monitored after `RadarE2ETrackingForm.regionsClearedWait`.
     init(configuration: RadarE2EConfiguration, resume: Bool) async throws {
         let persistedUserID = Radar.getUserId()
         if resume, persistedUserID != configuration.userID {
@@ -62,7 +60,7 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
             for region in regionMonitor.monitoredRegions {
                 regionMonitor.stopMonitoring(for: region)
             }
-            let cleared = await Self.wait(seconds: Self.regionsClearedTimeoutSeconds) { regionMonitor.monitoredRegions.isEmpty }
+            let cleared = await Self.wait(seconds: RadarE2ETrackingForm.regionsClearedWait) { regionMonitor.monitoredRegions.isEmpty }
             guard cleared else { throw RadarE2EFailure("Regions from an earlier run were still monitored.") }
         }
         // The override forces debug logs regardless of the server's config and keeps the SDK from printing them, headers and key included, to the console.
@@ -247,18 +245,20 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
 extension RadarE2ESDK {
     /// Starts tracking with the form's preset unless `resume`, then calls `progress` with a snapshot about every second until the task is cancelled.
     private func track(_ form: RadarE2ETrackingForm, resume: Bool, progress: (RadarE2EResult) -> Void) async -> RadarE2EResult {
-        let startedAt = ProcessInfo.processInfo.systemUptime
+        var startedAt = ProcessInfo.processInfo.systemUptime
         let options = Self.trackingOptions(for: form)
         if !resume {
             // The config arrives after initialize and picks the location manager that startTracking uses, so start only once it is stored.
             // RadarSettings.sdkConfiguration is never nil: it falls back to defaults.
-            let configArrived = await Self.wait(seconds: Self.configTimeoutSeconds) { RadarUserDefaults.dictionary(forKey: .sdkConfiguration) != nil }
+            let configArrived = await Self.wait(seconds: RadarE2ETrackingForm.configWait) { RadarUserDefaults.dictionary(forKey: .sdkConfiguration) != nil }
             guard configArrived else { return .failed("The SDK config never arrived.") }
+            // Counted from here, not from the config wait, so a track sooner than one interval means startTracking sent one at once.
+            startedAt = ProcessInfo.processInfo.systemUptime
             Radar.startTracking(trackingOptions: options)
         }
         while !Task.isCancelled {
-            if stoppedWith == nil, shouldStop(for: form.script) {
-                stoppedWith = RadarE2EResult.StoppedWith(trackRequestCount: trackLog.exchanges.count, regions: monitoredRegions())
+            if regionsAtStop == nil, shouldStop(for: form.script) {
+                regionsAtStop = monitoredRegions()
                 Radar.stopTracking()
             }
             progress(trackingResult(requestedOptions: options, startedAt: startedAt))
@@ -300,7 +300,7 @@ extension RadarE2ESDK {
             failure: ranWithOtherOptions ? "Tracking used options other than the requested preset: the project returned remote tracking options." : nil,
             isTracking: isTracking, tracks: tracks, regions: monitoredRegions(),
             elapsed: ProcessInfo.processInfo.systemUptime - startedAt, useSwiftLocationManager: RadarSettings.sdkConfiguration?.useSwiftLocationManagerV2,
-            stoppedWith: stoppedWith, failures: failureStatuses.map(Radar.stringForStatus))
+            regionsAtStop: regionsAtStop, failures: failureStatuses.map(Radar.stringForStatus))
     }
 
     private static func trackingOptions(for form: RadarE2ETrackingForm) -> RadarTrackingOptions {
@@ -309,8 +309,13 @@ extension RadarE2ESDK {
         case .continuous: options = .presetContinuous
         case .responsive: options = .presetResponsive
         }
-        if let interval = form.movingUpdateInterval {
-            options.desiredMovingUpdateInterval = interval
+        if form.intervals == .custom {
+            // 0 means no timed updates while stopped (`presetResponsive`); custom only speeds a preset up, so it stays 0.
+            if options.desiredStoppedUpdateInterval != 0 {
+                options.desiredStoppedUpdateInterval = RadarE2ETrackingForm.customInterval
+            }
+            options.desiredMovingUpdateInterval = RadarE2ETrackingForm.customInterval
+            options.desiredSyncInterval = RadarE2ETrackingForm.customSyncInterval
         }
         return options
     }

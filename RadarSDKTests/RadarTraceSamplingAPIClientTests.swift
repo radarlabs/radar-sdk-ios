@@ -162,16 +162,7 @@ final class RadarTraceSamplingAPIClientTests: XCTestCase {
             source: .foregroundLocation,
             replayed: false,
             beacons: nil,
-            indoorLocation: nil,
-            verified: false,
-            preparedFraudPayload: nil,
-            expectedCountryCode: nil,
-            expectedStateCode: nil,
-            expectedAddress: nil,
-            reason: nil,
-            transactionId: nil,
-            revealRiskId: nil,
-            useSecondaryVerifiedHost: false
+            indoorLocation: nil
         ) { _, _, _, _, _, _, _ in
             exp.fulfill()
         }

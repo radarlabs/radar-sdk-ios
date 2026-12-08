@@ -1,5 +1,5 @@
 //
-//  RadarTrackVerifiedIPModeTests.swift
+//  RadarTrackVerifiedIPLevelTests.swift
 //  RadarSDKTests
 //
 //  Copyright © 2026 Radar Labs, Inc. All rights reserved.
@@ -29,7 +29,7 @@ private final class CountingLocationManagerMock: RadarLocationManager {
 }
 
 /// `Radar.trackVerified(options:)` with `verificationLevel`, through the shared verification manager.
-final class RadarTrackVerifiedIPModeTests: XCTestCase {
+final class RadarTrackVerifiedIPLevelTests: XCTestCase {
     private var helper: MainQueueAPIHelperMock!
     private var permissions: RadarPermissionsHelperMock!
     private var locationManager: CountingLocationManagerMock!
@@ -52,32 +52,21 @@ final class RadarTrackVerifiedIPModeTests: XCTestCase {
             "events": [],
         ]
     }
-    private static let stepUpKeys = ["stepUpPreviousCheckId", "stepUpUserId", "stepUpReason", "stepUpTransactionId"]
 
     override func setUpWithError() throws {
         try super.setUpWithError()
-        let client = RadarAPIClient.sharedInstance()
-        let originalHelper = client.apiHelper
-        let originalPermissions = client.permissionsHelper
-        let originalAnonymous = RadarSettings.anonymousTrackingEnabled
-        let originalKey = RadarSettings.publishableKey
+        let state = TrackVerifiedTestState.install()
         let buffer = RadarReplayBuffer.sharedInstance
         let originalReplays = buffer.mutableReplayBuffer
         let originalUserId = RadarSettings.userId
         let manager = try XCTUnwrap(ObjCVerificationManager.shared)
         self.manager = manager
         restore = {
-            client.apiHelper = originalHelper
-            client.permissionsHelper = originalPermissions
-            RadarSettings.anonymousTrackingEnabled = originalAnonymous
-            RadarSettings.publishableKey = originalKey
+            state.restore()
             buffer.mutableReplayBuffer = originalReplays
             RadarSettings.userId = originalUserId
-            for key in Self.stepUpKeys {
-                manager.instance.setValue(nil, forKey: key)
-            }
-            manager.instance.setValue(nil, forKey: "trackVerifiedLocationManager")
-            manager.instance.setValue(nil, forKey: "trackVerifiedPayloadFactory")
+            manager.instance.setValue(nil, forKey: "stepUpLink")
+            manager.removeInjection()
             manager.instance.setValue(nil, forKey: "lastToken")
         }
 
@@ -86,27 +75,20 @@ final class RadarTrackVerifiedIPModeTests: XCTestCase {
         buffer.mutableReplayBuffer = []
         RadarSettings.userId = "user-1"
         // The shared manager keeps the step-up link in memory, so each test starts without one.
-        for key in Self.stepUpKeys {
-            manager.instance.setValue(nil, forKey: key)
-        }
+        manager.instance.setValue(nil, forKey: "stepUpLink")
 
         helper = MainQueueAPIHelperMock()
         helper.mockStatus = .success
         helper.mockResponse = Self.response
-        client.apiHelper = helper
+        RadarAPIClient.sharedInstance().apiHelper = helper
 
         permissions = RadarPermissionsHelperMock()
         locationManager = CountingLocationManagerMock()
         locationManager.permissionsHelper = permissions
-        client.permissionsHelper = permissions
-        manager.instance.setValue(locationManager, forKey: "trackVerifiedLocationManager")
+        RadarAPIClient.sharedInstance().permissionsHelper = permissions
 
         fraudInstance = makeCollectedFraudInstance(result: ["payload": MockFraudEnvelope.payload])
-        let fraudSDK = try XCTUnwrap(RadarSDKFraud(instance: fraudInstance))
-        let factory: @convention(block) ([String: Any]) -> NSObject = { options in
-            RadarTrackVerifiedRequestPreparer(fraudSDK: fraudSDK, options: options)
-        }
-        manager.instance.setValue(factory as AnyObject, forKey: "trackVerifiedPayloadFactory")
+        manager.inject(locationManager: locationManager, fraudSDK: try XCTUnwrap(RadarSDKFraud(instance: fraudInstance)))
         manager.instance.setValue(nil, forKey: "lastToken")
     }
 
@@ -231,7 +213,7 @@ final class RadarTrackVerifiedIPModeTests: XCTestCase {
 
 // MARK: - Step-up link
 
-extension RadarTrackVerifiedIPModeTests {
+extension RadarTrackVerifiedIPLevelTests {
 
     /// Runs a check that succeeds with a response that has the given check `_id`, and returns the request body.
     private func check(

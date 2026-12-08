@@ -22,6 +22,7 @@
 @class RadarVerifiedLocationToken;
 @class RadarContext;
 @class RadarUser;
+@class RadarVerifiedTrackContext;
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -94,6 +95,7 @@ typedef void (^_Nonnull RadarSyncLogsAPICompletionHandler)(RadarStatus status);
            indoorLocation:(CLLocation *_Nullable)indoorLocation
         completionHandler:(RadarTrackAPICompletionHandler _Nonnull)completionHandler;
 
+// Sends a verified track when verifiedContext is not nil.
 - (void)trackWithLocation:(CLLocation *_Nonnull)location
                   stopped:(BOOL)stopped
                foreground:(BOOL)foreground
@@ -101,29 +103,14 @@ typedef void (^_Nonnull RadarSyncLogsAPICompletionHandler)(RadarStatus status);
                  replayed:(BOOL)replayed
                   beacons:(NSArray<RadarBeacon *> *_Nullable)beacons
            indoorLocation:(CLLocation *_Nullable)indoorLocation
-                 verified:(BOOL)verified
-             preparedFraudPayload:(RadarPreparedFraudPayloadWrapper *_Nullable)preparedFraudPayload
-      expectedCountryCode:(NSString *_Nullable)expectedCountryCode
-        expectedStateCode:(NSString *_Nullable)expectedStateCode
-          expectedAddress:(NSString *_Nullable)expectedAddress
-                   reason:(NSString *_Nullable)reason
-            transactionId:(NSString *_Nullable)transactionId
-             revealRiskId:(NSString *_Nullable)revealRiskId
- useSecondaryVerifiedHost:(BOOL)useSecondaryVerifiedHost
+          verifiedContext:(RadarVerifiedTrackContext *_Nullable)verifiedContext
         completionHandler:(RadarTrackAPICompletionHandler _Nonnull)completionHandler;
 
 // Sends an IP-only verified check: the request has no device location, and the response does not change location,
 // geofence, place, region, beacon, or trip state. The source is always foreground, so the request is never batched.
 - (void)trackIPWithStopped:(BOOL)stopped
                 foreground:(BOOL)foreground
-      preparedFraudPayload:(RadarPreparedFraudPayloadWrapper *_Nullable)preparedFraudPayload
-       expectedCountryCode:(NSString *_Nullable)expectedCountryCode
-         expectedStateCode:(NSString *_Nullable)expectedStateCode
-           expectedAddress:(NSString *_Nullable)expectedAddress
-                    reason:(NSString *_Nullable)reason
-             transactionId:(NSString *_Nullable)transactionId
-              revealRiskId:(NSString *_Nullable)revealRiskId
-  useSecondaryVerifiedHost:(BOOL)useSecondaryVerifiedHost
+           verifiedContext:(RadarVerifiedTrackContext *_Nonnull)verifiedContext
          completionHandler:(RadarTrackAPICompletionHandler _Nonnull)completionHandler;
 
 - (void)flushReplays:(NSArray<NSDictionary *> *_Nonnull)replays completionHandler:(RadarFlushReplaysAPICompletionHandler _Nonnull)completionHandler;
