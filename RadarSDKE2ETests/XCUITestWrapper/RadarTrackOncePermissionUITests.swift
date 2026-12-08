@@ -36,20 +36,23 @@ final class RadarTrackOncePermissionUITests: RadarE2EPermissionUITestCase {
     // @TestmoId:1777
     func testTrackOnceWithEachAccuracyAfterAllowWhileUsing() throws {
         let host = try launch(.trackOnce, request: .whenInUse, answers: [.allowWhileUsing])
-        let forms: [RadarE2ETrackOnceForm] = [
-            .plain,
+        func assertSucceededWhileUsing() throws {
+            let result = try trackOnceResult(of: host)
+            assertForegroundSuccess(result)
+            XCTAssertEqual(result.locationAuthorization, "authorizedWhenInUse")
+        }
+        try XCTContext.runActivity(named: "trackOnce \(RadarE2ETrackOnceForm.plain)") { _ in try assertSucceededWhileUsing() }
+
+        let relaunchForms: [RadarE2ETrackOnceForm] = [
             .desiredAccuracy(.high, beacons: false),
             .desiredAccuracy(.medium, beacons: false),
             .desiredAccuracy(.low, beacons: false),
             .desiredAccuracy(.medium, beacons: true),
         ]
-        for (index, form) in forms.enumerated() {
+        for form in relaunchForms {
             try XCTContext.runActivity(named: "trackOnce \(form)") { _ in
-                // The launch above ran the first form, and the prompt answer it kept applies to each relaunch.
-                if index > 0 { try relaunch(host, form: form) }
-                let result = try trackOnceResult(of: host)
-                assertForegroundSuccess(result)
-                XCTAssertEqual(result.locationAuthorization, "authorizedWhenInUse")
+                try relaunch(host, form: form)
+                try assertSucceededWhileUsing()
             }
         }
     }
