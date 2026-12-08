@@ -63,7 +63,7 @@ Each published result carries:
 | `elapsed` | Seconds since `startTracking` was called, or since the scenario started on `resumeTracking`, on a monotonic clock. |
 | `regionsAtStop` | The regions the app monitored when `stopAfterFirstTrack` called `stopTracking`. Nil until then. |
 | `failures` | Every `didFail(status:)` the delegate got, in order. Tracking tests fail on any of them except `ERROR_LOCATION`, which sends no track: a real device can fail one location request right after a test moves its spoofed location. |
-| `useSwiftLocationManager` | The SDK config's flag, which tells which location manager the run exercised. Tests don't assert on it. |
+| `useSwiftLocationManager` | The SDK config's `useSwiftLocationManagerV2` flag, which tells which location manager the run exercised. Tests don't assert on it. |
 
 What the tracking tests rely on:
 

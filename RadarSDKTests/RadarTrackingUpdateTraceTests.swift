@@ -12,7 +12,7 @@ import Testing
 @testable import RadarSDK
 
 /// The `sendLocation` implementation a tracking update runs: the Objective-C one in RadarLocationManager.m, or the Swift
-/// port it dispatches to when `useSwiftLocationManager` is on.
+/// port it dispatches to when `useSwiftLocationManagerV2` is on.
 enum TrackingUpdateSendPath: CaseIterable, Sendable, CustomTestStringConvertible {
     case objectiveC
     case swift
@@ -180,7 +180,7 @@ extension RadarSerializedTests {
             _ location: CLLocation, source: RadarLocationSource, stopped: Bool, path: TrackingUpdateSendPath
         ) async throws -> [String: [String: Any]] {
             let originalConfiguration = RadarSettings.sdkConfiguration
-            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["useSwiftLocationManager": path == .swift])
+            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["useSwiftLocationManagerV2": path == .swift])
             RadarTraceSpan.defaultManager = harness.manager
             defer {
                 RadarTraceSpan.defaultManager = .shared

@@ -40,7 +40,7 @@ extension RadarSerializedTests {
         // so cleanups those tests start can still read the cleaner's mock; assert on which manager was
         // read and changed, not exact read counts.
         private func withMockedLocationManagers(
-            useSwiftLocationManager: Bool = false,
+            useSwiftLocationManagerV2: Bool = false,
             _ body: (RadarLocationManager, TrackingCLLocationManager, TrackingCLLocationManager) async -> Void
         ) async {
             RadarLocationManagerSwiftTestHelpers.clearState()
@@ -52,7 +52,7 @@ extension RadarSerializedTests {
             cleanerLocationManager.seed(Self.seededRegions)
             manager.locationManager = locationManager
             RadarRegionCleaner.makeLocationManager = { cleanerLocationManager }
-            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["useSwiftLocationManager": useSwiftLocationManager])
+            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["useSwiftLocationManagerV2": useSwiftLocationManagerV2])
 
             await body(manager, locationManager, cleanerLocationManager)
 
@@ -70,8 +70,8 @@ extension RadarSerializedTests {
         }
 
         @Test("updateTrackingFromInitialize with tracking off reads regions off the main thread and removes them", arguments: [false, true])
-        func initializeRemovesRegionsOffMainThread(useSwiftLocationManager: Bool) async {
-            await withMockedLocationManagers(useSwiftLocationManager: useSwiftLocationManager) { manager, main, cleaner in
+        func initializeRemovesRegionsOffMainThread(useSwiftLocationManagerV2: Bool) async {
+            await withMockedLocationManagers(useSwiftLocationManagerV2: useSwiftLocationManagerV2) { manager, main, cleaner in
                 manager.updateTrackingFromInitialize()
                 await Self.waitForCleanup()
 
@@ -83,13 +83,13 @@ extension RadarSerializedTests {
         }
 
         @Test("updateTrackingFromMeta with tracking off reads regions off the main thread and removes them", arguments: [false, true])
-        func metaRemovesRegionsOffMainThread(useSwiftLocationManager: Bool) async {
-            await withMockedLocationManagers(useSwiftLocationManager: useSwiftLocationManager) { manager, main, cleaner in
+        func metaRemovesRegionsOffMainThread(useSwiftLocationManagerV2: Bool) async {
+            await withMockedLocationManagers(useSwiftLocationManagerV2: useSwiftLocationManagerV2) { manager, main, cleaner in
                 // With the Swift location manager, config fetches reach `updateTrackingFromInitialize`
                 // through `RadarSwift.bridge`. The bridge is global, and the Objective-C tests running
                 // in parallel replace it in `Radar.initialize`, so only swap it for this call.
                 let originalBridge = RadarSwift.bridge
-                if useSwiftLocationManager {
+                if useSwiftLocationManagerV2 {
                     let bridge = MockRadarSwiftBridge()
                     bridge.onUpdateTrackingFromInitialize = { manager.updateTrackingFromInitialize() }
                     RadarSwift.bridge = bridge
@@ -106,8 +106,8 @@ extension RadarSerializedTests {
         }
 
         @Test("updateTracking with tracking off still removes Radar regions on the main manager", arguments: [false, true])
-        func updateTrackingRemovesRegionsOnMainManager(useSwiftLocationManager: Bool) async {
-            await withMockedLocationManagers(useSwiftLocationManager: useSwiftLocationManager) { manager, main, _ in
+        func updateTrackingRemovesRegionsOnMainManager(useSwiftLocationManagerV2: Bool) async {
+            await withMockedLocationManagers(useSwiftLocationManagerV2: useSwiftLocationManagerV2) { manager, main, _ in
                 manager.updateTracking()
                 await Self.waitForCleanup()
 
@@ -147,8 +147,8 @@ extension RadarSerializedTests {
         }
 
         @Test("A changed authorization status applies tracking again while tracking", arguments: [false, true])
-        func changedAuthorizationAppliesTrackingAgain(useSwiftLocationManager: Bool) async {
-            await withMockedLocationManagers(useSwiftLocationManager: useSwiftLocationManager) { manager, locationManager, _ in
+        func changedAuthorizationAppliesTrackingAgain(useSwiftLocationManagerV2: Bool) async {
+            await withMockedLocationManagers(useSwiftLocationManagerV2: useSwiftLocationManagerV2) { manager, locationManager, _ in
                 let state = RadarState.shared
                 let originalStatus = state.locationAuthorizationStatus
                 let originalBridge = RadarSwift.bridge
@@ -169,7 +169,7 @@ extension RadarSerializedTests {
                 manager.locationManager(locationManager, didChangeAuthorization: .authorizedAlways)
                 await drainMainQueue()
 
-                if useSwiftLocationManager {
+                if useSwiftLocationManagerV2 {
                     #expect(bridge.updateTrackingCallCount == 1)
                 } else {
                     // The callback writes allowsBackgroundLocationUpdates, then updateTracking writes it again.
@@ -202,8 +202,8 @@ extension RadarSerializedTests {
             "The authorization callback sets allowsBackgroundLocationUpdates when the status is unchanged",
             arguments: [false, true]
         )
-        func authorizationCallbackSetsBackgroundUpdatesWhenUnchanged(useSwiftLocationManager: Bool) async {
-            await withMockedLocationManagers(useSwiftLocationManager: useSwiftLocationManager) { manager, locationManager, _ in
+        func authorizationCallbackSetsBackgroundUpdatesWhenUnchanged(useSwiftLocationManagerV2: Bool) async {
+            await withMockedLocationManagers(useSwiftLocationManagerV2: useSwiftLocationManagerV2) { manager, locationManager, _ in
                 let state = RadarState.shared
                 let originalStatus = state.locationAuthorizationStatus
                 defer { state.locationAuthorizationStatus = originalStatus }

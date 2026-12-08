@@ -124,19 +124,26 @@ extension RadarSerializedTests {
             #expect(appGroupDefaults.string(forKey: "radar-appGroup") == "test.app.group")
         }
 
-        @Test("RadarSdkConfiguration handles useSwiftLocationManager")
+        @Test("RadarSdkConfiguration handles useSwiftLocationManagerV2")
         func sdkConfigurationHandlesUseSwiftLocationManager() {
             let defaultConfiguration = RadarSdkConfiguration(dict: nil)
             let enabledConfiguration = RadarSdkConfiguration(dict: [
-                "useSwiftLocationManager": true
+                "useSwiftLocationManagerV2": true
             ])
 
-            #expect(defaultConfiguration.useSwiftLocationManager == false)
-            #expect(enabledConfiguration.useSwiftLocationManager == true)
-            #expect(enabledConfiguration.dictionaryValue()["useSwiftLocationManager"] as? Bool == true)
+            #expect(defaultConfiguration.useSwiftLocationManagerV2 == false)
+            #expect(enabledConfiguration.useSwiftLocationManagerV2 == true)
+            #expect(enabledConfiguration.dictionaryValue()["useSwiftLocationManagerV2"] as? Bool == true)
         }
 
-        @Test("RadarSettings persists sdkConfiguration useSwiftLocationManager")
+        @Test("RadarSdkConfiguration ignores the old useSwiftLocationManager key")
+        func sdkConfigurationIgnoresOldUseSwiftLocationManagerKey() {
+            let configuration = RadarSdkConfiguration(dict: ["useSwiftLocationManager": true])
+
+            #expect(configuration.useSwiftLocationManagerV2 == false)
+        }
+
+        @Test("RadarSettings persists sdkConfiguration useSwiftLocationManagerV2")
         func radarSettingsPersistsSdkConfigurationUseSwiftLocationManager() {
             clearSdkConfiguration()
             defer {
@@ -144,10 +151,10 @@ extension RadarSerializedTests {
             }
 
             RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: [
-                "useSwiftLocationManager": true
+                "useSwiftLocationManagerV2": true
             ])
 
-            #expect(RadarSettings.sdkConfiguration?.useSwiftLocationManager == true)
+            #expect(RadarSettings.sdkConfiguration?.useSwiftLocationManagerV2 == true)
         }
     }
 }
