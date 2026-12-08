@@ -104,7 +104,7 @@ xcodebuild -project RadarSDK.xcodeproj -scheme RadarSDKE2EPermissionUITests \
 
 ## Run in CI
 
-`.github/workflows/e2e.yml` runs this scheme against staging on BrowserStack real devices, one each on iOS 15, 16, 17, 26 and 27:
+`.github/workflows/e2e.yml` runs this scheme against staging on BrowserStack real devices, one each on iOS 15, 16, 17, 18, 26 and 27:
 
 - on a PR with the `run-e2e` label, when the label is added and on each push after that
 - on each push to `master`, after the merge queue merges
@@ -118,10 +118,23 @@ To run it by hand, open the workflow in the Actions tab and choose **Run workflo
 | `target` | `staging` (default) or `production`. |
 | `server_pr` | Optional. A `radarlabs/server` PR number. The tests run against that PR's preview API, `https://api-server-pr-<n>.use1.radar-staging.com`, with the staging key. Wait for the PR's preview deployment to finish first. Staging only. |
 | `runner` | `browserstack` (default) or `simulator`, which runs on an iOS 26.2 simulator on the CI runner. |
+| `ios_15`, `ios_16`, `ios_17`, `ios_18`, `ios_26`, `ios_27` | One box per iOS version and its device: iPhone 13, 14, 15, 16, 17 Pro and 18 Pro. All are ticked by default. Untick a box to skip that version. At least one must stay ticked. |
+| `tests` | Optional. Comma-separated test classes or `class/test` ids. Empty runs the whole suite. A pasted `RadarSDKE2EPermissionUITests/` prefix is fine. An unknown id fails the run before the build. |
+
+For example:
+
+- Only iOS 26: tick only `ios_26`.
+- iOS 18 and 27: tick only `ios_18` and `ios_27`.
+- One class: set `tests` to `RadarTrackOncePermissionUITests`.
+- One test: set `tests` to `RadarTrackingPermissionUITests/testStopTrackingStopsTracks`.
+
+The simulator runner takes every box ticked, or only `ios_26`. `tests` works there too.
+
+A run that skips an iOS version or sets `tests` is tagged `[partial]` in its GitHub run title, BrowserStack build and Testmo run. Full runs keep their usual names.
 
 ### BrowserStack
 
-The workflow builds the host app and test runner for devices without signing them; BrowserStack re-signs both. `.github/scripts/run-browserstack-e2e.sh` uploads both, starts one BrowserStack build on every device with the fixture location spoofed, and waits for it. The job summary lists each device's result and links to the BrowserStack build. On a fresh launch, a low-accuracy (kilometre) `trackOnce` got either a real coarse fix from BrowserStack's lab, about 5 km accuracy, or no fix at all (`ERROR_LOCATION`). On iOS 16.4 and later, each test sets the fixture as the device location with `XCUIDevice.shared.location`. The tracking tests skip below iOS 16.4, because they need it too, so those devices run only the `trackOnce` tests. The job fails unless every device passes.
+The workflow builds the host app and test runner for devices without signing them; BrowserStack re-signs both. `.github/scripts/run-browserstack-e2e.sh` uploads both, starts one BrowserStack build on every selected device with the fixture location spoofed, and waits for it. The job summary opens with a Selection section that lists the devices and tests the run covers, then lists each device's result and links to the BrowserStack build. On a fresh launch, a low-accuracy (kilometre) `trackOnce` got either a real coarse fix from BrowserStack's lab, about 5 km accuracy, or no fix at all (`ERROR_LOCATION`). On iOS 16.4 and later, each test sets the fixture as the device location with `XCUIDevice.shared.location`. The tracking tests skip below iOS 16.4, because they need it too, so those devices run only the `trackOnce` tests. The job fails unless every selected device passes. A device whose selected tests all skip doesn't fail it.
 
 The plan's parallels fit one build at a time, so BrowserStack runs wait in one queue (`queue: max`) and start one at a time, oldest first. A new push to a PR doesn't cancel its earlier run; both run in turn.
 
@@ -136,6 +149,8 @@ xcodebuild -project RadarSDK.xcodeproj -scheme RadarSDKE2EPermissionUITests \
 
 .github/scripts/run-browserstack-e2e.sh .build/e2e/Build/Products/Debug-iphoneos
 ```
+
+To narrow the run, set `DEVICES` and `ONLY_TESTING` to JSON arrays. By default it runs every device and the whole suite. `DEVICES` names are `<device>-<iOS major>`, such as `["iPhone 17 Pro-26"]`. `ONLY_TESTING` takes `Class/test` ids, such as `["RadarTrackOncePermissionUITests/testTrackOnceAfterAllowOnce"]`.
 
 The workflow builds the API URL itself and never takes a key or URL as an input, because inputs are public in this repository. Each target reads its key from a secret:
 
