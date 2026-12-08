@@ -174,10 +174,12 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
 
     // @TestmoId:1785
     func testStartTrackingResponsiveWithAlwaysSetsBubbleGeofence() throws {
-        // Skipped because real devices can't be fully spoofed and fall back to their real
+        // Skipped on real devices because they can't be fully spoofed and fall back to their real
         // location from WiFi, Cellular, or GPS, meaning we can't validate that the bubble
-        // was created at the desired spoofed location. This test can be run in a simulator.
-        try XCTSkipIf(true, "Running on a real device uses the device's physical location rather than the spoofed location.")
+        // was created at the desired spoofed location. It runs on the simulator.
+        #if !targetEnvironment(simulator)
+            try XCTSkipIf(true, "Running on a real device uses the device's physical location rather than the spoofed location.")
+        #endif
 
         let form = Self.responsiveForm
         let host = try launchTracking(form, request: .always, answers: [.allowWhileUsing, .changeToAlwaysAllow])
