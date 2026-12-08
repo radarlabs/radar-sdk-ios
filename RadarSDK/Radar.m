@@ -317,6 +317,19 @@ BOOL _initialized = NO;
 
 #pragma mark - Tracking
 
+// Applies the remote tracking options and refreshes indoor scanning after a successful trackOnce.
++ (void)handleTrackOnceSuccessWithUser:(RadarUser *_Nullable)user config:(RadarConfig *_Nullable)config {
+    if (config != nil) {
+        [[RadarLocationManager sharedInstance] updateTrackingFromMeta:config.meta];
+    }
+    // Only start/refresh indoor scanning here when continuous tracking is
+    // also active. Indoor scan with only trackOnce is not supported
+    // This just updates the indoor scanning with the current geofences
+    if (user && [RadarSettings tracking]) {
+        [[RadarIndoors shared] updateTrackingWithGeofences:user.geofences completionHandler:^{}];
+    }
+}
+
 + (void)trackOnceWithCompletionHandler:(RadarTrackCompletionHandler)completionHandler {
     [self trackOnceWithDesiredAccuracy:RadarTrackingOptionsDesiredAccuracyMedium beacons:NO completionHandler:completionHandler];
 }
@@ -356,15 +369,7 @@ BOOL _initialized = NO;
                                                      NSArray<RadarGeofence *> *_Nullable nearbyGeofences, RadarConfig *_Nullable config, RadarVerifiedLocationToken *_Nullable token) {
                                      if (status == RadarStatusSuccess) {
                                          [[RadarLocationManager sharedInstance] replaceSyncedGeofences:nearbyGeofences];
-                                         if (config != nil) {
-                                             [[RadarLocationManager sharedInstance] updateTrackingFromMeta:config.meta];
-                                         }
-                                         // Only start/refresh indoor scanning here when continuous tracking is
-                                         // also active. Indoor scan with only trackOnce is not supported
-                                         // This just updates the indoor scanning with the current geofences
-                                         if (user && [RadarSettings tracking]) {
-                                             [[RadarIndoors shared] updateTrackingWithGeofences:user.geofences completionHandler:^{}];
-                                         }
+                                         [self handleTrackOnceSuccessWithUser:user config:config];
                                      }
 
                                      if (completionHandler) {
@@ -450,15 +455,7 @@ BOOL _initialized = NO;
                                                              NSArray<RadarGeofence *> *_Nullable nearbyGeofences, RadarConfig *_Nullable config, RadarVerifiedLocationToken *_Nullable token) {
                                             
                                             if (status == RadarStatusSuccess) {
-                                                if (config != nil) {
-                                                    [[RadarLocationManager sharedInstance] updateTrackingFromMeta:config.meta];
-                                                }
-                                                // Only start/refresh indoor scanning here when continuous tracking is
-                                                // also active. Indoor scan with only trackOnce is not supported
-                                                // This just updates the indoor scanning with the current geofences
-                                                if (user && [RadarSettings tracking]) {
-                                                    [[RadarIndoors shared] updateTrackingWithGeofences:user.geofences completionHandler:^{}];
-                                                }
+                                                [self handleTrackOnceSuccessWithUser:user config:config];
                                             }
                                             if (completionHandler) {
                                                 [RadarUtilsDeprecated runOnMainThread:^{
@@ -478,26 +475,19 @@ BOOL _initialized = NO;
 }
 
 + (void)trackVerifiedWithBeacons:(BOOL)beacons desiredAccuracy:(RadarTrackingOptionsDesiredAccuracy)desiredAccuracy reason:(NSString *)reason transactionId:(NSString *)transactionId completionHandler:(RadarTrackVerifiedCompletionHandler)completionHandler {
-    [[RadarLogger sharedInstance] logWithLevel:RadarLogLevelInfo type:RadarLogTypeSDKCall message:@"trackVerified()"];
-    // All public trackVerified calls use the step-up link, the same as on Android.
-    [[RadarVerificationManager sharedInstance] trackVerifiedWithBeacons:beacons
-                                                        desiredAccuracy:desiredAccuracy
-                                                                 reason:reason
-                                                          transactionId:transactionId
-                                                      verificationLevel:RadarVerificationLevelPrecise
-                                                             linkStepUp:YES
-                                                      completionHandler:completionHandler];
+    RadarTrackVerifiedOptions *options = [RadarTrackVerifiedOptions new];
+    options.beacons = beacons;
+    options.desiredAccuracy = desiredAccuracy;
+    options.reason = reason;
+    options.transactionId = transactionId;
+    options.verificationLevel = RadarVerificationLevelPrecise;
+    [self trackVerifiedWithOptions:options completionHandler:completionHandler];
 }
 
 + (void)trackVerifiedWithOptions:(RadarTrackVerifiedOptions *)options completionHandler:(RadarTrackVerifiedCompletionHandler)completionHandler {
     [[RadarLogger sharedInstance] logWithLevel:RadarLogLevelInfo type:RadarLogTypeSDKCall message:@"trackVerified()"];
-    [[RadarVerificationManager sharedInstance] trackVerifiedWithBeacons:options.beacons
-                                                        desiredAccuracy:options.desiredAccuracy
-                                                                 reason:options.reason
-                                                          transactionId:options.transactionId
-                                                      verificationLevel:options.verificationLevel
-                                                             linkStepUp:YES
-                                                      completionHandler:completionHandler];
+    // All public trackVerified calls use the step-up link, the same as on Android.
+    [[RadarVerificationManager sharedInstance] trackVerifiedWithOptions:options linkStepUp:YES completionHandler:completionHandler];
 }
 
 + (void)revealRiskWithCompletionHandler:(RadarRevealRiskCompletionHandler)completionHandler {

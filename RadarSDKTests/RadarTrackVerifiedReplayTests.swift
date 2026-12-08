@@ -80,8 +80,8 @@ extension RadarVerifiedHostOverrideTests {
 
     private func assertReplayBehavior(preparationFails: Bool) throws {
         let client = RadarAPIClient.sharedInstance()
-        let originalHelper = client.apiHelper
-        defer { client.apiHelper = originalHelper }
+        let state = TrackVerifiedTestState.install()
+        defer { state.restore() }
 
         let helper = MainQueueAPIHelperMock()
         helper.mockStatus = .errorNetwork

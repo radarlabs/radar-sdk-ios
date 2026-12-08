@@ -36,7 +36,7 @@ extension RadarSerializedTests {
                 apiClient: RadarAPIClient.shared,
                 fraudSDK: fraudSDK,
                 locationManagerHost: nil,
-                verificationmanagerHost: nil
+                verificationManagerHost: nil
             )
 
             #expect(manager.isSharing() == false)
