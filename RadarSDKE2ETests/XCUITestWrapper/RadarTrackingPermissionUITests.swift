@@ -131,17 +131,9 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
         }
         XCTAssertEqual(snapshot.isTracking, true)
         assertTrackedCleanly(snapshot)
-    }
 
-    // @TestmoId:1784
-    func testTimerTrackSendsCurrentLocation() throws {
-        let form = Self.continuousForm
-        let host = try launchTracking(form, request: .whenInUse, answers: [.allowWhileUsing])
-
-        let first = try XCTUnwrap(
-            try result(of: host, within: form.firstTrackTimeout) { !$0.respondedTracks.isEmpty },
-            "No track got a response within \(form.firstTrackTimeout) s.")
-        let respondedBeforeMove = first.respondedTracks.count
+        // A timer track after the device moved reports the new location.
+        let respondedBeforeMove = snapshot.respondedTracks.count
         // setUpWithError already skips below iOS 16.4. This only satisfies the compiler.
         if #available(iOS 16.4, *) {
             XCUIDevice.shared.location = XCUILocation(location: Self.movedLocation)
