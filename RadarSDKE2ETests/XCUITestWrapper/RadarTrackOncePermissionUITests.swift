@@ -1,6 +1,12 @@
 import XCTest
 
 final class RadarTrackOncePermissionUITests: RadarE2EPermissionUITestCase {
+    private func assertTrackOnceSucceededWhileUsing(_ host: XCUIApplication) throws {
+        let result = try trackOnceResult(of: host)
+        assertForegroundSuccess(result)
+        XCTAssertEqual(result.locationAuthorization, "authorizedWhenInUse")
+    }
+
     // @TestmoId:1770
     func testTrackOnceAfterAllowOnce() throws {
         let result = try run(.trackOnce, request: .whenInUse, answers: [.allowOnce])
@@ -36,12 +42,7 @@ final class RadarTrackOncePermissionUITests: RadarE2EPermissionUITestCase {
     // @TestmoId:1777
     func testTrackOnceWithEachAccuracyAfterAllowWhileUsing() throws {
         let host = try launch(.trackOnce, request: .whenInUse, answers: [.allowWhileUsing])
-        func assertSucceededWhileUsing() throws {
-            let result = try trackOnceResult(of: host)
-            assertForegroundSuccess(result)
-            XCTAssertEqual(result.locationAuthorization, "authorizedWhenInUse")
-        }
-        try XCTContext.runActivity(named: "trackOnce \(RadarE2ETrackOnceForm.plain)") { _ in try assertSucceededWhileUsing() }
+        try XCTContext.runActivity(named: "trackOnce \(RadarE2ETrackOnceForm.plain)") { _ in try assertTrackOnceSucceededWhileUsing(host) }
 
         let relaunchForms: [RadarE2ETrackOnceForm] = [
             .desiredAccuracy(.high, beacons: false),
@@ -52,7 +53,7 @@ final class RadarTrackOncePermissionUITests: RadarE2EPermissionUITestCase {
         for form in relaunchForms {
             try XCTContext.runActivity(named: "trackOnce \(form)") { _ in
                 try relaunch(host, form: form)
-                try assertSucceededWhileUsing()
+                try assertTrackOnceSucceededWhileUsing(host)
             }
         }
     }
