@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Reports E2E results to Testmo as one automation run in Native SDKs. `start` creates the run before
-# the tests, so Testmo times it from then. `finish` adds one thread per JUnit file (one per device),
-# completes the run, then links each test to the repository case in its @TestmoId annotation.
+# Reports E2E results to Testmo as one automation run in Native SDKs. `start` creates the run before the
+# builds. `finish` adds one thread per JUnit file (one per BrowserStack device, one for the simulator),
+# completes the run, timed by its longest thread rather than from `start`, which would count the builds and
+# any BrowserStack queue wait, then links each test to the repository case in its @TestmoId annotation.
 #
 # Usage: report-e2e-to-testmo.sh start
 #        report-e2e-to-testmo.sh finish <dir of JUnit files named "<device>.xml">
@@ -50,7 +51,7 @@ case "${1:?Pass start or finish}" in
       fi
     done
 
-    complete=(--instance "$INSTANCE" --run-id "$RUN_ID")
+    complete=(--instance "$INSTANCE" --run-id "$RUN_ID" --no-measure-elapsed)
     if [ -n "${BROWSERSTACK_URL:-}" ]; then
       testmo automation:resources:add-link --name "BrowserStack" --url "$BROWSERSTACK_URL" --resources "$WORK/complete.json"
       complete+=(--resources "$WORK/complete.json")
