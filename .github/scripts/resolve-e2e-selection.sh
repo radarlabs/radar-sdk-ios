@@ -4,12 +4,14 @@
 # Usage: resolve-e2e-selection.sh                   resolve the selection
 #        resolve-e2e-selection.sh default-devices   print every supported device as a JSON array
 # Env:   INPUTS (optional): toJSON(inputs). Unset, "", "null" and "{}" select every device and the whole suite.
-#        RUNNER: "simulator", or anything else for BrowserStack
+#        RUNNER: "both", "browserstack" or "simulator". The simulator covers iOS 26 only: "both" skips it when
+#        iOS 26 isn't selected, and "simulator" fails unless every iOS version or only iOS 26 is.
 #        GITHUB_OUTPUT, GITHUB_STEP_SUMMARY (set by Actions)
 # Inputs: ios_<N> booleans pick the iOS versions (none present means all of them).
 #        tests: comma-separated class or class/test ids; empty means the whole suite.
 #        tracking_options: "preset" adds a "Tracking options: preset" line to the Selection summary.
-# Writes devices, only_testing (Class/test ids, [] for the whole suite) and partial to GITHUB_OUTPUT.
+# Writes devices, only_testing (Class/test ids, [] for the whole suite), partial and simulator
+# (true when the simulator lane runs) to GITHUB_OUTPUT.
 set -euo pipefail
 
 # Each device name ends in its iOS major version.
@@ -30,6 +32,10 @@ fail() {
 }
 
 : "${RUNNER:?}" "${GITHUB_OUTPUT:?}" "${GITHUB_STEP_SUMMARY:?}"
+case "$RUNNER" in
+  both | browserstack | simulator) ;;
+  *) fail "RUNNER must be both, browserstack or simulator." ;;
+esac
 
 # shortcut: sees only direct "[final] class X: RadarE2EPermissionUITestCase" subclasses, their extensions and their
 # one-line "[attributes] func test…" (types end at a column-0 "}"); any other *Tests type fails, upgrade if tests move.
@@ -120,6 +126,8 @@ done <<<"$TESTS"
 
 PARTIAL=false
 if [ "$SELECTED" != "$ALL" ] || [ -n "$TESTS" ]; then PARTIAL=true; fi
+SIMULATOR=false
+if [ "$RUNNER" != browserstack ] && grep -qx 26 <<<"$(majors <<<"$SELECTED")"; then SIMULATOR=true; fi
 PRESET=$(jq -r '.tracking_options == "preset"' <<<"$IN")
 
 json_array() { jq -Rnc '[inputs | select(. != "")]'; }
@@ -129,15 +137,15 @@ ONLY_JSON=$(awk '!($0 in seen) { seen[$0] = 1; print }' <<<"$ONLY" | json_array)
   echo "devices=$SELECTED_JSON"
   echo "only_testing=$ONLY_JSON"
   echo "partial=$PARTIAL"
+  echo "simulator=$SIMULATOR"
 } >>"$GITHUB_OUTPUT"
 
 {
   printf '\n## Selection\n\n| iOS | Device |\n|---|---|\n'
-  if [ "$RUNNER" = simulator ]; then
-    echo '| 26.2 | Simulator |'
-  else
+  if [ "$RUNNER" != simulator ]; then
     while IFS= read -r device; do echo "| ${device##*-} | ${device%-*} |"; done <<<"$SELECTED"
   fi
+  if [ "$SIMULATOR" = true ]; then echo '| 26.2 | Simulator |'; fi
   echo
   if [ -z "$TESTS" ]; then
     echo '- Whole suite'
