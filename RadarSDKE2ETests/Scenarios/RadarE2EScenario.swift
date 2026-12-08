@@ -41,7 +41,7 @@ struct RadarE2ETrackingForm: Codable {
     let script: RadarE2ETrackingScript
     let intervals: RadarE2ETrackingIntervals
 
-    /// The custom stopped and moving intervals, in seconds. Must stay above 5: at or below it `presetContinuous` switches from its timer to continuous updates.
+    /// The custom moving interval, and the stopped interval when the preset has one, in seconds. Must stay above 5: at or below it `presetContinuous` switches from its timer to continuous updates.
     static let customInterval: Int32 = 10
     /// The custom sync interval, in seconds. Keep it below `customInterval` to allow for variation in when location fixes arrive.
     static let customSyncInterval: Int32 = 5
@@ -62,7 +62,7 @@ struct RadarE2ETrackingForm: Codable {
 
 /// Which intervals a tracking form runs with. `RADAR_E2E_TRACKING_OPTIONS` picks it in the UI test process.
 enum RadarE2ETrackingIntervals: String, Codable {
-    /// The preset with its stopped and moving intervals set to `RadarE2ETrackingForm.customInterval` and its sync interval to `customSyncInterval`.
+    /// The preset with its moving interval set to `RadarE2ETrackingForm.customInterval` and its sync interval to `customSyncInterval`. A nonzero stopped interval is set to `customInterval` too; a stopped interval of 0 (`presetResponsive`: no updates while stopped) stays 0.
     case custom
     /// The SDK preset unchanged.
     case preset

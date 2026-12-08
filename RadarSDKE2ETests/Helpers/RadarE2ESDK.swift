@@ -310,7 +310,10 @@ extension RadarE2ESDK {
         case .responsive: options = .presetResponsive
         }
         if form.intervals == .custom {
-            options.desiredStoppedUpdateInterval = RadarE2ETrackingForm.customInterval
+            // 0 means no timed updates while stopped (`presetResponsive`); custom only speeds a preset up, so it stays 0.
+            if options.desiredStoppedUpdateInterval != 0 {
+                options.desiredStoppedUpdateInterval = RadarE2ETrackingForm.customInterval
+            }
             options.desiredMovingUpdateInterval = RadarE2ETrackingForm.customInterval
             options.desiredSyncInterval = RadarE2ETrackingForm.customSyncInterval
         }
