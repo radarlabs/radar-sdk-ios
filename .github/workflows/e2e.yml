@@ -279,6 +279,8 @@ jobs:
           TEST_RUNNER_RADAR_E2E_BASE_URL: ${{ steps.target.outputs.base_url }}
           TEST_RUNNER_RADAR_E2E_PUBLISHABLE_KEY: ${{ secrets[steps.target.outputs.secret_name] }}
           TEST_RUNNER_RADAR_E2E_TRACKING_OPTIONS: ${{ inputs.tracking_options || 'custom' }}
+          # Staging only, even if a repository-level secret of this name appears later.
+          TEST_RUNNER_RADAR_E2E_SECRET_KEY: ${{ inputs.target != 'production' && secrets.RADAR_E2E_STAGING_SECRET_TEST_KEY || '' }}
           ONLY_TESTING: ${{ needs.start.outputs.only_testing }}
         run: |
           set -o pipefail
