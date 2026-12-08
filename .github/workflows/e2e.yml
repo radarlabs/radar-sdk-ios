@@ -7,7 +7,6 @@ run-name: >-
 
 # Runs the E2E suite on BrowserStack devices, one per supported iOS version. Not a required check.
 # PRs run it with the `run-e2e` label, master after the merge queue merges, both against staging.
-# A manual run can pick production, a radarlabs/server PR's preview API, the simulator, iOS versions and tests.
 on:
   pull_request:
     types: [opened, reopened, labeled, synchronize]
@@ -57,6 +56,11 @@ on:
         description: Comma-separated test classes or class/test ids to run. Empty runs the whole suite.
         type: string
         default: ''
+      tracking_options:
+        description: "custom: 10 s timer, 5 s sync; preset: the SDK presets, much slower"
+        type: choice
+        options: [custom, preset]
+        default: custom
 
 permissions:
   contents: read
@@ -83,7 +87,7 @@ jobs:
       deployment: false
     runs-on: macos-15
     # Keep this above TIMEOUT_SECONDS in run-browserstack-e2e.sh, so the Testmo report step can still run.
-    timeout-minutes: 90
+    timeout-minutes: ${{ inputs.tracking_options == 'preset' && 120 || 90 }}
     env:
       JUNIT_DIR: .build/e2e-junit
 
@@ -208,6 +212,7 @@ jobs:
         env:
           TEST_RUNNER_RADAR_E2E_BASE_URL: ${{ steps.target.outputs.base_url }}
           TEST_RUNNER_RADAR_E2E_PUBLISHABLE_KEY: ${{ secrets[steps.target.outputs.secret_name] }}
+          TEST_RUNNER_RADAR_E2E_TRACKING_OPTIONS: ${{ inputs.tracking_options || 'custom' }}
           ONLY_TESTING: ${{ steps.selection.outputs.only_testing }}
         run: |
           set -o pipefail
@@ -230,6 +235,8 @@ jobs:
           BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
           RADAR_E2E_BASE_URL: ${{ steps.target.outputs.base_url }}
           RADAR_E2E_PUBLISHABLE_KEY: ${{ secrets[steps.target.outputs.secret_name] }}
+          RADAR_E2E_TRACKING_OPTIONS: ${{ inputs.tracking_options || 'custom' }}
+          TIMEOUT_SECONDS: ${{ inputs.tracking_options == 'preset' && 6300 || 4800 }}
           BUILD_NAME: ${{ env.RUN_NAME }}
           DEVICES: ${{ steps.selection.outputs.devices }}
           ONLY_TESTING: ${{ steps.selection.outputs.only_testing }}
