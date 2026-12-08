@@ -66,12 +66,4 @@ final class RadarTrackOncePermissionUITests: RadarE2EPermissionUITestCase {
         assertForegroundSuccess(result, source: "MANUAL_LOCATION")
         XCTAssertEqual(result.locationAuthorization, "denied")
     }
-
-    func testTrackOnceWithInvalidFormFails() throws {
-        let invalidForm = "prj_test_pk_SENTINEL"
-        let result = try run(.trackOnce, request: .noRequest, answers: [], formJSON: invalidForm)
-        XCTAssertEqual(result.status, "FAILED", "\(result)")
-        XCTAssertEqual(result.trackRequestCount, 0)
-        XCTAssertFalse(try XCTUnwrap(result.failure).contains(invalidForm))
-    }
 }

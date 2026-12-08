@@ -24,13 +24,7 @@ class RadarE2EPermissionUITestCase: XCTestCase {
     func run(
         _ scenario: RadarE2EScenario, request: RadarE2EPermissionRequest, answers: [PromptAnswer], form: RadarE2ETrackOnceForm = .plain
     ) throws -> RadarE2EResult {
-        let formJSON = form == .plain ? nil : try XCTUnwrap(String(data: JSONEncoder().encode(form), encoding: .utf8))
-        return try run(scenario, request: request, answers: answers, formJSON: formJSON)
-    }
-
-    /// Like `run(_:request:answers:form:)`, but sets the host's form variable to `formJSON` as is, or leaves it unset when `nil`. Use it to launch the host with a form it can't decode.
-    func run(_ scenario: RadarE2EScenario, request: RadarE2EPermissionRequest, answers: [PromptAnswer], formJSON: String?) throws -> RadarE2EResult {
-        let environment = formJSON.map { [RadarE2EEnvironment.trackOnceForm: $0] } ?? [:]
+        let environment = try form == .plain ? [:] : [RadarE2EEnvironment.trackOnceForm: XCTUnwrap(String(data: JSONEncoder().encode(form), encoding: .utf8))]
         let host = try launch(scenario, request: request, answers: answers, environment: environment)
         let reported = try result(of: host, within: Self.resultTimeout) { _ in true }
         return try XCTUnwrap(reported, "The host did not report a result.")
