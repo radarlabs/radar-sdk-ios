@@ -12,6 +12,16 @@ struct RadarE2ETrackRequest: Decodable {
     let updatedAtMsDiff: Double?
 }
 
+/// A timestamp as the server writes it: ISO 8601 text with fractional seconds, such as `2026-01-02T03:04:05.678Z`.
+enum RadarE2EServerTimestamp {
+    /// Milliseconds since 1970, or nil when `text` is missing or isn't one.
+    static func milliseconds(_ text: String?) -> Int? {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return text.flatMap(formatter.date(from:)).map { Int(($0.timeIntervalSince1970 * 1000).rounded()) }
+    }
+}
+
 /// A GeoJSON point, as the server returns a user's location.
 struct RadarE2EGeoJSONPoint: Decodable {
     /// Longitude, then latitude.
@@ -40,7 +50,12 @@ struct RadarE2ETrackResponse: Decodable {
         let source: String?
         let location: RadarE2EGeoJSONPoint?
         let stopped: Bool?
+        /// When the server dated the user's location: the timestamp it measures dwell from. ISO 8601 text.
+        let updatedAt: String?
         let geofences: [Geofence]?
+
+        /// `updatedAt` in milliseconds since 1970. Nil when it is missing or isn't a timestamp.
+        var updatedAtMs: Int? { RadarE2EServerTimestamp.milliseconds(updatedAt) }
     }
 
     let meta: Meta?
@@ -56,8 +71,6 @@ struct RadarE2ETrackLog {
         let url: String
         /// Nil when the SDK did not log the params, as for replay requests, or they did not decode.
         let request: RadarE2ETrackRequest?
-        /// `ProcessInfo.systemUptime` when the request was logged.
-        let loggedAt: TimeInterval
         var statusCode: Int?
         /// Nil until the response is logged, or when its body did not decode.
         var response: RadarE2ETrackResponse?
@@ -74,14 +87,14 @@ struct RadarE2ETrackLog {
         trackURLs = ["\(host)/v1/track", "\(host)/v1/track/replay"]
     }
 
-    mutating func record(_ message: String, at uptime: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+    mutating func record(_ message: String) {
         let line = Self.withoutLogSuffix(message)
         guard line.contains("Radar API ") else {
             if let event = Self.locationEvent(in: line) { locationEvents.append(event) }
             return
         }
         if let url = Self.text(in: line, after: "Radar API request | method = POST; url = ", before: "; headers = "), trackURLs.contains(url) {
-            var exchange = Exchange(url: url, request: Self.text(in: line, after: "; params = ").flatMap(Self.decode), loggedAt: uptime)
+            var exchange = Exchange(url: url, request: Self.text(in: line, after: "; params = ").flatMap(Self.decode))
             // The SDK delivers each log line in its own task, so a response can arrive before its request.
             if let index = unmatchedResponses.firstIndex(where: { $0.url == url }) {
                 let early = unmatchedResponses.remove(at: index)
@@ -98,7 +111,7 @@ struct RadarE2ETrackLog {
                 exchanges[index].statusCode = status
                 exchanges[index].response = response
             } else {
-                unmatchedResponses.append(Exchange(url: url, request: nil, loggedAt: uptime, statusCode: status, response: response))
+                unmatchedResponses.append(Exchange(url: url, request: nil, statusCode: status, response: response))
             }
         }
     }

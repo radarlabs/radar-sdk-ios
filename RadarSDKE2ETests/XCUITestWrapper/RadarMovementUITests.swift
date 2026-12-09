@@ -40,14 +40,6 @@ private extension RadarE2EResult {
     }
 }
 
-private extension RadarE2EResult.Track {
-    /// The host's `elapsed` at the track's `updatedAt` as the server computes it: when the SDK logged the request, less the fix's age.
-    /// With no positive age the server uses its own clock, as it does for a foreground track unless the SDK config sends one, so the age counts as zero.
-    var updatedAt: Double? {
-        sentAt.map { $0 - max(updatedAtMsDiff ?? 0, 0) / 1000 }
-    }
-}
-
 private extension RadarE2ETrackingForm {
     /// The stop comes `stopDuration` after the last move, on the next tick; a failed fix costs another.
     var stopTimeout: TimeInterval { stopDuration + 2 * updateInterval + Self.margin }
@@ -86,7 +78,6 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
     private nonisolated static let dwelled = "user.dwelled_in_geofence"
     /// How close a track must be to a stop point. The two stop points are 120 m apart, so a track at one never counts for the other.
     private nonisolated static let stopTolerance: CLLocationDistance = 25
-    private nonisolated static let dwellTimingTolerance: TimeInterval = 2
     private nonisolated static let secretKeyPrefix = "prj_test_sk_"
 
     override func setUpWithError() throws {
@@ -222,24 +213,20 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
         }
     }
 
-    /// The dwell comes on the first track whose `updatedAt` is more than the geofence's `dwellThreshold` after the entry's. The tolerance covers the time a track takes to reach the host and the server.
+    /// The dwell comes on the first track whose `user.updatedAt` is more than the geofence's `dwellThreshold` after the entry track's: the server's own clock, which it measures dwell on.
     private func assertDwellLandsOnFirstTrackAfterThreshold(
         of spec: RadarE2EGeofenceSpec, in tracks: [RadarE2EResult.Track], entryIndex: Int, dwellIndex: Int
     ) throws {
-        let threshold = try XCTUnwrap(spec.dwellThreshold) * 60
-        let entryUpdatedAt = try XCTUnwrap(tracks[entryIndex].updatedAt, "The track that entered \(spec.externalId) had no send time.")
-        for index in (entryIndex + 1)...dwellIndex {
-            let updatedAt = try XCTUnwrap(tracks[index].updatedAt, "Track \(index) had no send time.")
-            let offset = updatedAt - entryUpdatedAt
-            if index == dwellIndex {
-                XCTAssertGreaterThanOrEqual(
-                    offset, threshold - Self.dwellTimingTolerance, "The dwell came on a track \(offset) s after the entry's, before the \(threshold) s threshold.")
-            } else {
-                XCTAssertLessThanOrEqual(
-                    offset, threshold + Self.dwellTimingTolerance,
-                    "Track \(index) came \(offset) s after the entry's, past the \(threshold) s threshold, and carried no dwell.")
-            }
+        let thresholdMs = Int((try XCTUnwrap(spec.dwellThreshold) * 60_000).rounded())
+        let entryMs = try XCTUnwrap(tracks[entryIndex].userUpdatedAtMs, "The track that entered \(spec.externalId) had no user.updatedAt.")
+        let offsets = try ((entryIndex + 1)...dwellIndex).map { index in
+            try XCTUnwrap(tracks[index].userUpdatedAtMs, "Track \(index) had no user.updatedAt.") - entryMs
         }
+        let firstPast = offsets.firstIndex { $0 > thresholdMs }.map { $0 + entryIndex + 1 }
+        XCTAssertEqual(
+            firstPast, dwellIndex,
+            "The dwell came on track \(dwellIndex), but the first track more than \(thresholdMs) ms after the entry's was \(firstPast.map(String.init) ?? "none"). Milliseconds after the entry on each track up to the dwell: \(offsets)."
+        )
     }
 
     /// Polls the server's user until it is `userId`, near `location`, stopped as `stopped` says (nil skips the check), and in exactly `geofences` of the movement geofences, because the server can lag the tracks it answered.
