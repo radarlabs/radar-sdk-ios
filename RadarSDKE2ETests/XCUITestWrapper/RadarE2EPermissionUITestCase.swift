@@ -65,10 +65,15 @@ class RadarE2EPermissionUITestCase: XCTestCase {
             let button = springboard.alerts.buttons[answer.rawValue]
             XCTAssertTrue(
                 button.waitForExistence(timeout: Self.promptTimeout),
-                "The location prompt never offered \(answer). Alerts on screen: \(describeAlerts(on: springboard)). \(describeLatestResult(of: host))")
+                "The location prompt never offered \(answer). \(describeScreen(of: host))")
             button.tap()
         }
         return host
+    }
+
+    /// The alerts springboard shows and the host's last result, for a failure message.
+    private func describeScreen(of host: XCUIApplication) -> String {
+        "Alerts on screen: \(describeAlerts(on: XCUIApplication(bundleIdentifier: "com.apple.springboard"))). \(describeLatestResult(of: host))"
     }
 
     private func describeAlerts(on springboard: XCUIApplication) -> String {
@@ -117,7 +122,7 @@ class RadarE2EPermissionUITestCase: XCTestCase {
     /// Waits for the result of the host's `trackOnce` run. Call it after `launch` or `relaunch` returns, so it can't read an earlier run's result.
     func trackOnceResult(of host: XCUIApplication) throws -> RadarE2EResult {
         let reported = try result(of: host, within: Self.resultTimeout) { _ in true }
-        return try XCTUnwrap(reported, "The host did not report a result.")
+        return try XCTUnwrap(reported, "The host did not report a result. \(describeScreen(of: host))")
     }
 
     /// Polls the host's result until `condition` holds, and returns the snapshot that first met it. Returns nil when `timeout` passes first.

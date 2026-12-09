@@ -171,4 +171,22 @@ final class RadarE2ETrackLogTests: XCTestCase {
         log.record(requestLine("/v1/track", params: #"{"source":"Location timeout"}"#))
         XCTAssertEqual(log.locationEvents, [])
     }
+
+    func testRecordReplacesUnexpectedLocationSourceWithOther() {
+        var log = makeLog()
+        log.record("🦅 Handling location | source = https://api.example.com/v1?key=secret; location = <+40.78382,-73.97536>\(Self.backgroundSuffix)")
+        XCTAssertEqual(log.locationEvents, ["handled other"])
+    }
+
+    func testRecordReplacesUnexpectedErrorDomainWithOtherAndKeepsCode() {
+        var log = makeLog()
+        log.record("🦅 CLLocation manager error | error = Error Domain=https://api.example.com/v1?key=secret Code=1 \"(null)\"\(Self.backgroundSuffix)")
+        XCTAssertEqual(log.locationEvents, ["error other 1"])
+    }
+
+    func testRecordDropsNonNumericErrorCode() {
+        var log = makeLog()
+        log.record("🦅 CLLocation manager error | error = Error Domain=kCLErrorDomain Code=secret \"(null)\"\(Self.backgroundSuffix)")
+        XCTAssertEqual(log.locationEvents, ["error other"])
+    }
 }
