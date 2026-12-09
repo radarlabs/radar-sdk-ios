@@ -22,6 +22,7 @@ struct RadarE2EServerUser: Decodable {
 
     let userId: String?
     let location: RadarE2EGeoJSONPoint?
+    let stopped: Bool?
     let geofences: [Geofence]?
 }
 
@@ -154,13 +155,18 @@ extension RadarE2EGeofenceSpec {
 }
 
 extension RadarE2EServerUser {
-    /// Nil when this is the user `userId`, within `within` metres of `near`, and in exactly the geofences `geofences` (external IDs) among those tagged `tag`.
+    /// Nil when this is the user `userId`, within `within` metres of `near`, stopped as `stopped` says (nil skips the check), and in exactly the geofences `geofences` (external IDs) among those tagged `tag`.
     /// Otherwise names the first field that isn't. Text never includes the user ID.
-    func mismatch(userId expectedUserId: String, near: CLLocation, within: CLLocationDistance, geofences expected: Set<String>, tag: String) -> String? {
+    func mismatch(
+        userId expectedUserId: String, near: CLLocation, within: CLLocationDistance, stopped expectedStopped: Bool?, geofences expected: Set<String>, tag: String
+    ) -> String? {
         guard userId == expectedUserId else { return "user.userId was not this run's user ID." }
         guard let coordinates = location?.coordinates, coordinates.count == 2 else { return "user.location was missing." }
         let metresOff = CLLocation(latitude: coordinates[1], longitude: coordinates[0]).distance(from: near)
         guard metresOff <= within else { return "user.location was \(Int(metresOff.rounded())) m from the expected location, not within \(Int(within)) m." }
+        if let expectedStopped, stopped != expectedStopped {
+            return "user.stopped was \(stopped.map { "\($0)" } ?? "missing"), not \(expectedStopped)."
+        }
         let seen = Set((geofences ?? []).filter { $0.tag == tag }.compactMap(\.externalId))
         guard seen == expected else { return "user.geofences with tag \(tag) were \(seen.sorted()), not \(expected.sorted())." }
         return nil

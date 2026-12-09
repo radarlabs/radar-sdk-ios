@@ -86,14 +86,16 @@ final class RadarE2EServerTests: XCTestCase {
     private static let fixtureLocation = CLLocation(latitude: 40.78382, longitude: -73.97536)
 
     /// A server user at the fixture, in no geofence, unless a parameter says otherwise.
-    private func serverUser(userId: String? = "ios-e2e-1", latitude: Double? = 40.78382, geofences: [(tag: String, externalId: String)] = []) -> RadarE2EServerUser {
+    private func serverUser(
+        userId: String? = "ios-e2e-1", latitude: Double? = 40.78382, stopped: Bool? = nil, geofences: [(tag: String, externalId: String)] = []
+    ) -> RadarE2EServerUser {
         RadarE2EServerUser(
-            userId: userId, location: latitude.map { RadarE2EGeoJSONPoint(coordinates: [-73.97536, $0]) },
+            userId: userId, location: latitude.map { RadarE2EGeoJSONPoint(coordinates: [-73.97536, $0]) }, stopped: stopped,
             geofences: geofences.map { RadarE2EServerUser.Geofence(tag: $0.tag, externalId: $0.externalId) })
     }
 
-    private func mismatch(of user: RadarE2EServerUser, geofences: Set<String> = []) -> String? {
-        user.mismatch(userId: "ios-e2e-1", near: Self.fixtureLocation, within: 100, geofences: geofences, tag: "e2e-movement")
+    private func mismatch(of user: RadarE2EServerUser, stopped: Bool? = nil, geofences: Set<String> = []) -> String? {
+        user.mismatch(userId: "ios-e2e-1", near: Self.fixtureLocation, within: 100, stopped: stopped, geofences: geofences, tag: "e2e-movement")
     }
 
     func testFetchGeofenceSendsSecretKeyToTagAndExternalIdPath() throws {
@@ -166,6 +168,12 @@ final class RadarE2EServerTests: XCTestCase {
         XCTAssertEqual(user.location?.coordinates, [-73.97536, 40.78382])
         XCTAssertEqual(user.geofences?.map(\.externalId), ["overlap-a", "overlap-b", "other"])
         XCTAssertEqual(user.geofences?.map(\.tag), ["e2e-movement", "e2e-movement", "elsewhere"])
+    }
+
+    func testFetchUserDecodesStopped() throws {
+        StubURLProtocol.answer(with: .response(statusCode: 200, body: #"{"meta":{"code":200},"user":{"userId":"ios-e2e-1","stopped":true}}"#))
+
+        XCTAssertEqual(try makeServer().fetchUser("ios-e2e-1").stopped, true)
     }
 
     func testFetchUserSendsSecretKeyToUserIdPath() throws {
@@ -350,6 +358,25 @@ final class RadarE2EServerTests: XCTestCase {
 
     func testServerUserNamesLocationWhenMissing() {
         XCTAssertEqual(mismatch(of: serverUser(latitude: nil)), "user.location was missing.")
+    }
+
+    func testServerUserMatchesWhenStoppedAgrees() {
+        XCTAssertNil(mismatch(of: serverUser(stopped: true), stopped: true))
+        XCTAssertNil(mismatch(of: serverUser(stopped: false), stopped: false))
+    }
+
+    func testServerUserNamesStoppedWhenItDiffers() {
+        XCTAssertEqual(mismatch(of: serverUser(stopped: false), stopped: true), "user.stopped was false, not true.")
+    }
+
+    func testServerUserNamesStoppedWhenServerHasNone() {
+        XCTAssertEqual(mismatch(of: serverUser(stopped: nil), stopped: true), "user.stopped was missing, not true.")
+    }
+
+    func testServerUserSkipsStoppedWhenNotExpected() {
+        XCTAssertNil(mismatch(of: serverUser(stopped: true)))
+        XCTAssertNil(mismatch(of: serverUser(stopped: false)))
+        XCTAssertNil(mismatch(of: serverUser(stopped: nil)))
     }
 
     func testServerUserNamesGeofencesWhenTaggedSetDiffers() {

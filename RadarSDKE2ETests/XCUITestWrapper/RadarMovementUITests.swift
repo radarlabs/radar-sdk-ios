@@ -163,14 +163,15 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
         }
     }
 
-    /// Polls the server's user until it is `userId`, near `location`, and in none of the movement geofences, because the server can lag the tracks it answered.
-    private func assertServerUser(_ userId: String, near location: CLLocation, on server: RadarE2EServer) {
+    /// Polls the server's user until it is `userId`, near `location`, stopped as `stopped` says (nil skips the check), and in exactly `geofences` of the movement geofences, because the server can lag the tracks it answered.
+    private func assertServerUser(_ userId: String, near location: CLLocation, stopped: Bool?, geofences: Set<String>, on server: RadarE2EServer) {
         let seen = LastSeen()
         let matches = XCTNSPredicateExpectation(
             predicate: NSPredicate { _, _ in
                 do {
                     let mismatch = try server.fetchUser(userId).mismatch(
-                        userId: userId, near: location, within: Self.serverTolerance, geofences: [], tag: RadarE2EConfiguration.movementTag)
+                        userId: userId, near: location, within: Self.serverTolerance, stopped: stopped, geofences: geofences,
+                        tag: RadarE2EConfiguration.movementTag)
                     seen.keep(mismatch ?? "no mismatch")
                     return mismatch == nil
                 } catch {
@@ -234,6 +235,6 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
                 XCTAssertEqual(track.foreground, true, "A track that carried a geofence event was not sent in the foreground.")
             }
         }
-        assertServerUser(try XCTUnwrap(host.launchEnvironment[RadarE2EEnvironment.userID]), near: end, on: server)
+        assertServerUser(try XCTUnwrap(host.launchEnvironment[RadarE2EEnvironment.userID]), near: end, stopped: nil, geofences: [], on: server)
     }
 }
