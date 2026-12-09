@@ -116,14 +116,14 @@ struct RadarE2EResult: Codable {
     /// The SDK's location outcomes, in order: "handled <SOURCE>", "timeout", or "error <domain> <code>". `trackOnce` reports those since the call began, tracking scenarios the last 10.
     var locationEvents: [String]?
 
+    /// An event in a track response. A geofence event names its geofence.
+    struct Event: Codable {
+        let type: String?
+        let geofenceExternalId: String?
+    }
+
     /// One logged track exchange: the request the SDK sent and what its response said.
     struct Track: Codable {
-        /// An event in the track response. A geofence event names its geofence.
-        struct Event: Codable {
-            let type: String?
-            let geofenceExternalId: String?
-        }
-
         let userIdMatches: Bool
         let foreground: Bool?
         let source: String?
