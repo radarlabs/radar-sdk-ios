@@ -6,10 +6,10 @@ These tests run the Radar SDK on an iOS simulator against the live Radar API and
 
 | Folder | Contents |
 |---|---|
-| `Helpers/` | Code the host app uses: configuration, the SDK driver (`RadarE2ESDK`), and the SDK log parser (`RadarE2ETrackLog.swift`). The parser is also compiled into `RadarSDKTests`, whose `RadarE2ETrackLogTests` run with the unit tests (`make test`, and CI). |
+| `Helpers/` | Code the host app uses: configuration, the SDK driver (`RadarE2ESDK`), and the SDK log parser (`RadarE2ETrackLog.swift`). The parser, the configuration and the scenario types are also compiled into `RadarSDKTests`, whose `RadarE2ETrackLogTests` and `RadarE2EServerTests` run with the unit tests (`make test`, and CI). |
 | `Scenarios/` | The scenarios and `trackOnce` forms the host app can run, and the result it reports. The XCUITests share this code. |
 | `TestHost/` | The `RadarE2ETestHost` app. XCUITests launch it. |
-| `XCUITestWrapper/` | XCUITests that launch the host app and answer system permission prompts: `RadarTrackOncePermissionUITests` and `RadarTrackingPermissionUITests`. |
+| `XCUITestWrapper/` | XCUITests that launch the host app and answer system permission prompts: `RadarTrackOncePermissionUITests` and `RadarTrackingPermissionUITests`. `RadarE2EServer.swift` is not a test: it reads the staging test project with its secret key, and is also compiled into `RadarSDKTests`. The host app never gets it. |
 
 One suite, `RadarSDKE2EPermissionUITests`, launches the host app, resets its location permission for each test, taps the system prompts, and checks what the host reports. Put every test that varies permissions or `trackOnce` options in `RadarTrackOncePermissionUITests`. Put every `startTracking` and `stopTracking` journey in `RadarTrackingPermissionUITests`.
 
@@ -92,6 +92,21 @@ You need:
 | `TEST_RUNNER_RADAR_E2E_TRACKING_OPTIONS` | Optional. `preset` runs the tracking tests with the SDK presets unchanged, which takes much longer. Unset runs the `custom` intervals. |
 
 `xcodebuild` strips the `TEST_RUNNER_` prefix, so the tests read `RADAR_E2E_BASE_URL`, `RADAR_E2E_PUBLISHABLE_KEY` and `RADAR_E2E_TRACKING_OPTIONS`. Pass the key only through the environment, never in a file in the repo. The SDK caches the key in the host app's UserDefaults on the simulator. Each test clears the SDK's stored settings before it starts.
+
+## Movement fixtures
+
+The movement tests expect four geofences on the staging test project. Make them by hand in test mode and enable them: there is no script. Each is a circle with tag `e2e-movement` and longitude `-73.97536`, the fixture's. `RadarE2EConfiguration.swift` holds the same values.
+
+| externalId | Latitude | Radius (m) | `dwellThreshold` (minutes) | `stopDetection` | South of the fixture |
+|---|---|---|---|---|---|
+| `entry-exit` | 40.77211 | 100 | none | off | 1,300 m |
+| `overlap-a` | 40.76536 | 150 | none | off | 2,050 m |
+| `overlap-b` | 40.76401 | 150 | none | off | 2,200 m |
+| `dwell-stop` | 40.75770 | 100 | 0.25 | on | 2,900 m |
+
+Each edge is more than 1.2 km from the fixture, so the 1,000 m nearby sync of the other tests never sees one. `overlap-a` and `overlap-b` overlap: their centres are 150 m apart. `dwell-stop` is for dwell and stop tests that don't exist yet.
+
+Before it moves the device, the movement precheck reads each geofence its journey uses and fails with `Staging fixtures missing:` when one is gone or edited. It compares `dwellThreshold`, `stopDetection`, the radius, and the centre, which may differ by 1 m.
 
 ## Run RadarSDKE2EPermissionUITests
 
