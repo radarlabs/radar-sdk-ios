@@ -9,9 +9,9 @@ These tests run the Radar SDK on an iOS simulator against the live Radar API and
 | `Helpers/` | Code the host app uses: configuration, the SDK driver (`RadarE2ESDK`), and the SDK log parser (`RadarE2ETrackLog.swift`). The parser, the configuration and the scenario types are also compiled into `RadarSDKTests`, whose `RadarE2ETrackLogTests` and `RadarE2EServerTests` run with the unit tests (`make test`, and CI). |
 | `Scenarios/` | The scenarios and `trackOnce` forms the host app can run, and the result it reports. The XCUITests share this code. |
 | `TestHost/` | The `RadarE2ETestHost` app. XCUITests launch it. |
-| `XCUITestWrapper/` | XCUITests that launch the host app and answer system permission prompts: `RadarTrackOncePermissionUITests` and `RadarTrackingPermissionUITests`. `RadarE2EServer.swift` is not a test: it reads the staging test project with its secret key, and is also compiled into `RadarSDKTests`. The host app never gets it. |
+| `XCUITestWrapper/` | XCUITests that launch the host app and answer system permission prompts: `RadarTrackOncePermissionUITests`, `RadarTrackingPermissionUITests` and `RadarMovementUITests`. `RadarE2EServer.swift` is not a test: it reads the staging test project with its secret key, and is also compiled into `RadarSDKTests`. The host app never gets it. |
 
-One suite, `RadarSDKE2EPermissionUITests`, launches the host app, resets its location permission for each test, taps the system prompts, and checks what the host reports. Put every test that varies permissions or `trackOnce` options in `RadarTrackOncePermissionUITests`. Put every `startTracking` and `stopTracking` journey in `RadarTrackingPermissionUITests`.
+One suite, `RadarSDKE2EPermissionUITests`, launches the host app, resets its location permission for each test, taps the system prompts, and checks what the host reports. Put every test that varies permissions or `trackOnce` options in `RadarTrackOncePermissionUITests`. Put every `startTracking` and `stopTracking` journey in `RadarTrackingPermissionUITests`. Put every journey that moves the device along a route in `RadarMovementUITests`; it runs only on the simulator lane against staging.
 
 ## What the tests check
 
@@ -89,9 +89,27 @@ You need:
 |---|---|
 | `TEST_RUNNER_RADAR_E2E_BASE_URL` | The Radar API origin for the key's environment. The dashboard and marketing site won't work. Use HTTPS, or HTTP on `localhost` or `127.0.0.1`, with no path or query. |
 | `TEST_RUNNER_RADAR_E2E_PUBLISHABLE_KEY` | The project's test publishable key. It starts with `prj_test_pk_`. |
+| `TEST_RUNNER_RADAR_E2E_SECRET_KEY` | Only for `RadarMovementUITests`, which runs against a staging base URL (a host that ends `.radar-staging.com`). The staging test project's secret key. It starts with `prj_test_sk_`. Only the UI test process reads it: the host app never gets it. On any other base URL the movement tests skip. |
 | `TEST_RUNNER_RADAR_E2E_TRACKING_OPTIONS` | Optional. `preset` runs the tracking tests with the SDK presets unchanged, which takes much longer. Unset runs the `custom` intervals. |
 
-`xcodebuild` strips the `TEST_RUNNER_` prefix, so the tests read `RADAR_E2E_BASE_URL`, `RADAR_E2E_PUBLISHABLE_KEY` and `RADAR_E2E_TRACKING_OPTIONS`. Pass the key only through the environment, never in a file in the repo. The SDK caches the key in the host app's UserDefaults on the simulator. Each test clears the SDK's stored settings before it starts.
+`xcodebuild` strips the `TEST_RUNNER_` prefix, so the tests read `RADAR_E2E_BASE_URL`, `RADAR_E2E_PUBLISHABLE_KEY`, `RADAR_E2E_SECRET_KEY` and `RADAR_E2E_TRACKING_OPTIONS`. Pass the key only through the environment, never in a file in the repo. The SDK caches the key in the host app's UserDefaults on the simulator. Each test clears the SDK's stored settings before it starts.
+
+## Movement tests
+
+`RadarMovementUITests` moves the device along a route with `XCUIDevice.shared.location` while the host tracks, and checks the geofence events the server answers. It runs only on the simulator and only against staging: its fixtures exist only on the staging test project, and it reads them with the secret key. Anywhere else it skips. On staging, a missing or malformed `RADAR_E2E_SECRET_KEY` fails it.
+
+`testForegroundRouteEntersAndExitsEachGeofenceOnce` tracks with `continuous`, `.whenInUse` and the usual `custom` or `preset` intervals. Before it moves the device, it runs the fixture precheck below. Then it waits for the first track and checks that the Swift location manager runs. It walks the route at 10 m/s, in steps of at most 50 m. All points are on the fixture's longitude:
+
+1. From the fixture to the `entry-exit` centre, 1,300 m. The test waits for `user.entered_geofence` for `entry-exit`.
+2. 250 m south of the `entry-exit` centre. It waits for `user.exited_geofence`.
+3. To the midpoint of the `overlap-a` and `overlap-b` centres, 75 m from each, inside both. It waits for an entry into each, and for a track whose `user.geofences` lists both.
+4. 300 m south of the `overlap-b` centre. It waits for an exit from each.
+
+A step comes when the host's `elapsed` has advanced by the step's length over the speed, so a host that stops publishing fails the walk. Each wait ends at a deadline, never a sleep, and waits for one more responded track after the events, so a duplicate entry or exit shows before the walk moves on. A failed wait lists the geofence events seen so far and what the host showed.
+
+At the end, each of the three geofences has exactly one entry and one exit across all responded tracks, the entry first. Every track has status 200 and this run's user ID, and no failure but `ERROR_LOCATION` was reported. Then the test reads the user from the server for up to 10 s, because the server can lag, until it is within 100 m of the last point and in none of the movement geofences.
+
+The events come only from the `/v1/track` responses the SDK logged, never from `GET /v1/events`. The test process reads the server only for the fixtures and the final user.
 
 ## Movement fixtures
 
@@ -156,7 +174,7 @@ Use `preset` to check the suite under production intervals, for example before a
 
 ### BrowserStack
 
-The workflow builds the host app and test runner for devices without signing them; BrowserStack re-signs both. `.github/scripts/run-browserstack-e2e.sh` uploads both, starts one BrowserStack build on every selected device with the fixture location spoofed, and waits for it. The run summary opens with a Selection section, from the start job, that lists the devices and tests the run covers. The BrowserStack job adds each device's result and a link to the BrowserStack build. On a fresh launch, a low-accuracy (kilometre) `trackOnce` got either a real coarse fix from BrowserStack's lab, about 5 km accuracy, or no fix at all (`ERROR_LOCATION`). On iOS 16.4 and later, each test sets the fixture as the device location with `XCUIDevice.shared.location`. The tracking tests skip below iOS 16.4, because they need it too, so those devices run only the `trackOnce` tests. `testStartTrackingResponsiveWithAlwaysSetsBubbleGeofence` runs only in the simulator lane; on BrowserStack devices it skips. The job fails unless every selected device passes. A device whose selected tests all skip doesn't fail it.
+The workflow builds the host app and test runner for devices without signing them; BrowserStack re-signs both. `.github/scripts/run-browserstack-e2e.sh` uploads both, starts one BrowserStack build on every selected device with the fixture location spoofed, and waits for it. The run summary opens with a Selection section, from the start job, that lists the devices and tests the run covers. The BrowserStack job adds each device's result and a link to the BrowserStack build. On a fresh launch, a low-accuracy (kilometre) `trackOnce` got either a real coarse fix from BrowserStack's lab, about 5 km accuracy, or no fix at all (`ERROR_LOCATION`). On iOS 16.4 and later, each test sets the fixture as the device location with `XCUIDevice.shared.location`. The tracking tests skip below iOS 16.4, because they need it too, so those devices run only the `trackOnce` tests. `testStartTrackingResponsiveWithAlwaysSetsBubbleGeofence` and `RadarMovementUITests` run only in the simulator lane; on BrowserStack devices they skip. The job fails unless every selected device passes. A device whose selected tests all skip doesn't fail it.
 
 The plan's parallels fit one build at a time, so BrowserStack runs wait in one queue (`queue: max`) and start one at a time, oldest first. A new push to a PR doesn't cancel its earlier run; both run in turn. Only the BrowserStack lane waits in that queue (`e2e-browserstack`). The simulator lane has no concurrency group, so it never queues behind BrowserStack.
 
@@ -182,11 +200,11 @@ The workflow builds the API URL itself and never takes a key or URL as an input,
 |---|---|---|
 | `staging` | `staging` | `RADAR_E2E_STAGING_PUBLISHABLE_TEST_KEY` |
 | `production` | `production` | `RADAR_E2E_PRODUCTION_PUBLISHABLE_TEST_KEY` |
-| `staging`, simulator lane only | `staging` | `RADAR_E2E_STAGING_SECRET_TEST_KEY` (optional) |
+| `staging`, simulator lane only | `staging` | `RADAR_E2E_STAGING_SECRET_TEST_KEY` |
 
 Set the production secret on the `production` environment only. Restrict that environment to the `master` branch and require a reviewer, so no other branch can read the key. The production test project needs the same SDK configuration as the staging one (see Setup).
 
-`RADAR_E2E_STAGING_SECRET_TEST_KEY` is the staging test project's secret key, which starts with `prj_test_sk_`. The simulator lane passes it to the tests as `RADAR_E2E_SECRET_KEY` (the `TEST_RUNNER_` prefix is stripped), and only on staging runs. The host app and the BrowserStack lane never get it. It is optional for now: nothing reads it yet, and a run without it still passes.
+`RADAR_E2E_STAGING_SECRET_TEST_KEY` is the staging test project's secret key, which starts with `prj_test_sk_`. The simulator lane passes it to the tests as `RADAR_E2E_SECRET_KEY` (the `TEST_RUNNER_` prefix is stripped), and only on staging runs. The host app and the BrowserStack lane never get it. `RadarMovementUITests` reads it, so a staging simulator run without it fails that class. A silent skip would fake a green run.
 
 ### Testmo
 
@@ -217,3 +235,5 @@ To add a tracking journey, follow these steps:
 1. Add a case to `RadarE2ETrackingPreset` or `RadarE2ETrackingScript`, and handle it in `RadarE2ESDK`.
 2. In `RadarTrackingPermissionUITests`, call `launch(_:request:answers:environment:)` with the form in `RADAR_E2E_TRACKING_FORM`, then `result(of:within:where:)` for each thing the test waits for.
 3. Wait on a condition with a deadline. To show something never happens, call `laterResult(of:after:seconds:)` with a window longer than one tracking interval, and assert on the snapshot it returns. The wait is on the host's `elapsed`, so a host that stopped publishing fails it. Never sleep.
+
+To add a movement journey, add a test to `RadarMovementUITests`. Check the fixtures first, then call `launchTracking(_:request:answers:)`, and move the device with its `walk(_:from:through:)` and `hold(_:form:for:)`. Add a geofence it needs to `RadarE2EConfiguration` and to the Movement fixtures table, and make it on the staging test project.
