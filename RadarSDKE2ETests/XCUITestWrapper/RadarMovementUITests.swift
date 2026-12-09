@@ -40,6 +40,19 @@ private extension RadarE2EResult {
     }
 }
 
+private extension RadarE2EResult.Track {
+    /// The host's `elapsed` when the SDK took the fix: when it logged the request, less the fix's age. Nil when either is missing.
+    var fixedAt: Double? {
+        guard let sentAt, let updatedAtMsDiff else { return nil }
+        return sentAt - updatedAtMsDiff / 1000
+    }
+}
+
+private extension RadarE2ETrackingForm {
+    /// The stop comes `stopDuration` after the last move, on the next tick; a failed fix costs another.
+    var stopTimeout: TimeInterval { stopDuration + 2 * updateInterval + Self.margin }
+}
+
 /// The last thing a poll saw. XCTest evaluates the poll's predicate off the main actor, so a lock guards it.
 private final class LastSeen: @unchecked Sendable {
     private let lock = NSLock()
@@ -70,6 +83,10 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
     private nonisolated static let crossingMargin: CLLocationDistance = 50
     private nonisolated static let entered = "user.entered_geofence"
     private nonisolated static let exited = "user.exited_geofence"
+    private nonisolated static let dwelled = "user.dwelled_in_geofence"
+    /// How close a track must be to a stop point. The two stop points are 120 m apart, so a track at one never counts for the other.
+    private nonisolated static let stopTolerance: CLLocationDistance = 25
+    private nonisolated static let dwellTimingTolerance: TimeInterval = 2
     private nonisolated static let secretKeyPrefix = "prj_test_sk_"
 
     override func setUpWithError() throws {
@@ -153,12 +170,74 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
             """)
     }
 
+    /// Waits for a responded track after the first `count` of them that is within `stopTolerance` of `location` and has `stopped` as given.
+    private func waitForTrack(
+        _ host: XCUIApplication, after count: Int, near location: CLLocation, stopped: Bool, within timeout: TimeInterval
+    ) throws -> RadarE2EResult {
+        try XCTUnwrap(
+            try result(of: host, within: timeout) { result in
+                result.respondedTracks.dropFirst(count).contains { $0.distance(from: location) <= Self.stopTolerance && $0.stopped == stopped }
+            },
+            """
+            No track after the first \(count) came within \(Self.stopTolerance) m of the stop with stopped \(stopped) within \(timeout) s. \
+            Geofence events seen so far: \(describeGeofenceEvents(of: host)). \(describeLatestResult(of: host))
+            """)
+    }
+
     /// Fails with the first `Staging fixtures missing:` message, before the device moves.
     private func checkFixtures(_ specs: [RadarE2EGeofenceSpec], on server: RadarE2EServer) throws {
         for spec in specs {
             if let mismatch = try server.fixtureMismatch(spec, tag: RadarE2EConfiguration.movementTag) {
                 XCTFail(mismatch)
                 return
+            }
+        }
+    }
+
+    /// Checks `fixtures`, then launches tracking behind the While Using prompt and waits for the first responded track, which must come from the Swift location manager.
+    /// Puts the device back at the fixture when the test ends.
+    private func launchJourney(
+        _ form: RadarE2ETrackingForm, fixtures: [RadarE2EGeofenceSpec], on server: RadarE2EServer
+    ) throws -> (host: XCUIApplication, first: RadarE2EResult) {
+        try checkFixtures(fixtures, on: server)
+        addTeardownBlock { @MainActor in Self.setDeviceLocation(RadarE2EConfiguration.location) }
+
+        let host = try launchTracking(form, request: .whenInUse, answers: [.allowWhileUsing])
+        let first = try XCTUnwrap(
+            try result(of: host, within: form.firstTrackTimeout) { !$0.respondedTracks.isEmpty },
+            "No track got a response within \(form.firstTrackTimeout) s. \(describeLatestResult(of: host))")
+        XCTAssertEqual(first.useSwiftLocationManager, true, "The run did not use the Swift location manager.")
+        return (host, first)
+    }
+
+    /// Fails unless the SDK reported nothing but `ERROR_LOCATION`, and every responded track has status 200 and this run's user ID, and was sent in the foreground when it carried a geofence event.
+    private func assertTracksSucceeded(_ snapshot: RadarE2EResult) {
+        assertTrackedCleanly(snapshot)
+        for track in snapshot.respondedTracks {
+            XCTAssertEqual(track.statusCode, 200)
+            XCTAssertTrue(track.userIdMatches)
+            if (track.events ?? []).contains(where: { $0.geofenceExternalId != nil }) {
+                XCTAssertEqual(track.foreground, true, "A track that carried a geofence event was not sent in the foreground.")
+            }
+        }
+    }
+
+    /// The dwell comes on the first track whose fix is more than the geofence's `dwellThreshold` after the entry's. The tolerance covers the time a track takes to reach the host and the server.
+    private func assertDwellLandsOnFirstTrackAfterThreshold(
+        of spec: RadarE2EGeofenceSpec, in tracks: [RadarE2EResult.Track], entryIndex: Int, dwellIndex: Int
+    ) throws {
+        let threshold = try XCTUnwrap(spec.dwellThreshold) * 60
+        let entryFix = try XCTUnwrap(tracks[entryIndex].fixedAt, "The track that entered \(spec.externalId) had no send time or location age.")
+        for index in (entryIndex + 1)...dwellIndex {
+            let fix = try XCTUnwrap(tracks[index].fixedAt, "Track \(index) had no send time or location age.")
+            let offset = fix - entryFix
+            if index == dwellIndex {
+                XCTAssertGreaterThanOrEqual(
+                    offset, threshold - Self.dwellTimingTolerance, "The dwell came on a track \(offset) s after the entry's, before the \(threshold) s threshold.")
+            } else {
+                XCTAssertLessThanOrEqual(
+                    offset, threshold + Self.dwellTimingTolerance,
+                    "Track \(index) came \(offset) s after the entry's, past the \(threshold) s threshold, and carried no dwell.")
             }
         }
     }
@@ -189,14 +268,7 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
         let form = RadarE2ETrackingForm(preset: .continuous, script: .keepTracking, intervals: Self.intervals)
         let geofences = [RadarE2EConfiguration.entryExit, RadarE2EConfiguration.overlapA, RadarE2EConfiguration.overlapB]
         let server = try Self.stagingServer()
-        try checkFixtures(geofences, on: server)
-        addTeardownBlock { @MainActor in Self.setDeviceLocation(RadarE2EConfiguration.location) }
-
-        let host = try launchTracking(form, request: .whenInUse, answers: [.allowWhileUsing])
-        let first = try XCTUnwrap(
-            try result(of: host, within: form.firstTrackTimeout) { !$0.respondedTracks.isEmpty },
-            "No track got a response within \(form.firstTrackTimeout) s. \(describeLatestResult(of: host))")
-        XCTAssertEqual(first.useSwiftLocationManager, true, "The run did not use the Swift location manager.")
+        let (host, first) = try launchJourney(form, fixtures: geofences, on: server)
 
         let entryExit = RadarE2EConfiguration.entryExit
         let overlap = [RadarE2EConfiguration.overlapA, RadarE2EConfiguration.overlapB]
@@ -227,14 +299,50 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
             XCTAssertEqual(exits.count, 1, "\(spec.externalId) was exited \(exits.count) times. \(seen)")
             XCTAssertLessThan(try XCTUnwrap(entries.first), try XCTUnwrap(exits.first), "\(spec.externalId) was exited before it was entered. \(seen)")
         }
-        assertTrackedCleanly(snapshot)
-        for track in snapshot.respondedTracks {
-            XCTAssertEqual(track.statusCode, 200)
-            XCTAssertTrue(track.userIdMatches)
-            if (track.events ?? []).contains(where: { $0.geofenceExternalId != nil }) {
-                XCTAssertEqual(track.foreground, true, "A track that carried a geofence event was not sent in the foreground.")
-            }
-        }
+        assertTracksSucceeded(snapshot)
         assertServerUser(try XCTUnwrap(host.launchEnvironment[RadarE2EEnvironment.userID]), near: end, stopped: nil, geofences: [], on: server)
+    }
+
+    // @TestmoId:2047
+    func testForegroundStopInsideDwellStopGeofenceStopsAndDwellsOnce() throws {
+        let form = RadarE2ETrackingForm(preset: .continuous, script: .keepTracking, intervals: Self.intervals)
+        let dwellStop = RadarE2EConfiguration.dwellStop
+        let server = try Self.stagingServer()
+        let (host, first) = try launchJourney(form, fixtures: [dwellStop], on: server)
+
+        // Metres from dwell-stop's centre: landing 150 north, stop A 60 north, stop B 60 south.
+        // A to B (120 m) exceeds stopDistance (70) from every fix on the walk to A, so the SDK reports moving at B,
+        // and exceeds serverTolerance (100), so a stale server read at A can't pass the final check at B.
+        let landing = dwellStop.center.south(by: -150)
+        let stopA = dwellStop.center.south(by: -60)
+        let stopB = dwellStop.center.south(by: 60)
+        let entered = GeofenceEvent(type: Self.entered, externalId: dwellStop.externalId)
+        let dwelled = GeofenceEvent(type: Self.dwelled, externalId: dwellStop.externalId)
+        let exited = GeofenceEvent(type: Self.exited, externalId: dwellStop.externalId)
+
+        var snapshot = try jumpAndWalk(host, from: first, through: [landing, stopA])
+        snapshot = try hold(host, form: form, for: [entered], inside: [dwellStop.externalId])
+        snapshot = try hold(host, form: form, for: [dwelled], inside: [dwellStop.externalId])
+        snapshot = try waitForTrack(host, after: 0, near: stopA, stopped: true, within: form.stopTimeout)
+
+        snapshot = try walk(host, from: snapshot, through: [stopA, stopB])
+        let tracksBeforeStopB = snapshot.respondedTracks.count
+        snapshot = try waitForTrack(host, after: tracksBeforeStopB, near: stopB, stopped: false, within: form.trackAfterMoveTimeout)
+        snapshot = try waitForTrack(host, after: snapshot.respondedTracks.count, near: stopB, stopped: true, within: form.stopTimeout)
+
+        let seen = "Geofence events: \(snapshot.geofenceEvents)."
+        let entries = snapshot.trackIndexes(of: entered)
+        let dwells = snapshot.trackIndexes(of: dwelled)
+        XCTAssertEqual(entries.count, 1, "\(dwellStop.externalId) was entered \(entries.count) times. \(seen)")
+        XCTAssertEqual(dwells.count, 1, "\(dwellStop.externalId) was dwelled in \(dwells.count) times. \(seen)")
+        XCTAssertEqual(snapshot.trackIndexes(of: exited), [], "\(dwellStop.externalId) was exited. \(seen)")
+        let entryIndex = try XCTUnwrap(entries.first)
+        let dwellIndex = try XCTUnwrap(dwells.first)
+        XCTAssertLessThan(entryIndex, dwellIndex, "\(dwellStop.externalId) was dwelled in before it was entered. \(seen)")
+        try assertDwellLandsOnFirstTrackAfterThreshold(of: dwellStop, in: snapshot.respondedTracks, entryIndex: entryIndex, dwellIndex: dwellIndex)
+
+        assertTracksSucceeded(snapshot)
+        assertServerUser(
+            try XCTUnwrap(host.launchEnvironment[RadarE2EEnvironment.userID]), near: stopB, stopped: true, geofences: [dwellStop.externalId], on: server)
     }
 }
