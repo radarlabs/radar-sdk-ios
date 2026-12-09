@@ -3,8 +3,8 @@ import Foundation
 
 /// A geofence as `GET /v1/geofences/:tag/:externalId` returns it. The fields the fixture check reads.
 struct RadarE2EServerGeofence: Decodable {
-    let externalId: String?
-    let tag: String?
+    /// A geofence that omits it counts as enabled.
+    let enabled: Bool?
     let geometryCenter: RadarE2EGeoJSONPoint?
     /// Metres.
     let geometryRadius: Double?
@@ -128,11 +128,14 @@ struct RadarE2EServer {
 extension RadarE2EGeofenceSpec {
     private static let centerTolerance: CLLocationDistance = 1
 
-    /// Nil when the server's geofence matches this spec. Otherwise names the first field that doesn't, in text that starts `Staging fixtures missing:`.
+    /// Nil when the server's geofence matches this spec. Otherwise names what doesn't, in text that starts `Staging fixtures missing:`: a disabled geofence, or the first field that differs.
     /// A `stopDetection` the server omits reads as false.
     func mismatch(with geofence: RadarE2EServerGeofence) -> String? {
         func text<T>(_ value: T?) -> String { value.map { "\($0)" } ?? "missing" }
         func differs(_ field: String, _ detail: String) -> String { "Staging fixtures missing: \(externalId) \(field) was \(detail)." }
+        if geofence.enabled == false {
+            return "Staging fixtures missing: \(externalId) is disabled."
+        }
         if geofence.dwellThreshold != dwellThreshold {
             return differs("dwellThreshold", "\(text(geofence.dwellThreshold)), not \(text(dwellThreshold))")
         }

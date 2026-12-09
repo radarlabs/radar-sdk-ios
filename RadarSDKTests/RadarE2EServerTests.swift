@@ -76,11 +76,11 @@ final class RadarE2EServerTests: XCTestCase {
 
     /// A server geofence at the `plainSpec` centre unless a parameter says otherwise.
     private func serverGeofence(
-        latitude: Double = 40.77211, radius: Double? = 100, dwellThreshold: Double? = nil, stopDetection: Bool? = false
+        latitude: Double = 40.77211, radius: Double? = 100, dwellThreshold: Double? = nil, stopDetection: Bool? = false, enabled: Bool? = nil
     ) -> RadarE2EServerGeofence {
         RadarE2EServerGeofence(
-            externalId: "entry-exit", tag: "e2e-movement", geometryCenter: RadarE2EGeoJSONPoint(coordinates: [-73.97536, latitude]),
-            geometryRadius: radius, dwellThreshold: dwellThreshold, stopDetection: stopDetection)
+            enabled: enabled, geometryCenter: RadarE2EGeoJSONPoint(coordinates: [-73.97536, latitude]), geometryRadius: radius,
+            dwellThreshold: dwellThreshold, stopDetection: stopDetection)
     }
 
     private static let fixtureLocation = CLLocation(latitude: 40.78382, longitude: -73.97536)
@@ -208,8 +208,17 @@ final class RadarE2EServerTests: XCTestCase {
         XCTAssertNil(
             Self.dwellSpec.mismatch(
                 with: RadarE2EServerGeofence(
-                    externalId: "dwell-stop", tag: "e2e-movement", geometryCenter: RadarE2EGeoJSONPoint(coordinates: [-73.97536, 40.75770]),
+                    enabled: nil, geometryCenter: RadarE2EGeoJSONPoint(coordinates: [-73.97536, 40.75770]),
                     geometryRadius: 100, dwellThreshold: 0.25, stopDetection: true)))
+    }
+
+    func testGeofenceSpecNamesGeofenceWhenDisabled() {
+        XCTAssertEqual(Self.plainSpec.mismatch(with: serverGeofence(enabled: false)), "Staging fixtures missing: entry-exit is disabled.")
+    }
+
+    func testGeofenceSpecTreatsMissingEnabledAsEnabled() {
+        XCTAssertNil(Self.plainSpec.mismatch(with: serverGeofence(enabled: nil)))
+        XCTAssertNil(Self.plainSpec.mismatch(with: serverGeofence(enabled: true)))
     }
 
     func testGeofenceSpecNamesStopDetectionWhenItDiffers() {
@@ -219,7 +228,7 @@ final class RadarE2EServerTests: XCTestCase {
 
     func testGeofenceSpecNamesDwellThresholdWhenItDiffers() {
         let server = RadarE2EServerGeofence(
-            externalId: "dwell-stop", tag: "e2e-movement", geometryCenter: RadarE2EGeoJSONPoint(coordinates: [-73.97536, 40.75770]),
+            enabled: nil, geometryCenter: RadarE2EGeoJSONPoint(coordinates: [-73.97536, 40.75770]),
             geometryRadius: 100, dwellThreshold: nil, stopDetection: true)
 
         XCTAssertEqual(Self.dwellSpec.mismatch(with: server), "Staging fixtures missing: dwell-stop dwellThreshold was missing, not 0.25.")
@@ -247,7 +256,7 @@ final class RadarE2EServerTests: XCTestCase {
 
     func testGeofenceSpecNamesCenterWhenServerHasNone() {
         let server = RadarE2EServerGeofence(
-            externalId: "entry-exit", tag: "e2e-movement", geometryCenter: nil, geometryRadius: 100, dwellThreshold: nil, stopDetection: false)
+            enabled: nil, geometryCenter: nil, geometryRadius: 100, dwellThreshold: nil, stopDetection: false)
 
         XCTAssertEqual(Self.plainSpec.mismatch(with: server), "Staging fixtures missing: entry-exit geometryCenter was missing.")
     }
@@ -265,6 +274,25 @@ final class RadarE2EServerTests: XCTestCase {
         let text = try makeServer().fixtureMismatch(Self.plainSpec, tag: "e2e-movement")
 
         XCTAssertEqual(text, "Staging fixtures missing: entry-exit dwellThreshold was 0.25, not missing.")
+    }
+
+    /// A server geofence at the plain spec, with `extra` JSON fields after the radius.
+    private func plainGeofenceBody(extra: String = "") -> String {
+        #"{"meta":{"code":200},"geofence":{"externalId":"entry-exit","tag":"e2e-movement","geometryCenter":{"type":"Point","coordinates":[-73.97536,40.77211]},"geometryRadius":100\#(extra)}}"#
+    }
+
+    func testFixtureMismatchNamesGeofenceWhenServerHasItDisabled() throws {
+        StubURLProtocol.answer(with: .response(statusCode: 200, body: plainGeofenceBody(extra: #","enabled":false"#)))
+
+        let text = try makeServer().fixtureMismatch(Self.plainSpec, tag: "e2e-movement")
+
+        XCTAssertEqual(text, "Staging fixtures missing: entry-exit is disabled.")
+    }
+
+    func testFixtureMismatchIsNilWhenServerGeofenceHasNoEnabledField() throws {
+        StubURLProtocol.answer(with: .response(statusCode: 200, body: plainGeofenceBody()))
+
+        XCTAssertNil(try makeServer().fixtureMismatch(Self.plainSpec, tag: "e2e-movement"))
     }
 
     func testFixtureMismatchThrowsWhenKeyRejected() {
