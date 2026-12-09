@@ -10,6 +10,8 @@ struct RadarE2ETrackRequest: Decodable {
     let accuracy: Double?
     /// How old the location was when the SDK sent it, in milliseconds.
     let updatedAtMsDiff: Double?
+    /// What the SDK reported about whether the device had stopped.
+    let stopped: Bool?
 }
 
 /// A timestamp as the server writes it: ISO 8601 text with fractional seconds, such as `2026-01-02T03:04:05.678Z`.

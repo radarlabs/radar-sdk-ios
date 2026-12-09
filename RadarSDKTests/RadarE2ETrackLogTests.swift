@@ -76,6 +76,14 @@ final class RadarE2ETrackLogTests: XCTestCase {
         XCTAssertNil(log.exchanges.first?.request?.updatedAtMsDiff)
     }
 
+    func testRecordDecodesRequestStoppedAndLeavesItEmptyWhenParamsHaveNone() {
+        var log = makeLog()
+        log.record(requestLine("/v1/track", params: #"{"userId":"ios-e2e-1","stopped":true}"#))
+        log.record(requestLine("/v1/track", params: #"{"userId":"ios-e2e-1","stopped":false}"#))
+        log.record(requestLine("/v1/track", params: #"{"userId":"ios-e2e-1"}"#))
+        XCTAssertEqual(log.exchanges.map { $0.request?.stopped }, [true, false, nil])
+    }
+
     func testRecordPairsResponseWithItsRequest() {
         var log = makeLog()
         log.record(requestLine("/v1/track"))
