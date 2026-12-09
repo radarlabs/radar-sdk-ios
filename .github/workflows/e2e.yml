@@ -10,7 +10,8 @@ run-name: >-
 # merges, both against staging.
 on:
   pull_request:
-    types: [opened, reopened, labeled, synchronize]
+    # Not `opened`: a PR opened with `run-e2e` also gets a `labeled` event, which would start a second run.
+    types: [reopened, labeled, synchronize]
   push:
     branches: [master]
   workflow_dispatch:
