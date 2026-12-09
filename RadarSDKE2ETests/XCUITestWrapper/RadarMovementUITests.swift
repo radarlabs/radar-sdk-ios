@@ -89,16 +89,17 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
     }
 
     /// Skips unless the base URL is a staging host, because the movement geofences exist only on the staging test project.
-    /// On staging a missing or malformed secret key fails, so a secret nobody configured turns the lane red instead of passing silently.
+    /// On staging a base URL that isn't https, or a missing or malformed secret key, fails: a secret nobody configured turns the lane red instead of passing silently, and the key never goes out in cleartext.
     private nonisolated static func stagingServer() throws -> RadarE2EServer {
         let environment = ProcessInfo.processInfo.environment
         guard let baseURL = environment["RADAR_E2E_BASE_URL"].flatMap(URL.init(string:)), baseURL.host?.hasSuffix(".radar-staging.com") == true else {
             throw XCTSkip("The movement geofences exist only on the staging test project, so these tests run only against staging.")
         }
+        let secureURL = try XCTUnwrap(baseURL.scheme == "https" ? baseURL : nil, "The staging base URL must use https, because the secret key goes in a request header.")
         let secretKey = try XCTUnwrap(
             environment["RADAR_E2E_SECRET_KEY"].flatMap { $0.hasPrefix(secretKeyPrefix) && $0.count > secretKeyPrefix.count ? $0 : nil },
             "Set RADAR_E2E_SECRET_KEY to the staging test project's secret key.")
-        return RadarE2EServer(baseURL: baseURL, secretKey: secretKey)
+        return RadarE2EServer(baseURL: secureURL, secretKey: secretKey)
     }
 
     private static func setDeviceLocation(_ location: CLLocation) {

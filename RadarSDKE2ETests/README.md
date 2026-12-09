@@ -96,7 +96,7 @@ You need:
 
 ## Movement tests
 
-`RadarMovementUITests` moves the device along a route with `XCUIDevice.shared.location` while the host tracks, and checks the geofence events the server answers. It runs only on the simulator and only against staging: its fixtures exist only on the staging test project, and it reads them with the secret key. Anywhere else it skips. On staging, a missing or malformed `RADAR_E2E_SECRET_KEY` fails it.
+`RadarMovementUITests` moves the device along a route with `XCUIDevice.shared.location` while the host tracks, and checks the geofence events the server answers. It runs only on the simulator and only against staging: its fixtures exist only on the staging test project, and it reads them with the secret key. Anywhere else it skips. On staging, a base URL that isn't HTTPS, or a missing or malformed `RADAR_E2E_SECRET_KEY`, fails it: the key goes in a request header, so it never goes out in cleartext.
 
 `testForegroundRouteEntersAndExitsEachGeofenceOnce` tracks with `continuous`, `.whenInUse` and the usual `custom` or `preset` intervals. Before it moves the device, it runs the fixture precheck below. Then it waits for the first track and checks that the Swift location manager runs. It walks the route at 10 m/s, in steps of at most 50 m. All points are on the fixture's longitude:
 
