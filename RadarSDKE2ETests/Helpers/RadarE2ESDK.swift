@@ -334,6 +334,7 @@ extension RadarE2ESDK {
             }
             options.desiredMovingUpdateInterval = RadarE2ETrackingForm.customInterval
             options.desiredSyncInterval = RadarE2ETrackingForm.customSyncInterval
+            options.stopDuration = RadarE2ETrackingForm.customStopDuration
         }
         return options
     }
