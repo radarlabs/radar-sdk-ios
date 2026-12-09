@@ -97,6 +97,50 @@ final class RadarE2ETrackLogTests: XCTestCase {
         XCTAssertEqual(log.exchanges.first?.response?.user?.userId, "ios-e2e-1")
     }
 
+    func testRecordDecodesResponseEventTypesWithGeofenceExternalIds() {
+        var log = makeLog()
+        log.record(requestLine("/v1/track"))
+        log.record(
+            responseLine(
+                "/v1/track",
+                res:
+                    #"{"user":\#(Self.foregroundUser),"events":[{"type":"user.entered_geofence","geofence":{"externalId":"entry-exit","tag":"e2e-movement"}},{"type":"user.exited_geofence","geofence":{"externalId":"overlap-a"}}]}"#
+            ))
+        let events = log.exchanges.first?.response?.events
+        XCTAssertEqual(events?.map(\.type), ["user.entered_geofence", "user.exited_geofence"])
+        XCTAssertEqual(events?.map { $0.geofence?.externalId }, ["entry-exit", "overlap-a"])
+    }
+
+    func testRecordKeepsEventTypeWhenEventHasNoGeofence() {
+        var log = makeLog()
+        log.record(requestLine("/v1/track"))
+        log.record(
+            responseLine("/v1/track", res: #"{"user":\#(Self.foregroundUser),"events":[{"type":"user.entered_place","place":{"name":"example"}}]}"#))
+        let events = log.exchanges.first?.response?.events
+        XCTAssertEqual(events?.map(\.type), ["user.entered_place"])
+        XCTAssertEqual(events?.count, 1)
+        XCTAssertNil(events?.first?.geofence)
+    }
+
+    func testRecordDecodesResponseUserStopped() {
+        var log = makeLog()
+        log.record(requestLine("/v1/track"))
+        log.record(requestLine("/v1/track"))
+        log.record(responseLine("/v1/track", res: #"{"user":{"userId":"ios-e2e-1","stopped":true}}"#))
+        log.record(responseLine("/v1/track", res: #"{"user":{"userId":"ios-e2e-1","stopped":false}}"#))
+        XCTAssertEqual(log.exchanges.map { $0.response?.user?.stopped }, [true, false])
+    }
+
+    func testRecordDecodesResponseUserGeofenceExternalIds() {
+        var log = makeLog()
+        log.record(requestLine("/v1/track"))
+        log.record(
+            responseLine(
+                "/v1/track",
+                res: #"{"user":{"userId":"ios-e2e-1","geofences":[{"externalId":"overlap-a","tag":"e2e-movement"},{"externalId":"overlap-b"}]}}"#))
+        XCTAssertEqual(log.exchanges.first?.response?.user?.geofences?.map(\.externalId), ["overlap-a", "overlap-b"])
+    }
+
     func testRecordKeepsStatusCodeWhenResponseBodyIsNotAnObject() {
         var log = makeLog()
         log.record(requestLine("/v1/track"))
