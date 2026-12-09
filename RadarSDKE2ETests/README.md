@@ -111,9 +111,19 @@ Each jump lands in the same geofences the previous crossing ended in, so a jump 
 
 A step comes when the host's `elapsed` has advanced by the step's length over the speed, so a host that stops publishing fails the walk. Each wait ends at a deadline, never a sleep, and waits for one more responded track after the events, so a duplicate entry or exit shows before the route moves on. A failed wait lists the geofence events seen so far and what the host showed.
 
-At the end, each of the three geofences has exactly one entry and one exit across all responded tracks, the entry first. Every track has status 200 and this run's user ID, every track that carried a geofence event was sent in the foreground, and no failure but `ERROR_LOCATION` was reported. Then the test reads the user from the server for up to 10 s, because the server can lag, until it is within 100 m of the last point and in none of the movement geofences.
+At the end, each of the three geofences has exactly one entry and one exit across all responded tracks, the entry first. Every track has status 200 and this run's user ID, every track that carried a geofence event was sent in the foreground, and no failure but `ERROR_LOCATION` was reported. Then the test reads the user from the server for up to 10 s, because the server can lag, until it is within 100 m of the last point and in none of the movement geofences. It doesn't read `stopped`: the device parks for 10 to 20 s at each hold, so whether the SDK has stopped by the end is a race.
 
 The events come only from the `/v1/track` responses the SDK logged, never from `GET /v1/events`. The test process reads the server only for the fixtures and the final user.
+
+`testForegroundStopInsideDwellStopGeofenceStopsAndDwellsOnce` starts like the route journey: the `dwell-stop` fixture precheck, the first track, and the Swift location manager check. Its route runs on the fixture's longitude. The device jumps to 150 m north of `dwell-stop`'s centre, 50 m outside, and walks to stop A, 60 m north of the centre and 40 m inside, where it holds still. The test waits, in order:
+
+1. For `user.entered_geofence` for `dwell-stop`, and a later track that lists it in `user.geofences`. A foreground track enters a geofence with stop detection on at once, so the entry doesn't wait for a stop.
+2. For `user.dwelled_in_geofence` for `dwell-stop`, and a later track that lists it.
+3. For a track within 25 m of A with `stopped` true. The response's `user.stopped` is what the SDK sent.
+
+Then the device walks 120 m to stop B, 60 m south of the centre and still inside, and holds. The test waits for a track within 25 m of B with `stopped` false, since the SDK reports moving after a 120 m jump, and then for a later one with `stopped` true. Each stop wait allows `stopDuration`, two ticks and a margin, which is 55 s with the `custom` intervals. A and B are 120 m apart, so a track at one never counts for the other.
+
+At the end, across all responded tracks, `dwell-stop` has exactly one entry and one dwell, the entry on an earlier track, and no exit. The dwell must come on the first track after the geofence's dwell threshold, 0.25 min or 15 s. Each track's fix time is its `sentAt` less its `updatedAtMsDiff`, and the test offsets it from the entry track's. The dwell track's offset is at least 13 s, and every track between the entry and the dwell is at most 17 s: the threshold, less and plus 2 s for the time a track takes to reach the host. The tracks pass the route journey's checks. Then the test reads the user from the server, as above, until it is within 100 m of B, stopped, and in `dwell-stop`. The journey takes about two minutes with the `custom` intervals.
 
 ## Movement fixtures
 
@@ -126,7 +136,7 @@ The movement tests expect four geofences on the staging test project. Make them 
 | `overlap-b` | 40.76401 | 150 | none | off | 2,200 m |
 | `dwell-stop` | 40.75770 | 100 | 0.25 | on | 2,900 m |
 
-Each edge is more than 1.2 km from the fixture, so the 1,000 m nearby sync of the other tests never sees one. `overlap-a` and `overlap-b` overlap: their centres are 150 m apart. `dwell-stop` is for dwell and stop tests that don't exist yet.
+Each edge is more than 1.2 km from the fixture, so the 1,000 m nearby sync of the other tests never sees one. `overlap-a` and `overlap-b` overlap: their centres are 150 m apart. `dwell-stop`, with a dwell threshold and stop detection, is for `testForegroundStopInsideDwellStopGeofenceStopsAndDwellsOnce`.
 
 Before it moves the device, the movement precheck reads each geofence its journey uses and fails with `Staging fixtures missing:` when one is gone or edited. It fails a geofence that is disabled, and compares `dwellThreshold`, `stopDetection`, the radius, and the centre, which may differ by 1 m. A geofence that omits `enabled` counts as enabled.
 
@@ -240,4 +250,4 @@ To add a tracking journey, follow these steps:
 2. In `RadarTrackingPermissionUITests`, call `launch(_:request:answers:environment:)` with the form in `RADAR_E2E_TRACKING_FORM`, then `result(of:within:where:)` for each thing the test waits for.
 3. Wait on a condition with a deadline. To show something never happens, call `laterResult(of:after:seconds:)` with a window longer than one tracking interval, and assert on the snapshot it returns. The wait is on the host's `elapsed`, so a host that stopped publishing fails it. Never sleep.
 
-To add a movement journey, add a test to `RadarMovementUITests`. Check the fixtures first, then call `launchTracking(_:request:answers:)`, and move the device with its `jumpAndWalk(_:from:through:)` (or `walk(_:from:through:)` to walk the whole way) and `hold(_:form:for:)`. Add a geofence it needs to `RadarE2EConfiguration` and to the Movement fixtures table, and make it on the staging test project.
+To add a movement journey, add a test to `RadarMovementUITests`. Call `launchJourney(_:fixtures:on:)`, which checks the fixtures and waits for the first track, and move the device with its `jumpAndWalk(_:from:through:)` (or `walk(_:from:through:)` to walk the whole way) `hold(_:form:for:)` and `waitForTrack(_:after:near:stopped:within:)`. Add a geofence it needs to `RadarE2EConfiguration` and to the Movement fixtures table, and make it on the staging test project.
