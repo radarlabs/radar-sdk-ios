@@ -45,7 +45,7 @@ private final class StubURLProtocol: URLProtocol {
     override func stopLoading() {}
 }
 
-final class RadarE2EServerTests: XCTestCase {
+final class RadarE2EServerTests: XCTestCase {  // swiftlint:disable:this type_body_length
     private static let baseURL = URL(string: "https://api.example.com")!
     private static let secretKey = "stub-secret-key"
     private static let geofenceRoute = "GET /v1/geofences/:tag/:externalId"
