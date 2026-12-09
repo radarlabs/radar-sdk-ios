@@ -43,6 +43,10 @@ import Foundation
     func requestLocation()
     func scheduleShutdown(after delay: TimeInterval)
 
+    // Calls the Swift store's handlers and the Objective-C store's. A handler added before `useSwiftLocationManagerV2` turned on is still in the Objective-C store.
+    @objc(callCompletionHandlersWithStatus:location:)
+    func callCompletionHandlers(status: RadarStatus, location: CLLocation?)
+
     @objc(updateTracking:)
     func updateTracking(_ location: CLLocation?)
 
