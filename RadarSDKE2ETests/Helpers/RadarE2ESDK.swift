@@ -4,6 +4,9 @@ import CoreLocation
 
 struct RadarE2EFailure: LocalizedError {
     let message: String
+    /// The SDK state a `trackOnce` run that never called back ended with. Nil for any other failure.
+    var useSwiftLocationManager: Bool?
+    var locationEvents: [String]?
 
     init(_ message: String) {
         self.message = message
@@ -115,7 +118,11 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
         }
         var iterator = callbacks.makeAsyncIterator()
         guard var outcome = await iterator.next() else {
-            throw RadarE2EFailure("trackOnce did not call back within \(Self.trackOnceTimeoutSeconds) seconds.")
+            await RadarLogger.shared.awaitPendingLogs()
+            var failure = RadarE2EFailure("trackOnce did not call back within \(Self.trackOnceTimeoutSeconds) seconds.")
+            failure.useSwiftLocationManager = RadarSettings.sdkConfiguration?.useSwiftLocationManagerV2
+            failure.locationEvents = Array(trackLog.locationEvents.dropFirst(locationEventsBefore))
+            throw failure
         }
         outcome.useSwiftLocationManager = RadarSettings.sdkConfiguration?.useSwiftLocationManagerV2
         await RadarLogger.shared.awaitPendingLogs()
@@ -154,7 +161,8 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
                 }
                 return result(for: outcome, failure: failure)
             } catch {
-                return .failed(error.localizedDescription)
+                let failure = error as? RadarE2EFailure
+                return .failed(error.localizedDescription, useSwiftLocationManager: failure?.useSwiftLocationManager, locationEvents: failure?.locationEvents)
             }
         case .startTracking:
             return await track(trackingForm, resume: false, progress: progress)

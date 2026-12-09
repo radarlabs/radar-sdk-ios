@@ -49,7 +49,8 @@ struct RadarE2ETrackLog {
     }
 
     private(set) var exchanges: [Exchange] = []
-    /// How the SDK's location requests ended, in log order: `handled <SOURCE>` for a fix it handled, `timeout`, or `error <domain> <code>` for a Core Location error. Nothing else from the line is kept.
+    /// How the SDK's location requests ended, in log order: `handled <SOURCE>` for a fix it handled, `timeout`, or `error <domain> <code>` for a Core Location error.
+    /// `other` replaces a source or domain that isn't a plain identifier, and a code that isn't a number is dropped. Nothing else from the line is kept.
     private(set) var locationEvents: [String] = []
     private var unmatchedResponses: [Exchange] = []
     private let trackURLs: Set<String>
@@ -91,17 +92,23 @@ struct RadarE2ETrackLog {
         Array(exchanges.dropFirst(index))
     }
 
+    /// Keeps a value from the log only when it has the expected shape, so nothing else a log line carries reaches a failure message.
     private static func locationEvent(in line: String) -> String? {
         if let afterSource = text(in: line, after: "Handling location | source = ") {
-            return "handled \(afterSource.prefix { $0 != ";" })"
+            let source = String(afterSource.prefix { $0 != ";" })
+            return "handled \(matches(source, "^[A-Z_]+$") ? source : "other")"
         }
         if line.hasSuffix("Location timeout") { return "timeout" }
-        if line.contains("CLLocation manager error"), let domain = text(in: line, after: "Domain=", before: " Code="),
-            let afterCode = text(in: line, after: " Code=")
-        {
-            return "error \(domain) \(afterCode.prefix { $0 != " " })"
+        guard line.contains("CLLocation manager error") else { return nil }
+        let code = text(in: line, after: " Code=").flatMap { Int($0.prefix { $0 != " " }) }
+        if let domain = text(in: line, after: "Domain=", before: " Code="), matches(domain, "^[A-Za-z0-9_.]+$"), let code {
+            return "error \(domain) \(code)"
         }
-        return nil
+        return "error other" + (code.map { " \($0)" } ?? "")
+    }
+
+    private static func matches(_ value: String, _ pattern: String) -> Bool {
+        value.range(of: pattern, options: .regularExpression) != nil
     }
 
     /// The SDK logger appends ` | backgroundTimeRemaining = …` to every message it hands to the delegate.

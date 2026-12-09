@@ -107,7 +107,7 @@ struct RadarE2EResult: Codable {
     var regions: [Region]?
     /// Seconds since `startTracking` was called, or since the scenario started on `resumeTracking`, on a monotonic clock. A UI test waits for it to advance, so a host that stopped publishing can't pass a quiet window. Set for tracking scenarios.
     var elapsed: Double?
-    /// The SDK config's `useSwiftLocationManagerV2`, which tells which location manager the run exercised. Set for every scenario that ran. `trackOnce` reads it when its callback arrives.
+    /// The SDK config's `useSwiftLocationManagerV2`, which tells which location manager the run exercised. Set for every scenario that ran. `trackOnce` reads it when its callback arrives, or when it gives up waiting for one.
     var useSwiftLocationManager: Bool?
     /// The regions the host monitored when `stopAfterFirstTrack` called `stopTracking`. Nil until then.
     var regionsAtStop: [Region]?
@@ -138,7 +138,9 @@ struct RadarE2EResult: Codable {
         let radius: Double?
     }
 
-    static func failed(_ message: String) -> RadarE2EResult {
-        RadarE2EResult(status: "FAILED", userIdMatches: false, foreground: nil, source: nil, trackRequestCount: 0, failure: message)
+    static func failed(_ message: String, useSwiftLocationManager: Bool? = nil, locationEvents: [String]? = nil) -> RadarE2EResult {
+        RadarE2EResult(
+            status: "FAILED", userIdMatches: false, foreground: nil, source: nil, trackRequestCount: 0, failure: message,
+            useSwiftLocationManager: useSwiftLocationManager, locationEvents: locationEvents)
     }
 }
