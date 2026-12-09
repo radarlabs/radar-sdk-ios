@@ -100,10 +100,8 @@ final class TrackingRadarLocationManagerHost: NSObject, RadarLocationManagerSwif
         scheduledShutdownDelays.append(delay)
     }
 
-    // The production host also calls its Objective-C store, which these tests leave empty.
-    func callCompletionHandlers(status: RadarStatus, location: CLLocation?) {
-        RadarLocationManagerSwift.callCompletionHandlers(status: status, location: location)
-    }
+    // The production host drains its Objective-C store here. These tests leave it empty.
+    func callObjCCompletionHandlers(status: RadarStatus, location: CLLocation?) {}
 
     func startActivityUpdates(handler: @escaping (CMMotionActivity) -> Void) {
         activityHandlers.append(handler)

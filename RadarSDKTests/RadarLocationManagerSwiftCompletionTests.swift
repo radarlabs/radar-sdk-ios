@@ -285,5 +285,38 @@ extension RadarSerializedTests {
                 #expect(statuses.afterTimeout == [.errorLocation])
             }
         }
+
+        /// Adds a handler to the Swift store while `useSwiftLocationManagerV2` is on, then turns the flag off and handles `location` on the Swift path.
+        /// Returns the statuses the handler got. Uses the real manager as the host, because it is the host that decides which stores a completion reaches.
+        private func statusesAfterHandlingWithFlagOff(_ location: CLLocation) throws -> [RadarStatus] {
+            let host = try #require(RadarLocationManager.sharedInstance() as AnyObject as? RadarLocationManagerSwiftHost)
+            var statuses: [RadarStatus] = []
+            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["useSwiftLocationManagerV2": true])
+            RadarLocationManagerSwift.addCompletionHandler { status, _, _ in statuses.append(status) }
+
+            RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: ["useSwiftLocationManagerV2": false])
+            RadarLocationManagerSwift.handleLocation(host: host, location: location, source: .foregroundLocation, beacons: nil)
+            return statuses
+        }
+
+        @Test("a fix handled on the Swift path after useSwiftLocationManagerV2 turns off completes the Swift store's handler")
+        func fixAfterFlagTurnsOffCompletesSwiftStoreHandler() throws {
+            try RadarLocationManagerSwiftTestHelpers.withMockedSwiftTrackingDependencies { _ in
+                let statuses = try statusesAfterHandlingWithFlagOff(HandleLocationFixtures.location())
+
+                #expect(statuses == [.success])
+                #expect(RadarLocationManagerSwiftTestHelpers.completions.statuses == [.success])
+            }
+        }
+
+        @Test("an invalid fix handled on the Swift path after useSwiftLocationManagerV2 turns off fails the Swift store's handler")
+        func invalidFixAfterFlagTurnsOffFailsSwiftStoreHandler() throws {
+            try RadarLocationManagerSwiftTestHelpers.withMockedSwiftTrackingDependencies { _ in
+                let statuses = try statusesAfterHandlingWithFlagOff(HandleLocationFixtures.location(horizontalAccuracy: -1))
+
+                #expect(statuses == [.errorLocation])
+                #expect(RadarLocationManagerSwiftTestHelpers.completions.statuses == [.errorLocation])
+            }
+        }
     }
 }
