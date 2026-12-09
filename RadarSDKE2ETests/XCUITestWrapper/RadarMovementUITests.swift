@@ -134,18 +134,20 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
     }
 
     /// Waits until the responded tracks carry each of `events` and a later track follows them, so a duplicate event would show before the walk moves on.
-    /// With `inside`, that later track must also list each of those geofences among the user's.
+    /// With `inside`, that later track must also list each of those geofences among the user's. With `near`, it must also be within `serverTolerance` of that location, so a track sent mid-walk doesn't end the hold.
     private func hold(
-        _ host: XCUIApplication, form: RadarE2ETrackingForm, for events: [GeofenceEvent], inside: Set<String> = []
+        _ host: XCUIApplication, form: RadarE2ETrackingForm, for events: [GeofenceEvent], inside: Set<String> = [], near location: CLLocation? = nil
     ) throws -> RadarE2EResult {
         let timeout = form.trackAfterMoveTimeout + form.updateInterval
         return try XCTUnwrap(
             try result(of: host, within: timeout) { result in
                 guard let last = result.trackIndex(carryingAll: events) else { return false }
-                return result.respondedTracks.dropFirst(last + 1).contains { inside.isSubset(of: $0.geofences ?? []) }
+                return result.respondedTracks.dropFirst(last + 1).contains { track in
+                    inside.isSubset(of: track.geofences ?? []) && (location.map { track.distance(from: $0) < Self.serverTolerance } ?? true)
+                }
             },
             """
-            No track carried \(events.map(\.description)) and was followed by a later track\(inside.isEmpty ? "" : " inside \(inside.sorted())") within \(timeout) s. \
+            No track carried \(events.map(\.description)) and was followed by a later track\(inside.isEmpty ? "" : " inside \(inside.sorted())")\(location == nil ? "" : " within \(Self.serverTolerance) m of the walk's end") within \(timeout) s. \
             Geofence events seen so far: \(describeGeofenceEvents(of: host)). \(describeLatestResult(of: host))
             """)
     }
@@ -208,7 +210,7 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
         snapshot = try walk(host, from: snapshot, through: [beyondEntryExit, overlapMidpoint])
         snapshot = try hold(host, form: form, for: overlap.map { event(Self.entered, $0) }, inside: Set(overlap.map(\.externalId)))
         snapshot = try walk(host, from: snapshot, through: [overlapMidpoint, beyondOverlap])
-        snapshot = try hold(host, form: form, for: overlap.map { event(Self.exited, $0) })
+        snapshot = try hold(host, form: form, for: overlap.map { event(Self.exited, $0) }, near: beyondOverlap)
 
         for spec in geofences {
             let entries = snapshot.trackIndexes(of: event(Self.entered, spec))

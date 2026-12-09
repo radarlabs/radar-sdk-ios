@@ -103,11 +103,11 @@ You need:
 1. From the fixture to the `entry-exit` centre, 1,300 m. The test waits for `user.entered_geofence` for `entry-exit`.
 2. 250 m south of the `entry-exit` centre. It waits for `user.exited_geofence`.
 3. To the midpoint of the `overlap-a` and `overlap-b` centres, 75 m from each, inside both. It waits for an entry into each, and for a track whose `user.geofences` lists both.
-4. 300 m south of the `overlap-b` centre. It waits for an exit from each.
+4. 300 m south of the `overlap-b` centre. It waits for an exit from each, and for a later track within 100 m of this point, so the checks below and the server read see a track from the end of the walk.
 
 A step comes when the host's `elapsed` has advanced by the step's length over the speed, so a host that stops publishing fails the walk. Each wait ends at a deadline, never a sleep, and waits for one more responded track after the events, so a duplicate entry or exit shows before the walk moves on. A failed wait lists the geofence events seen so far and what the host showed.
 
-At the end, each of the three geofences has exactly one entry and one exit across all responded tracks, the entry first. Every track has status 200 and this run's user ID, and no failure but `ERROR_LOCATION` was reported. Then the test reads the user from the server for up to 10 s, because the server can lag, until it is within 100 m of the last point and in none of the movement geofences.
+At the end, each of the three geofences has exactly one entry and one exit across all responded tracks, the entry first. Every track has status 200 and this run's user ID, no failure but `ERROR_LOCATION` was reported. Then the test reads the user from the server for up to 10 s, because the server can lag, until it is within 100 m of the last point and in none of the movement geofences.
 
 The events come only from the `/v1/track` responses the SDK logged, never from `GET /v1/events`. The test process reads the server only for the fixtures and the final user.
 
