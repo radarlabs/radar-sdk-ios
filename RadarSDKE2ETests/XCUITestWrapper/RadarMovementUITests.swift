@@ -2,13 +2,7 @@ import CoreLocation
 import XCTest
 
 private extension CLLocation {
-    /// A location `meters` south of this one, on the same longitude.
-    func south(by meters: CLLocationDistance) -> CLLocation {
-        let metersPerDegree = distance(from: CLLocation(latitude: coordinate.latitude - 1, longitude: coordinate.longitude))
-        return CLLocation(latitude: coordinate.latitude - meters / metersPerDegree, longitude: coordinate.longitude)
-    }
-
-    /// The point `fraction` of the way to `other` on a straight line. Exact enough for the few hundred metres between waypoints.
+    /// The point `fraction` of the way to `other` on a straight line. Exact enough for the 100 m or so between waypoints.
     func interpolated(to other: CLLocation, fraction: Double) -> CLLocation {
         CLLocation(
             latitude: coordinate.latitude + (other.coordinate.latitude - coordinate.latitude) * fraction,
@@ -66,13 +60,14 @@ private final class LastSeen: @unchecked Sendable {
 
 /// Journeys that move the device along a route. They run only on the simulator, against staging, because they read the staging project's geofences with its secret key.
 final class RadarMovementUITests: RadarE2EPermissionUITestCase {
-    private nonisolated static let speed: CLLocationSpeed = 10
+    /// The device parks inside or outside the edge at the end of each crossing, so the pace only has to keep the steps in order.
+    private nonisolated static let speed: CLLocationSpeed = 20
     private nonisolated static let stepMeters: CLLocationDistance = 50
     /// How long the server may take to show the user a track just answered, as a replica can lag.
     private nonisolated static let serverLagTimeout: TimeInterval = 10
     private nonisolated static let serverTolerance: CLLocationDistance = 100
-    /// How far past a geofence's edge the walk goes to leave it.
-    private nonisolated static let exitClearance: CLLocationDistance = 150
+    /// How far each side of a geofence's edge a crossing starts and ends.
+    private nonisolated static let crossingMargin: CLLocationDistance = 50
     private nonisolated static let entered = "user.entered_geofence"
     private nonisolated static let exited = "user.exited_geofence"
     private nonisolated static let secretKeyPrefix = "prj_test_sk_"
@@ -128,12 +123,18 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
         return latest
     }
 
+    /// Jumps the device to the first of `waypoints`, then walks it through the rest, so a test reaches a geofence's edge without walking all the way to it.
+    private func jumpAndWalk(_ host: XCUIApplication, from snapshot: RadarE2EResult, through waypoints: [CLLocation]) throws -> RadarE2EResult {
+        Self.setDeviceLocation(waypoints[0])
+        return try walk(host, from: snapshot, through: waypoints)
+    }
+
     private func describeGeofenceEvents(of host: XCUIApplication) -> String {
         guard let latest = try? result(of: host, within: Self.snapshotTimeout, where: { _ in true }) else { return "none read" }
         return latest.geofenceEvents.isEmpty ? "none" : latest.geofenceEvents.joined(separator: ", ")
     }
 
-    /// Waits until the responded tracks carry each of `events` and a later track follows them, so a duplicate event would show before the walk moves on.
+    /// Waits until the responded tracks carry each of `events` and a later track follows them, so a duplicate event would show before the route moves on.
     /// With `inside`, that later track must also list each of those geofences among the user's. With `near`, it must also be within `serverTolerance` of that location, so a track sent mid-walk doesn't end the hold.
     private func hold(
         _ host: XCUIApplication, form: RadarE2ETrackingForm, for events: [GeofenceEvent], inside: Set<String> = [], near location: CLLocation? = nil
@@ -197,20 +198,24 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
         XCTAssertEqual(first.useSwiftLocationManager, true, "The run did not use the Swift location manager.")
 
         let entryExit = RadarE2EConfiguration.entryExit
-        let overlapMidpoint = RadarE2EConfiguration.overlapA.center.interpolated(to: RadarE2EConfiguration.overlapB.center, fraction: 0.5)
-        let beyondEntryExit = entryExit.center.south(by: entryExit.radius + Self.exitClearance)
-        let beyondOverlap = RadarE2EConfiguration.overlapB.center.south(by: RadarE2EConfiguration.overlapB.radius + Self.exitClearance)
-        func event(_ type: String, _ spec: RadarE2EGeofenceSpec) -> GeofenceEvent { GeofenceEvent(type: type, externalId: spec.externalId) }
         let overlap = [RadarE2EConfiguration.overlapA, RadarE2EConfiguration.overlapB]
+        let margin = Self.crossingMargin
+        let end = overlap[1].exitCrossing(margin: margin)[1]
+        func event(_ type: String, _ spec: RadarE2EGeofenceSpec) -> GeofenceEvent { GeofenceEvent(type: type, externalId: spec.externalId) }
 
-        var snapshot = try walk(host, from: first, through: [RadarE2EConfiguration.location, entryExit.center])
+        // The device jumps to just outside or inside an edge and walks across it, so each crossing is walked and none is skipped.
+        var snapshot = try jumpAndWalk(host, from: first, through: entryExit.entryCrossing(margin: margin))
         snapshot = try hold(host, form: form, for: [event(Self.entered, entryExit)])
-        snapshot = try walk(host, from: snapshot, through: [entryExit.center, beyondEntryExit])
+        snapshot = try jumpAndWalk(host, from: snapshot, through: entryExit.exitCrossing(margin: margin))
         snapshot = try hold(host, form: form, for: [event(Self.exited, entryExit)])
-        snapshot = try walk(host, from: snapshot, through: [beyondEntryExit, overlapMidpoint])
+        for spec in overlap {
+            snapshot = try jumpAndWalk(host, from: snapshot, through: spec.entryCrossing(margin: margin))
+        }
         snapshot = try hold(host, form: form, for: overlap.map { event(Self.entered, $0) }, inside: Set(overlap.map(\.externalId)))
-        snapshot = try walk(host, from: snapshot, through: [overlapMidpoint, beyondOverlap])
-        snapshot = try hold(host, form: form, for: overlap.map { event(Self.exited, $0) }, near: beyondOverlap)
+        for spec in overlap {
+            snapshot = try jumpAndWalk(host, from: snapshot, through: spec.exitCrossing(margin: margin))
+        }
+        snapshot = try hold(host, form: form, for: overlap.map { event(Self.exited, $0) }, near: end)
 
         for spec in geofences {
             let entries = snapshot.trackIndexes(of: event(Self.entered, spec))
@@ -228,6 +233,6 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
                 XCTAssertEqual(track.foreground, true, "A track that carried a geofence event was not sent in the foreground.")
             }
         }
-        assertServerUser(try XCTUnwrap(host.launchEnvironment[RadarE2EEnvironment.userID]), near: beyondOverlap, on: server)
+        assertServerUser(try XCTUnwrap(host.launchEnvironment[RadarE2EEnvironment.userID]), near: end, on: server)
     }
 }

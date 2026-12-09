@@ -13,6 +13,24 @@ struct RadarE2EGeofenceSpec {
     let stopDetection: Bool
 
     var center: CLLocation { CLLocation(latitude: latitude, longitude: RadarE2EConfiguration.location.coordinate.longitude) }
+
+    /// The two points of a short walk south across this geofence's north edge: `margin` metres outside it, then `margin` metres inside. `margin` must be less than the radius.
+    func entryCrossing(margin: CLLocationDistance) -> [CLLocation] {
+        [center.south(by: -(radius + margin)), center.south(by: -(radius - margin))]
+    }
+
+    /// The two points of a short walk south across this geofence's south edge: `margin` metres inside it, then `margin` metres outside. `margin` must be less than the radius.
+    func exitCrossing(margin: CLLocationDistance) -> [CLLocation] {
+        [center.south(by: radius - margin), center.south(by: radius + margin)]
+    }
+}
+
+extension CLLocation {
+    /// A location `meters` south of this one, on the same longitude. A negative distance goes north.
+    func south(by meters: CLLocationDistance) -> CLLocation {
+        let metersPerDegree = distance(from: CLLocation(latitude: coordinate.latitude - 1, longitude: coordinate.longitude))
+        return CLLocation(latitude: coordinate.latitude - meters / metersPerDegree, longitude: coordinate.longitude)
+    }
 }
 
 struct RadarE2EConfiguration {

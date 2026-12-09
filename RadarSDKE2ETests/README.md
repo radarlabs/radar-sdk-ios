@@ -98,14 +98,18 @@ You need:
 
 `RadarMovementUITests` moves the device along a route with `XCUIDevice.shared.location` while the host tracks, and checks the geofence events the server answers. It runs only on the simulator and only against staging: its fixtures exist only on the staging test project, and it reads them with the secret key. Anywhere else it skips. On staging, a base URL that isn't HTTPS, or a missing or malformed `RADAR_E2E_SECRET_KEY`, fails it: the key goes in a request header, so it never goes out in cleartext.
 
-`testForegroundRouteEntersAndExitsEachGeofenceOnce` tracks with `continuous`, `.whenInUse` and the usual `custom` or `preset` intervals. Before it moves the device, it runs the fixture precheck below. Then it waits for the first track and checks that the Swift location manager runs. It walks the route at 10 m/s, in steps of at most 50 m. All points are on the fixture's longitude:
+`testForegroundRouteEntersAndExitsEachGeofenceOnce` tracks with `continuous`, `.whenInUse` and the usual `custom` or `preset` intervals. Before it moves the device, it runs the fixture precheck below. Then it waits for the first track and checks that the Swift location manager runs.
 
-1. From the fixture to the `entry-exit` centre, 1,300 m. The test waits for `user.entered_geofence` for `entry-exit`.
-2. 250 m south of the `entry-exit` centre. It waits for `user.exited_geofence`.
-3. To the midpoint of the `overlap-a` and `overlap-b` centres, 75 m from each, inside both. It waits for an entry into each, and for a track whose `user.geofences` lists both.
-4. 300 m south of the `overlap-b` centre. It waits for an exit from each, and for a later track within 100 m of this point, so the checks below and the server read see a track from the end of the walk.
+The geofences are more than 1.2 km from the fixture, so the test doesn't walk to them. For each edge it jumps the device to 50 m before the edge, then walks it across to 50 m past the edge, at 20 m/s in steps of at most 50 m. Every crossing heads south, on the fixture's longitude:
 
-A step comes when the host's `elapsed` has advanced by the step's length over the speed, so a host that stops publishing fails the walk. Each wait ends at a deadline, never a sleep, and waits for one more responded track after the events, so a duplicate entry or exit shows before the walk moves on. A failed wait lists the geofence events seen so far and what the host showed.
+1. `entry-exit` in, across its north edge. The test waits for `user.entered_geofence` for `entry-exit`.
+2. `entry-exit` out, across its south edge. It waits for `user.exited_geofence`.
+3. `overlap-a` in, then `overlap-b` in, each across its north edge. It waits for an entry into each, and for a track whose `user.geofences` lists both.
+4. `overlap-a` out, then `overlap-b` out, each across its south edge. It waits for an exit from each, and for a later track within 100 m of the last point, so the checks below and the server read see a track from the end of the route.
+
+Each jump lands in the same geofences the previous crossing ended in, so a jump never enters or leaves a geofence: every entry and every exit comes from a walked crossing. `RadarE2EServerTests` checks this for the fixture layout. The device parks at the end of each crossing, so the speed only keeps the steps in order, and a whole run takes about two minutes with the `custom` intervals.
+
+A step comes when the host's `elapsed` has advanced by the step's length over the speed, so a host that stops publishing fails the walk. Each wait ends at a deadline, never a sleep, and waits for one more responded track after the events, so a duplicate entry or exit shows before the route moves on. A failed wait lists the geofence events seen so far and what the host showed.
 
 At the end, each of the three geofences has exactly one entry and one exit across all responded tracks, the entry first. Every track has status 200 and this run's user ID, every track that carried a geofence event was sent in the foreground, and no failure but `ERROR_LOCATION` was reported. Then the test reads the user from the server for up to 10 s, because the server can lag, until it is within 100 m of the last point and in none of the movement geofences.
 
@@ -236,4 +240,4 @@ To add a tracking journey, follow these steps:
 2. In `RadarTrackingPermissionUITests`, call `launch(_:request:answers:environment:)` with the form in `RADAR_E2E_TRACKING_FORM`, then `result(of:within:where:)` for each thing the test waits for.
 3. Wait on a condition with a deadline. To show something never happens, call `laterResult(of:after:seconds:)` with a window longer than one tracking interval, and assert on the snapshot it returns. The wait is on the host's `elapsed`, so a host that stopped publishing fails it. Never sleep.
 
-To add a movement journey, add a test to `RadarMovementUITests`. Check the fixtures first, then call `launchTracking(_:request:answers:)`, and move the device with its `walk(_:from:through:)` and `hold(_:form:for:)`. Add a geofence it needs to `RadarE2EConfiguration` and to the Movement fixtures table, and make it on the staging test project.
+To add a movement journey, add a test to `RadarMovementUITests`. Check the fixtures first, then call `launchTracking(_:request:answers:)`, and move the device with its `jumpAndWalk(_:from:through:)` (or `walk(_:from:through:)` to walk the whole way) and `hold(_:form:for:)`. Add a geofence it needs to `RadarE2EConfiguration` and to the Movement fixtures table, and make it on the staging test project.

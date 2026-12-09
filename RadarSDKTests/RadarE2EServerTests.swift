@@ -221,6 +221,38 @@ final class RadarE2EServerTests: XCTestCase {
         XCTAssertNil(Self.plainSpec.mismatch(with: serverGeofence(enabled: true)))
     }
 
+    func testGeofenceSpecEntryCrossingWalksSouthFromOutsideItsNorthEdgeToInside() {
+        let crossing = Self.plainSpec.entryCrossing(margin: 50)
+
+        XCTAssertEqual(crossing[0].distance(from: Self.plainSpec.center), 150, accuracy: 0.5)
+        XCTAssertEqual(crossing[1].distance(from: Self.plainSpec.center), 50, accuracy: 0.5)
+        XCTAssertGreaterThan(crossing[0].coordinate.latitude, crossing[1].coordinate.latitude)
+        XCTAssertGreaterThan(crossing[1].coordinate.latitude, Self.plainSpec.center.coordinate.latitude)
+    }
+
+    func testGeofenceSpecExitCrossingWalksSouthFromInsideItsSouthEdgeToOutside() {
+        let crossing = Self.plainSpec.exitCrossing(margin: 50)
+
+        XCTAssertEqual(crossing[0].distance(from: Self.plainSpec.center), 50, accuracy: 0.5)
+        XCTAssertEqual(crossing[1].distance(from: Self.plainSpec.center), 150, accuracy: 0.5)
+        XCTAssertLessThan(crossing[0].coordinate.latitude, Self.plainSpec.center.coordinate.latitude)
+        XCTAssertGreaterThan(crossing[0].coordinate.latitude, crossing[1].coordinate.latitude)
+    }
+
+    func testMovementCrossingsEnterAndLeaveEachGeofenceOnlyAcrossItsOwnEdge() {
+        let geofences = [RadarE2EConfiguration.entryExit, RadarE2EConfiguration.overlapA, RadarE2EConfiguration.overlapB, RadarE2EConfiguration.dwellStop]
+        func geofencesAround(_ location: CLLocation) -> [String] {
+            geofences.filter { $0.center.distance(from: location) < $0.radius }.map(\.externalId)
+        }
+        // Each crossing ends in the same geofences the next one starts in, so a jump between them neither enters nor leaves one.
+        XCTAssertEqual(RadarE2EConfiguration.entryExit.entryCrossing(margin: 50).map(geofencesAround), [[], ["entry-exit"]])
+        XCTAssertEqual(RadarE2EConfiguration.entryExit.exitCrossing(margin: 50).map(geofencesAround), [["entry-exit"], []])
+        XCTAssertEqual(RadarE2EConfiguration.overlapA.entryCrossing(margin: 50).map(geofencesAround), [[], ["overlap-a"]])
+        XCTAssertEqual(RadarE2EConfiguration.overlapB.entryCrossing(margin: 50).map(geofencesAround), [["overlap-a"], ["overlap-a", "overlap-b"]])
+        XCTAssertEqual(RadarE2EConfiguration.overlapA.exitCrossing(margin: 50).map(geofencesAround), [["overlap-a", "overlap-b"], ["overlap-b"]])
+        XCTAssertEqual(RadarE2EConfiguration.overlapB.exitCrossing(margin: 50).map(geofencesAround), [["overlap-b"], []])
+    }
+
     func testGeofenceSpecNamesStopDetectionWhenItDiffers() {
         XCTAssertEqual(
             Self.plainSpec.mismatch(with: serverGeofence(stopDetection: true)), "Staging fixtures missing: entry-exit stopDetection was true, not false.")
