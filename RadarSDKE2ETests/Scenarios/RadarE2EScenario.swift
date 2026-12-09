@@ -45,6 +45,8 @@ struct RadarE2ETrackingForm: Codable {
     static let customInterval: Int32 = 10
     /// The custom sync interval, in seconds. Keep it below `customInterval` to allow for variation in when location fixes arrive.
     static let customSyncInterval: Int32 = 5
+    /// The custom stop duration, in seconds. `stopDistance` keeps the preset's 70 m.
+    static let customStopDuration: Int32 = 20
     /// How long the host waits for regions from an earlier run to clear before it initializes the SDK, in seconds. The UI tests allow for it.
     static let regionsClearedWait: TimeInterval = 10
     /// How long the host waits for the SDK config before it starts tracking, in seconds. The UI tests allow for it.
@@ -58,13 +60,22 @@ struct RadarE2ETrackingForm: Codable {
         case (.preset, .responsive): 150
         }
     }
+
+    /// How long the device must stay within `stopDistance` before the SDK reports it stopped: `customStopDuration`, or the SDK presets' 140 s.
+    var stopDuration: TimeInterval {
+        switch intervals {
+        case .custom: TimeInterval(Self.customStopDuration)
+        case .preset: 140
+        }
+    }
 }
 
 /// Which intervals a tracking form runs with. `RADAR_E2E_TRACKING_OPTIONS` picks it in the UI test process.
 enum RadarE2ETrackingIntervals: String, Codable {
     /// The preset with its moving interval set to `RadarE2ETrackingForm.customInterval` and its sync interval to `customSyncInterval`. A nonzero stopped interval is set to `customInterval` too; a stopped interval of 0 (`presetResponsive`: no updates while stopped) stays 0.
+    /// Its stop duration is `customStopDuration`, and its stop distance stays the preset's 70 m.
     case custom
-    /// The SDK preset unchanged.
+    /// The SDK preset unchanged, including its 140 s stop duration.
     case preset
 }
 

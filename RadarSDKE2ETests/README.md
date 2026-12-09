@@ -51,7 +51,7 @@ The UI test passes the form to the host as JSON in `RADAR_E2E_TRACKING_FORM`. Wh
 |---|---|
 | `preset` | `continuous` is `presetContinuous`. `responsive` is `presetResponsive`. |
 | `script` | `keepTracking` tracks until the app ends. `stopAfterFirstTrack` calls `stopTracking` once, when a track has a response and the app monitors a region of the SDK's, and keeps publishing. |
-| `intervals` | `custom` sets the preset's moving interval, and its stopped interval when nonzero, to 10 s and its sync interval to 5 s (`responsive` keeps its stopped interval of 0, no updates while stopped), so a test waits seconds for a timer tick, not minutes. `preset` runs the SDK preset unchanged. |
+| `intervals` | `custom` sets the preset's moving interval, and its stopped interval when nonzero, to 10 s and its sync interval to 5 s (`responsive` keeps its stopped interval of 0, no updates while stopped), and its stop duration to 20 s (`stopDistance` stays 70 m), so a test waits seconds for a timer tick or a stop, not minutes. `preset` runs the SDK preset unchanged, with its 140 s stop duration. |
 
 Each published result carries:
 
