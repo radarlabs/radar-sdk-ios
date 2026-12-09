@@ -5,11 +5,13 @@ run-name: >-
   ${{ github.event_name == 'workflow_dispatch' && (inputs.tests != '' || !inputs.ios_15 || !inputs.ios_16 ||
   !inputs.ios_17 || !inputs.ios_18 || !inputs.ios_26 || !inputs.ios_27) && 'E2E tests [partial]' || '' }}
 
-# Runs the E2E suite on BrowserStack devices, one per supported iOS version. Not a required check.
-# PRs run it with the `run-e2e` label, master after the merge queue merges, both against staging.
+# Runs the E2E suite on BrowserStack devices, one per supported iOS version, and on an iOS 26.2 simulator,
+# in parallel. Not a required check. PRs run it with the `run-e2e` label, master after the merge queue
+# merges, both against staging.
 on:
   pull_request:
-    types: [opened, reopened, labeled, synchronize]
+    # Not `opened`: a PR opened with `run-e2e` also gets a `labeled` event, which would start a second run.
+    types: [reopened, labeled, synchronize]
   push:
     branches: [master]
   workflow_dispatch:
@@ -24,10 +26,10 @@ on:
         type: string
         default: ''
       runner:
-        description: Where to run the tests
+        description: Where to run the tests. The simulator covers iOS 26 only.
         type: choice
-        options: [browserstack, simulator]
-        default: browserstack
+        options: [both, browserstack, simulator]
+        default: both
       ios_15:
         description: iOS 15 (iPhone 13)
         type: boolean
@@ -65,19 +67,57 @@ on:
 permissions:
   contents: read
 
+env:
+  JUNIT_DIR: .build/e2e-junit
+
 jobs:
-  e2e:
-    name: E2E tests (${{ inputs.runner || 'browserstack' }})
+  start:
+    name: Start the E2E run
     # PRs from forks don't get secrets. Adding a label other than run-e2e doesn't start a run.
     if: >-
       github.event_name == 'push' || github.event_name == 'workflow_dispatch' ||
       (github.event.pull_request.head.repo.full_name == github.repository &&
        contains(github.event.pull_request.labels.*.name, 'run-e2e') &&
        (github.event.action != 'labeled' || github.event.label.name == 'run-e2e'))
+    runs-on: ubuntu-latest
+    outputs:
+      devices: ${{ steps.selection.outputs.devices }}
+      only_testing: ${{ steps.selection.outputs.only_testing }}
+      simulator: ${{ steps.selection.outputs.simulator }}
+      run_name: ${{ steps.run-name.outputs.run_name }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Resolve the selection
+        id: selection
+        env:
+          INPUTS: ${{ toJSON(inputs) }}
+          RUNNER: ${{ inputs.runner || 'both' }}
+        run: .github/scripts/resolve-e2e-selection.sh
+
+      # BrowserStack and Testmo share this name. BrowserStack turns '#' and parentheses into spaces.
+      - name: Name the run
+        id: run-name
+        env:
+          PROD_TAG: ${{ inputs.target == 'production' && '[PROD] ' || '' }}
+          RUN_REF: ${{ github.event.pull_request.number && format('PR {0}', github.event.pull_request.number) || github.ref_name }}
+          # On a PR, github.sha is the merge commit, which isn't on the branch.
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          PARTIAL_TAG: ${{ steps.selection.outputs.partial == 'true' && ' [partial]' || '' }}
+        run: echo "run_name=iOS SDK E2E ${PROD_TAG}[$RUN_REF] [${COMMIT:0:7}]${PARTIAL_TAG}" >> "$GITHUB_OUTPUT"
+
+  browserstack:
+    name: E2E tests (browserstack)
+    needs: start
+    if: inputs.runner != 'simulator'
     # BrowserStack runs wait in one queue, since the plan's parallels fit one build at a time.
     # Job-level so skipped runs never join it. queue: max rules out cancel-in-progress.
     concurrency:
-      group: ${{ inputs.runner == 'simulator' && format('e2e-simulator-{0}', github.run_id) || 'e2e-browserstack' }}
+      group: e2e-browserstack
       queue: max
     # Each environment holds its own key. Restrict `production` to master, with required
     # reviewers, so a branch can't read the production key. deployment: false keeps these runs
@@ -86,13 +126,15 @@ jobs:
       name: ${{ inputs.target == 'production' && 'production' || 'staging' }}
       deployment: false
     runs-on: macos-15
-    # Keep this above TIMEOUT_SECONDS in run-browserstack-e2e.sh, so the Testmo report step can still run.
+    # Keep this above TIMEOUT_SECONDS in run-browserstack-e2e.sh, so the JUnit upload can still run.
     timeout-minutes: ${{ inputs.tracking_options == 'preset' && 120 || 90 }}
-    env:
-      JUNIT_DIR: .build/e2e-junit
+    outputs:
+      build_url: ${{ steps.browserstack.outputs.build_url }}
 
     steps:
-      - name: Checkout
+      # The simulator job reuses the first three steps through YAML anchors.
+      - &checkout
+        name: Checkout
         uses: actions/checkout@v5
         with:
           submodules: recursive
@@ -100,27 +142,12 @@ jobs:
           token: ${{ secrets.SUBMODULESTOKEN }}
           persist-credentials: false
 
-      - name: Resolve the selection
-        id: selection
-        env:
-          INPUTS: ${{ toJSON(inputs) }}
-          RUNNER: ${{ inputs.runner || 'browserstack' }}
-        run: .github/scripts/resolve-e2e-selection.sh
-
-      # BrowserStack and Testmo share this name. BrowserStack turns '#' and parentheses into spaces.
-      - name: Name the run
-        env:
-          PROD_TAG: ${{ inputs.target == 'production' && '[PROD] ' || '' }}
-          RUN_REF: ${{ github.event.pull_request.number && format('PR {0}', github.event.pull_request.number) || github.ref_name }}
-          # On a PR, github.sha is the merge commit, which isn't on the branch.
-          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
-          PARTIAL_TAG: ${{ steps.selection.outputs.partial == 'true' && ' [partial]' || '' }}
-        run: echo "RUN_NAME=iOS SDK E2E ${PROD_TAG}[$RUN_REF] [${COMMIT:0:7}]${PARTIAL_TAG}" >> "$GITHUB_ENV"
-
-      - name: Use Xcode 26.3
+      - &xcode
+        name: Use Xcode 26.3
         run: sudo xcode-select -switch /Applications/Xcode_26.3.app
 
-      - name: Resolve the Radar target
+      - &target
+        name: Resolve the Radar target
         id: target
         env:
           TARGET: ${{ inputs.target || 'staging' }}
@@ -168,26 +195,56 @@ jobs:
 
       # Unsigned: BrowserStack re-signs the app and runner for its devices.
       - name: Build RadarSDKE2EPermissionUITests for devices
-        if: inputs.runner != 'simulator'
         run: |
           set -o pipefail
           xcodebuild -project RadarSDK.xcodeproj -scheme RadarSDKE2EPermissionUITests \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath .build/e2e \
             CODE_SIGNING_ALLOWED=NO build-for-testing 2>&1 | xcpretty
 
-      # Created before the tests, so Testmo times the run from here. A Testmo outage skips the report, not the tests.
-      - name: Start the Testmo run
-        id: testmo
-        continue-on-error: true
+      - name: Run RadarSDKE2EPermissionUITests on BrowserStack
+        id: browserstack
         env:
-          TESTMO_TOKEN: ${{ secrets.TESTMO_API_KEY }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: .github/scripts/report-e2e-to-testmo.sh start
+          BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
+          BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+          RADAR_E2E_BASE_URL: ${{ steps.target.outputs.base_url }}
+          RADAR_E2E_PUBLISHABLE_KEY: ${{ secrets[steps.target.outputs.secret_name] }}
+          RADAR_E2E_TRACKING_OPTIONS: ${{ inputs.tracking_options || 'custom' }}
+          TIMEOUT_SECONDS: ${{ inputs.tracking_options == 'preset' && 6300 || 4800 }}
+          BUILD_NAME: ${{ needs.start.outputs.run_name }}
+          DEVICES: ${{ needs.start.outputs.devices }}
+          ONLY_TESTING: ${{ needs.start.outputs.only_testing }}
+        run: .github/scripts/run-browserstack-e2e.sh .build/e2e/Build/Products/Debug-iphoneos
+
+      # Runs after failed or cancelled tests too, so the report job still has their results.
+      # The path starts with a dot, which upload-artifact skips unless told otherwise.
+      - name: Upload the JUnit files
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-junit-browserstack
+          path: ${{ env.JUNIT_DIR }}
+          include-hidden-files: true
+          if-no-files-found: ignore
+
+  simulator:
+    name: E2E tests (simulator)
+    needs: start
+    if: needs.start.outputs.simulator == 'true'
+    # No concurrency group: each run has its own runner and simulator, so there is nothing to queue.
+    environment:
+      name: ${{ inputs.target == 'production' && 'production' || 'staging' }}
+      deployment: false
+    runs-on: macos-15
+    timeout-minutes: ${{ inputs.tracking_options == 'preset' && 120 || 90 }}
+
+    steps:
+      - *checkout
+      - *xcode
+      - *target
 
       # The tests tap permission prompts by their iOS 26.2 labels, so the shared setup-simulator
       # action, which takes the first iPhone on any runtime, won't do.
       - name: Pick and boot an iOS 26.2 iPhone simulator
-        if: inputs.runner == 'simulator'
         run: |
           SIM_ID=$(xcrun simctl list devices available --json \
             | jq -r '
@@ -208,12 +265,13 @@ jobs:
           xcrun simctl location "$SIM_ID" set 40.78382,-73.97536
 
       - name: Run RadarSDKE2EPermissionUITests on the simulator
-        if: inputs.runner == 'simulator'
         env:
           TEST_RUNNER_RADAR_E2E_BASE_URL: ${{ steps.target.outputs.base_url }}
           TEST_RUNNER_RADAR_E2E_PUBLISHABLE_KEY: ${{ secrets[steps.target.outputs.secret_name] }}
           TEST_RUNNER_RADAR_E2E_TRACKING_OPTIONS: ${{ inputs.tracking_options || 'custom' }}
-          ONLY_TESTING: ${{ steps.selection.outputs.only_testing }}
+          # Staging only, even if a repository-level secret of this name appears later.
+          TEST_RUNNER_RADAR_E2E_SECRET_KEY: ${{ inputs.target != 'production' && secrets.RADAR_E2E_STAGING_SECRET_TEST_KEY || '' }}
+          ONLY_TESTING: ${{ needs.start.outputs.only_testing }}
         run: |
           set -o pipefail
           # xcodebuild needs the test bundle in -only-testing, which BrowserStack's ids leave out.
@@ -227,26 +285,43 @@ jobs:
             -parallel-testing-enabled NO "${ONLY[@]}" test 2>&1 \
             | xcpretty --report junit --output "$JUNIT_DIR/iOS 26.2 Simulator.xml"
 
-      - name: Run RadarSDKE2EPermissionUITests on BrowserStack
-        id: browserstack
-        if: inputs.runner != 'simulator'
-        env:
-          BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
-          BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
-          RADAR_E2E_BASE_URL: ${{ steps.target.outputs.base_url }}
-          RADAR_E2E_PUBLISHABLE_KEY: ${{ secrets[steps.target.outputs.secret_name] }}
-          RADAR_E2E_TRACKING_OPTIONS: ${{ inputs.tracking_options || 'custom' }}
-          TIMEOUT_SECONDS: ${{ inputs.tracking_options == 'preset' && 6300 || 4800 }}
-          BUILD_NAME: ${{ env.RUN_NAME }}
-          DEVICES: ${{ steps.selection.outputs.devices }}
-          ONLY_TESTING: ${{ steps.selection.outputs.only_testing }}
-        run: .github/scripts/run-browserstack-e2e.sh .build/e2e/Build/Products/Debug-iphoneos
+      # Runs after failed or cancelled tests too, so the report job still has their results.
+      # The path starts with a dot, which upload-artifact skips unless told otherwise.
+      - name: Upload the JUnit files
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-junit-simulator
+          path: ${{ env.JUNIT_DIR }}
+          include-hidden-files: true
+          if-no-files-found: ignore
 
-      # Runs after failed or cancelled tests too, so Testmo records them and no run stays open.
+  report:
+    name: Report E2E results to Testmo
+    needs: [start, browserstack, simulator]
+    # Runs after failed lanes too, so Testmo records them. A cancelled or skipped CI run reports nothing.
+    if: ${{ !cancelled() && needs.start.result == 'success' }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      # A lane that never got to the tests has no artifact; the run still completes.
+      - name: Download the JUnit files
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          pattern: e2e-junit-*
+          merge-multiple: true
+          path: ${{ env.JUNIT_DIR }}
+
       - name: Report results to Testmo
-        if: ${{ always() && steps.testmo.outputs.run_id != '' }}
         env:
           TESTMO_TOKEN: ${{ secrets.TESTMO_API_KEY }}
-          TESTMO_RUN_ID: ${{ steps.testmo.outputs.run_id }}
-          BROWSERSTACK_URL: ${{ steps.browserstack.outputs.build_url }}
-        run: .github/scripts/report-e2e-to-testmo.sh finish "$JUNIT_DIR"
+          RUN_NAME: ${{ needs.start.outputs.run_name }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          BROWSERSTACK_URL: ${{ needs.browserstack.outputs.build_url }}
+        run: .github/scripts/report-e2e-to-testmo.sh "$JUNIT_DIR"
