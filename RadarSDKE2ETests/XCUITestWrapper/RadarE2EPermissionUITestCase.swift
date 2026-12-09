@@ -1,4 +1,12 @@
+import CoreLocation
 import XCTest
+
+extension RadarE2EResult.Track {
+    func distance(from location: CLLocation) -> CLLocationDistance {
+        guard let latitude, let longitude else { return .infinity }
+        return CLLocation(latitude: latitude, longitude: longitude).distance(from: location)
+    }
+}
 
 /// Base class for UI tests that run a `RadarE2ETestHost` scenario behind the system location prompts.
 @MainActor
@@ -55,10 +63,37 @@ class RadarE2EPermissionUITestCase: XCTestCase {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         for answer in answers {
             let button = springboard.alerts.buttons[answer.rawValue]
-            XCTAssertTrue(button.waitForExistence(timeout: Self.promptTimeout), "The location prompt never offered \(answer).")
+            XCTAssertTrue(
+                button.waitForExistence(timeout: Self.promptTimeout),
+                "The location prompt never offered \(answer). Alerts on screen: \(describeAlerts(on: springboard)). \(describeLatestResult(of: host))")
             button.tap()
         }
         return host
+    }
+
+    private func describeAlerts(on springboard: XCUIApplication) -> String {
+        let alerts = springboard.alerts.allElementsBoundByIndex.map { alert in
+            "\"\(alert.label)\" with buttons \(alert.buttons.allElementsBoundByIndex.map(\.label))"
+        }
+        return alerts.isEmpty ? "none" : alerts.joined(separator: "; ")
+    }
+
+    /// Describes what the host's result label shows now, for a failure message. It reads the label once, so call it only after a wait has failed.
+    /// It names no user ID, key or URL: only the label text, the result's state, each track's source, status and distance from the fixture, and the SDK's location outcomes.
+    func describeLatestResult(of host: XCUIApplication) -> String {
+        let label = host.staticTexts["radar-e2e-result"]
+        guard label.exists else { return "The host showed no result label." }
+        guard let result = Self.decodedResult(of: label) else { return "The host's label read \"\(label.label)\" and had published no result." }
+        func text<T>(_ value: T?) -> String { value.map { "\($0)" } ?? "missing" }
+        let tracks = (result.tracks ?? []).map { track in
+            let metres = track.distance(from: RadarE2EConfiguration.location)
+            return "\(track.source ?? "no source") \(track.statusCode.map(String.init) ?? "no response") \(metres.isFinite ? "\(Int(metres.rounded())) m" : "no location")"
+        }
+        return """
+            The host's label read "\(label.label)": status \(result.status); failures \(text(result.failures)); locationAuthorization \(text(result.locationAuthorization)); \
+            isTracking \(text(result.isTracking)); elapsed \(text(result.elapsed)) s; useSwiftLocationManager \(text(result.useSwiftLocationManager)); \
+            tracks \(tracks); locationEvents \(text(result.locationEvents)).
+            """
     }
 
     /// Terminates the host and launches it again with `resumeTracking`. It neither resets the permission nor sets the device location.
