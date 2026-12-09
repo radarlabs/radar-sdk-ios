@@ -33,6 +33,14 @@ private extension RadarE2EResult {
         }
     }
 
+    /// The position among the responded tracks of the first track at or after the `count`th that is within `tolerance` of `location`, and whose request and response both report `stopped` as given.
+    /// A track whose request params weren't logged never matches.
+    func trackIndex(after count: Int, near location: CLLocation, within tolerance: CLLocationDistance, stopped: Bool) -> Int? {
+        respondedTracks.enumerated().first { index, track in
+            index >= count && track.distance(from: location) <= tolerance && track.requestStopped == stopped && track.stopped == stopped
+        }?.offset
+    }
+
     /// The position of the last of the first tracks to carry each of `events`, or nil while one hasn't come yet.
     func trackIndex(carryingAll events: [GeofenceEvent]) -> Int? {
         let firsts = events.map { trackIndexes(of: $0).first }
@@ -162,18 +170,18 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
     }
 
     /// Waits for a responded track after the first `count` of them that is within `stopTolerance` of `location`, and whose request and response both report `stopped` as given.
-    /// A track whose request params weren't logged never matches.
+    /// Returns the snapshot that first showed it, and its position among the responded tracks.
     private func waitForTrack(
         _ host: XCUIApplication, after count: Int, near location: CLLocation, stopped: Bool, within timeout: TimeInterval
-    ) throws -> RadarE2EResult {
-        try XCTUnwrap(
-            try result(of: host, within: timeout) { result in
-                result.respondedTracks.dropFirst(count).contains { $0.distance(from: location) <= Self.stopTolerance && $0.requestStopped == stopped && $0.stopped == stopped }
-            },
+    ) throws -> (snapshot: RadarE2EResult, index: Int) {
+        let snapshot = try XCTUnwrap(
+            try result(of: host, within: timeout) { $0.trackIndex(after: count, near: location, within: Self.stopTolerance, stopped: stopped) != nil },
             """
             No track after the first \(count) came within \(Self.stopTolerance) m of the stop with stopped \(stopped) in both request and response within \(timeout) s. \
             Geofence events seen so far: \(describeGeofenceEvents(of: host)). \(describeLatestResult(of: host))
             """)
+        let index = try XCTUnwrap(snapshot.trackIndex(after: count, near: location, within: Self.stopTolerance, stopped: stopped))
+        return (snapshot, index)
     }
 
     /// Fails with the first `Staging fixtures missing:` message, before the device moves.
@@ -311,12 +319,14 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
         var snapshot = try jumpAndWalk(host, from: first, through: [landing, stopA])
         snapshot = try hold(host, form: form, for: [entered], inside: [dwellStop.externalId])
         snapshot = try hold(host, form: form, for: [dwelled], inside: [dwellStop.externalId])
-        snapshot = try waitForTrack(host, after: 0, near: stopA, stopped: true, within: form.stopTimeout)
+        snapshot = try waitForTrack(host, after: 0, near: stopA, stopped: true, within: form.stopTimeout).snapshot
 
-        snapshot = try walk(host, from: snapshot, through: [stopA, stopB])
-        let tracksBeforeStopB = snapshot.respondedTracks.count
-        snapshot = try waitForTrack(host, after: tracksBeforeStopB, near: stopB, stopped: false, within: form.trackAfterMoveTimeout)
-        snapshot = try waitForTrack(host, after: snapshot.respondedTracks.count, near: stopB, stopped: true, within: form.stopTimeout)
+        // One jump, so no fix lands partway and restarts the SDK's stop clock short of B.
+        Self.setDeviceLocation(stopB)
+        let moving = try waitForTrack(host, after: snapshot.respondedTracks.count, near: stopB, stopped: false, within: form.trackAfterMoveTimeout)
+        let stoppedAtB = try waitForTrack(host, after: moving.index + 1, near: stopB, stopped: true, within: form.stopTimeout)
+        // One more track after the stop, so a duplicate event on the next response shows before the counts.
+        snapshot = try waitForTrack(host, after: stoppedAtB.index + 1, near: stopB, stopped: true, within: form.trackAfterMoveTimeout).snapshot
 
         let seen = "Geofence events: \(snapshot.geofenceEvents)."
         let entries = snapshot.trackIndexes(of: entered)
