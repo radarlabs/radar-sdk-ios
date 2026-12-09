@@ -208,13 +208,14 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
         snapshot = try hold(host, form: form, for: [event(Self.entered, entryExit)])
         snapshot = try jumpAndWalk(host, from: snapshot, through: entryExit.exitCrossing(margin: margin))
         snapshot = try hold(host, form: form, for: [event(Self.exited, entryExit)])
-        for spec in overlap {
-            snapshot = try jumpAndWalk(host, from: snapshot, through: spec.entryCrossing(margin: margin))
-        }
+        // Hold after the first overlap crossing too, so its event is seen before the device moves on to the second.
+        snapshot = try jumpAndWalk(host, from: snapshot, through: overlap[0].entryCrossing(margin: margin))
+        snapshot = try hold(host, form: form, for: [event(Self.entered, overlap[0])], inside: [overlap[0].externalId])
+        snapshot = try jumpAndWalk(host, from: snapshot, through: overlap[1].entryCrossing(margin: margin))
         snapshot = try hold(host, form: form, for: overlap.map { event(Self.entered, $0) }, inside: Set(overlap.map(\.externalId)))
-        for spec in overlap {
-            snapshot = try jumpAndWalk(host, from: snapshot, through: spec.exitCrossing(margin: margin))
-        }
+        snapshot = try jumpAndWalk(host, from: snapshot, through: overlap[0].exitCrossing(margin: margin))
+        snapshot = try hold(host, form: form, for: [event(Self.exited, overlap[0])])
+        snapshot = try jumpAndWalk(host, from: snapshot, through: overlap[1].exitCrossing(margin: margin))
         snapshot = try hold(host, form: form, for: overlap.map { event(Self.exited, $0) }, near: end)
 
         for spec in geofences {

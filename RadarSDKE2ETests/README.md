@@ -104,10 +104,10 @@ The geofences are more than 1.2 km from the fixture, so the test doesn't walk to
 
 1. `entry-exit` in, across its north edge. The test waits for `user.entered_geofence` for `entry-exit`.
 2. `entry-exit` out, across its south edge. It waits for `user.exited_geofence`.
-3. `overlap-a` in, then `overlap-b` in, each across its north edge. It waits for an entry into each, and for a track whose `user.geofences` lists both.
-4. `overlap-a` out, then `overlap-b` out, each across its south edge. It waits for an exit from each, and for a later track within 100 m of the last point, so the checks below and the server read see a track from the end of the route.
+3. `overlap-a` in, across its north edge. It waits for the entry and a later track that lists `overlap-a` in `user.geofences`. Then `overlap-b` in, across its north edge. It waits for the entry into each, and a later track that lists both.
+4. `overlap-a` out, across its south edge. It waits for the exit and a later track. Then `overlap-b` out, across its south edge. It waits for the exit from each, and a later track within 100 m of the last point, so the checks below and the server read see a track from the end of the route.
 
-Each jump lands in the same geofences the previous crossing ended in, so a jump never enters or leaves a geofence: every entry and every exit comes from a walked crossing. `RadarE2EServerTests` checks this for the fixture layout. The device parks at the end of each crossing, so the speed only keeps the steps in order, and a whole run takes about two minutes with the `custom` intervals.
+Each jump lands in the same geofences the previous crossing ended in, so a jump never enters or leaves a geofence: every entry and every exit comes from a walked crossing. `RadarE2EServerTests` checks this for the fixture layout. The device parks at the end of each crossing, so the speed only keeps the steps in order, and a whole run takes a little over two minutes with the `custom` intervals.
 
 A step comes when the host's `elapsed` has advanced by the step's length over the speed, so a host that stops publishing fails the walk. Each wait ends at a deadline, never a sleep, and waits for one more responded track after the events, so a duplicate entry or exit shows before the route moves on. A failed wait lists the geofence events seen so far and what the host showed.
 
