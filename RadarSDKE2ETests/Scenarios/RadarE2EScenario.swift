@@ -107,12 +107,14 @@ struct RadarE2EResult: Codable {
     var regions: [Region]?
     /// Seconds since `startTracking` was called, or since the scenario started on `resumeTracking`, on a monotonic clock. A UI test waits for it to advance, so a host that stopped publishing can't pass a quiet window. Set for tracking scenarios.
     var elapsed: Double?
-    /// The SDK config's `useSwiftLocationManagerV2`, which tells which location manager the run exercised. Set for tracking scenarios.
+    /// The SDK config's `useSwiftLocationManagerV2`, which tells which location manager the run exercised. Set for every scenario that ran. `trackOnce` reads it when its callback arrives.
     var useSwiftLocationManager: Bool?
     /// The regions the host monitored when `stopAfterFirstTrack` called `stopTracking`. Nil until then.
     var regionsAtStop: [Region]?
     /// Every `didFail(status:)` the delegate got, in order. `status` is only the first. Set for tracking scenarios.
     var failures: [String]?
+    /// The SDK's location outcomes, in order: "handled <SOURCE>", "timeout", or "error <domain> <code>". `trackOnce` reports those since the call began, tracking scenarios the last 10.
+    var locationEvents: [String]?
 
     /// One logged track exchange: the request the SDK sent and the status of its response.
     struct Track: Codable {

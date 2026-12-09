@@ -23,6 +23,8 @@ Every request is checked in three places, and all three must agree:
 
 The driver forces the SDK log level to debug for each run, whatever the project's SDK configuration says. It also turns off the SDK's console output, because at debug level the SDK prints request headers, and those include the key. A failure message names the field that didn't match and its value. It never includes log lines, headers, or the key.
 
+A wait that times out adds what the screen and the host showed at that moment: the alerts springboard listed, with their buttons, and the host's last published result (`status`, `failures`, `locationAuthorization`, `isTracking`, `elapsed`, `useSwiftLocationManager`, each track's source, status and distance from the fixture, and `locationEvents`). It names no user ID, key or URL. Read it to tell a missing prompt from a host that never got a location fix.
+
 For a successful `trackOnce`:
 
 - The callback status is `SUCCESS`. The user has this run's user ID, is marked foreground, has the source the form reports, and is within 100 m of the fixture location.
@@ -63,7 +65,8 @@ Each published result carries:
 | `elapsed` | Seconds since `startTracking` was called, or since the scenario started on `resumeTracking`, on a monotonic clock. |
 | `regionsAtStop` | The regions the app monitored when `stopAfterFirstTrack` called `stopTracking`. Nil until then. |
 | `failures` | Every `didFail(status:)` the delegate got, in order. Tracking tests fail on any of them except `ERROR_LOCATION`, which sends no track: a real device can fail one location request right after a test moves its spoofed location. |
-| `useSwiftLocationManager` | The SDK config's `useSwiftLocationManagerV2` flag, which tells which location manager the run exercised. Tests don't assert on it. |
+| `useSwiftLocationManager` | The SDK config's `useSwiftLocationManagerV2` flag, which tells which location manager the run exercised. Set for `trackOnce` too, when its callback arrives. Tests don't assert on it. |
+| `locationEvents` | How the SDK's location requests ended, from its debug log, in order: `handled <SOURCE>`, `timeout`, or `error <domain> <code>`. A `trackOnce` run reports those since the call began, a tracking run the last 10. Tests don't assert on it. |
 
 What the tracking tests rely on:
 
