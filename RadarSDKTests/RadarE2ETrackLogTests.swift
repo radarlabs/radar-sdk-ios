@@ -163,6 +163,21 @@ final class RadarE2ETrackLogTests: XCTestCase {
         XCTAssertEqual(log.exchanges.first?.response?.user?.userId, "ios-e2e-1")
     }
 
+    func testRecordStampsTrackRequestWithTimeItWasLogged() {
+        var log = makeLog()
+        log.record(requestLine("/v1/track"), at: 1.0)
+        log.record(requestLine("/v1/track/replay"), at: 11.0)
+        XCTAssertEqual(log.exchanges.map(\.loggedAt), [1.0, 11.0])
+    }
+
+    func testRecordKeepsRequestTimeWhenResponseArrivesFirst() {
+        var log = makeLog()
+        log.record(responseLine("/v1/track", res: #"{"user":\#(Self.foregroundUser)}"#), at: 1.0)
+        log.record(requestLine("/v1/track"), at: 2.0)
+        XCTAssertEqual(log.exchanges.first?.loggedAt, 2.0)
+        XCTAssertEqual(log.exchanges.first?.statusCode, 200)
+    }
+
     func testExchangesSinceSkipsEarlierExchanges() {
         var log = makeLog()
         log.record(requestLine("/v1/track"))

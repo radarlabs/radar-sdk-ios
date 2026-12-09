@@ -58,7 +58,7 @@ Each published result carries:
 | Field | Value |
 |---|---|
 | `isTracking` | `Radar.isTracking()`. |
-| `tracks` | One `Track` for each track request the SDK logged since launch: whether the user ID matches, `foreground`, `source`, `latitude`, `longitude`, `accuracy` and `updatedAtMsDiff` (the location's age in milliseconds) from the request, and, from the response, `statusCode`, `events` (each event's type and, for a geofence event, its geofence's `externalId`), `stopped` (`user.stopped`) and `geofences` (the `externalId` of each of `user.geofences`). All four are nil until the response is logged, and the last three stay nil when it doesn't carry them. |
+| `tracks` | One `Track` for each track request the SDK logged since launch: whether the user ID matches, `foreground`, `source`, `latitude`, `longitude`, `accuracy` and `updatedAtMsDiff` (the location's age in milliseconds) from the request, `sentAt` (the `elapsed` when the SDK logged the request), and, from the response, `statusCode`, `events` (each event's type and, for a geofence event, its geofence's `externalId`), `stopped` (`user.stopped`) and `geofences` (the `externalId` of each of `user.geofences`). All four are nil until the response is logged, and the last three stay nil when it doesn't carry them. |
 | `regions` | One `Region` for each region the app monitors: its `identifier`, and its center and radius, which are nil for a beacon region. |
 | `status` | The first `didFail(status:)` the delegate got, otherwise `SUCCESS`. |
 | `failure` | A broken precondition: remote tracking options, which replace the preset, or a fresh launch that couldn't start cleanly (the SDK config never arrived, or regions from an earlier run were still monitored). |
