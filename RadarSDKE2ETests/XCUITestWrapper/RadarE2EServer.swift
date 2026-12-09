@@ -178,10 +178,10 @@ extension RadarE2EServerUser {
         return nil
     }
 
-    /// Nil when the user's `updatedAt` is at or after `ms` (milliseconds since 1970): the server has stored the track the caller waited on, or a later one.
+    /// Nil when the user's `updatedAt` is at or after `minimumMs` (milliseconds since 1970): the server has stored the track the caller waited on, or a later one.
     /// Otherwise names how it falls short, so a replica that hasn't seen that track can't pass.
-    func staleness(notBeforeMs ms: Int) -> String? {
+    func staleness(notBeforeMs minimumMs: Int) -> String? {
         guard let updatedAtMs else { return "user.updatedAt was missing or not a timestamp." }
-        return updatedAtMs >= ms ? nil : "user.updatedAt was \(ms - updatedAtMs) ms before the track the test waited on."
+        return updatedAtMs >= minimumMs ? nil : "user.updatedAt was \(minimumMs - updatedAtMs) ms before the track the test waited on."
     }
 }
