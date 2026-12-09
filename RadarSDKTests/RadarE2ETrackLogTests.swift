@@ -131,6 +131,23 @@ final class RadarE2ETrackLogTests: XCTestCase {
         XCTAssertEqual(log.exchanges.map { $0.response?.user?.stopped }, [true, false])
     }
 
+    func testRecordDecodesResponseUserUpdatedAtAsMilliseconds() {
+        var log = makeLog()
+        log.record(requestLine("/v1/track"))
+        log.record(responseLine("/v1/track", res: #"{"user":{"userId":"ios-e2e-1","updatedAt":"2026-01-02T03:04:05.678Z"}}"#))
+        XCTAssertEqual(log.exchanges.first?.response?.user?.updatedAtMs, 1_767_323_045_678)
+    }
+
+    func testRecordLeavesResponseUserUpdatedAtEmptyWhenMissingOrNotATimestamp() {
+        var log = makeLog()
+        log.record(requestLine("/v1/track"))
+        log.record(requestLine("/v1/track"))
+        log.record(responseLine("/v1/track", res: #"{"user":{"userId":"ios-e2e-1"}}"#))
+        log.record(responseLine("/v1/track", res: #"{"user":{"userId":"ios-e2e-1","updatedAt":"yesterday"}}"#))
+        XCTAssertEqual(log.exchanges.map { $0.response?.user?.userId }, ["ios-e2e-1", "ios-e2e-1"])
+        XCTAssertEqual(log.exchanges.map { $0.response?.user?.updatedAtMs }, [nil, nil])
+    }
+
     func testRecordDecodesResponseUserGeofenceExternalIds() {
         var log = makeLog()
         log.record(requestLine("/v1/track"))
@@ -161,21 +178,6 @@ final class RadarE2ETrackLogTests: XCTestCase {
         log.record(requestLine("/v1/track"))
         XCTAssertEqual(log.exchanges.first?.statusCode, 200)
         XCTAssertEqual(log.exchanges.first?.response?.user?.userId, "ios-e2e-1")
-    }
-
-    func testRecordStampsTrackRequestWithTimeItWasLogged() {
-        var log = makeLog()
-        log.record(requestLine("/v1/track"), at: 1.0)
-        log.record(requestLine("/v1/track/replay"), at: 11.0)
-        XCTAssertEqual(log.exchanges.map(\.loggedAt), [1.0, 11.0])
-    }
-
-    func testRecordKeepsRequestTimeWhenResponseArrivesFirst() {
-        var log = makeLog()
-        log.record(responseLine("/v1/track", res: #"{"user":\#(Self.foregroundUser)}"#), at: 1.0)
-        log.record(requestLine("/v1/track"), at: 2.0)
-        XCTAssertEqual(log.exchanges.first?.loggedAt, 2.0)
-        XCTAssertEqual(log.exchanges.first?.statusCode, 200)
     }
 
     func testExchangesSinceSkipsEarlierExchanges() {

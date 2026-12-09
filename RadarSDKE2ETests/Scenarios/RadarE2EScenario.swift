@@ -143,14 +143,14 @@ struct RadarE2EResult: Codable {
         let accuracy: Double?
         /// How old the location was when the SDK sent it, in milliseconds.
         let updatedAtMsDiff: Double?
-        /// The host's `elapsed` when the SDK logged the request.
-        let sentAt: Double?
         /// Nil until the SDK logs the response.
         let statusCode: Int?
         /// The response's events. Nil until the SDK logs a response that carries them.
         let events: [Event]?
         /// The response's `user.stopped`. Nil until the SDK logs a response that carries it.
         let stopped: Bool?
+        /// The response's `user.updatedAt` in milliseconds since 1970: the timestamp the server measures dwell from. Nil until the SDK logs a response that carries it.
+        let userUpdatedAtMs: Int?
         /// The external IDs of the response's `user.geofences`. Nil until the SDK logs a response that carries them.
         let geofences: [String]?
     }
