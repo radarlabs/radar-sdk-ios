@@ -111,15 +111,17 @@ private final class TestHostSceneDelegate: UIResponder, UIWindowSceneDelegate, C
         return label
     }
 
-    /// Asks for the next permission the run needs, or starts the run once the permission state is settled.
+    /// Asks for the next permission the run needs once the scene is active, or starts the run once the permission state is settled.
     private func advance() {
         guard let requestedRun, !runStarted else { return }
         switch (requestedRun.permission, locationManager.authorizationStatus) {
         case (.noRequest, _):
             start(requestedRun)
         case (_, .notDetermined):
+            guard isSceneActive else { return }
             locationManager.requestWhenInUseAuthorization()
         case (.always, .authorizedWhenInUse) where !requestedAlways:
+            guard isSceneActive else { return }
             requestedAlways = true
             locationManager.requestAlwaysAuthorization()
             startIfStillWaiting(afterSeconds: Self.alwaysPromptTimeoutSeconds)
@@ -129,6 +131,11 @@ private final class TestHostSceneDelegate: UIResponder, UIWindowSceneDelegate, C
         default:
             start(requestedRun)
         }
+    }
+
+    /// iOS drops an authorization request made while the scene isn't active. `sceneDidBecomeActive` calls `advance()` again, so a deferred request is made then.
+    private var isSceneActive: Bool {
+        window?.windowScene?.activationState == .foregroundActive
     }
 
     /// Starts the run after a delay unless an authorization change starts it first.
