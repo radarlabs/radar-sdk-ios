@@ -96,7 +96,7 @@ final class RadarE2EServerTests: XCTestCase {  // swiftlint:disable:this type_bo
     }
 
     private func mismatch(of user: RadarE2EServerUser, stopped: Bool? = nil, geofences: Set<String> = []) -> String? {
-        user.mismatch(userId: "ios-e2e-1", near: Self.fixtureLocation, within: 100, stopped: stopped, geofences: geofences, tag: "e2e-movement")
+        user.mismatch(userId: "ios-e2e-1", near: Self.fixtureLocation, within: 100, stopped: stopped, geofences: geofences)
     }
 
     func testFetchGeofenceSendsSecretKeyToTagAndExternalIdPath() throws {

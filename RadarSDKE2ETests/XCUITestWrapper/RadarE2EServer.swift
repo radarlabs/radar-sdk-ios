@@ -160,11 +160,12 @@ extension RadarE2EGeofenceSpec {
 }
 
 extension RadarE2EServerUser {
-    /// Nil when this is the user `userId`, within `within` metres of `near`, stopped as `stopped` says (nil skips the check), and in exactly the geofences `geofences` (external IDs) among those tagged `tag`.
+    /// Nil when this is the user `userId`, within `within` metres of `near`, stopped as `stopped` says (nil skips the check), and in exactly the geofences `geofences` (external IDs) among those tagged `RadarE2EConfiguration.movementTag`.
     /// Otherwise names the first field that isn't. Text never includes the user ID.
-    func mismatch(  // swiftlint:disable:this function_parameter_count
-        userId expectedUserId: String, near: CLLocation, within: CLLocationDistance, stopped expectedStopped: Bool?, geofences expected: Set<String>, tag: String
+    func mismatch(
+        userId expectedUserId: String, near: CLLocation, within: CLLocationDistance, stopped expectedStopped: Bool?, geofences expected: Set<String>
     ) -> String? {
+        let tag = RadarE2EConfiguration.movementTag
         guard userId == expectedUserId else { return "user.userId was not this run's user ID." }
         guard let coordinates = location?.coordinates, coordinates.count == 2 else { return "user.location was missing." }
         let metresOff = CLLocation(latitude: coordinates[1], longitude: coordinates[0]).distance(from: near)
