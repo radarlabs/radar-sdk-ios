@@ -248,8 +248,8 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
                     let user = try server.fetchUser(userId)
                     let mismatch =
                         user.mismatch(
-                            userId: userId, near: location, within: Self.serverTolerance, stopped: stoppedAsOfMs == nil ? nil : true, geofences: geofences,
-                            tag: RadarE2EConfiguration.movementTag) ?? stoppedAsOfMs.flatMap(user.staleness(notBeforeMs:))
+                            userId: userId, near: location, within: Self.serverTolerance, stopped: stoppedAsOfMs == nil ? nil : true, geofences: geofences)
+                        ?? stoppedAsOfMs.flatMap(user.staleness(notBeforeMs:))
                     seen.keep(mismatch ?? "no mismatch")
                     return mismatch == nil
                 } catch {
