@@ -161,16 +161,17 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
             """)
     }
 
-    /// Waits for a responded track after the first `count` of them that is within `stopTolerance` of `location` and has `stopped` as given.
+    /// Waits for a responded track after the first `count` of them that is within `stopTolerance` of `location`, and whose request and response both report `stopped` as given.
+    /// A track whose request params weren't logged never matches.
     private func waitForTrack(
         _ host: XCUIApplication, after count: Int, near location: CLLocation, stopped: Bool, within timeout: TimeInterval
     ) throws -> RadarE2EResult {
         try XCTUnwrap(
             try result(of: host, within: timeout) { result in
-                result.respondedTracks.dropFirst(count).contains { $0.distance(from: location) <= Self.stopTolerance && $0.stopped == stopped }
+                result.respondedTracks.dropFirst(count).contains { $0.distance(from: location) <= Self.stopTolerance && $0.requestStopped == stopped && $0.stopped == stopped }
             },
             """
-            No track after the first \(count) came within \(Self.stopTolerance) m of the stop with stopped \(stopped) within \(timeout) s. \
+            No track after the first \(count) came within \(Self.stopTolerance) m of the stop with stopped \(stopped) in both request and response within \(timeout) s. \
             Geofence events seen so far: \(describeGeofenceEvents(of: host)). \(describeLatestResult(of: host))
             """)
     }

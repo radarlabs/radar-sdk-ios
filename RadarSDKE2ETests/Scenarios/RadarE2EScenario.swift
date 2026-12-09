@@ -143,6 +143,8 @@ struct RadarE2EResult: Codable {
         let accuracy: Double?
         /// How old the location was when the SDK sent it, in milliseconds.
         let updatedAtMsDiff: Double?
+        /// The request's `stopped`: what the SDK sent. Nil when the SDK did not log the params.
+        let requestStopped: Bool?
         /// Nil until the SDK logs the response.
         let statusCode: Int?
         /// The response's events. Nil until the SDK logs a response that carries them.
