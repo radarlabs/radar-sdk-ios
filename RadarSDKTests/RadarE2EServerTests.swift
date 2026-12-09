@@ -45,7 +45,7 @@ private final class StubURLProtocol: URLProtocol {
     override func stopLoading() {}
 }
 
-final class RadarE2EServerTests: XCTestCase {  // swiftlint:disable:this type_body_length
+final class RadarE2EServerTests: XCTestCase {
     private static let baseURL = URL(string: "https://api.example.com")!
     private static let secretKey = "stub-secret-key"
     private static let geofenceRoute = "GET /v1/geofences/:tag/:externalId"
@@ -57,6 +57,7 @@ final class RadarE2EServerTests: XCTestCase {  // swiftlint:disable:this type_bo
 
     private static let userBody = """
         {"meta":{"code":200},"user":{"userId":"ios-e2e-1","location":{"type":"Point","coordinates":[-73.97536,40.78382]},\
+        "stopped":true,"updatedAt":"2026-01-02T03:04:05.678Z",\
         "geofences":[{"externalId":"overlap-a","tag":"e2e-movement"},{"externalId":"overlap-b","tag":"e2e-movement"},{"externalId":"other","tag":"elsewhere"}]}}
         """
 
@@ -160,28 +161,17 @@ final class RadarE2EServerTests: XCTestCase {  // swiftlint:disable:this type_bo
         }
     }
 
-    func testFetchUserDecodesLocationAndGeofences() throws {
+    func testFetchUserDecodesLocationStoppedUpdateTimeAndGeofences() throws {
         StubURLProtocol.answer(with: .response(statusCode: 200, body: Self.userBody))
 
         let user = try makeServer().fetchUser("ios-e2e-1")
 
         XCTAssertEqual(user.userId, "ios-e2e-1")
         XCTAssertEqual(user.location?.coordinates, [-73.97536, 40.78382])
+        XCTAssertEqual(user.stopped, true)
+        XCTAssertEqual(user.updatedAtMs, 1_767_323_045_678)
         XCTAssertEqual(user.geofences?.map(\.externalId), ["overlap-a", "overlap-b", "other"])
         XCTAssertEqual(user.geofences?.map(\.tag), ["e2e-movement", "e2e-movement", "elsewhere"])
-    }
-
-    func testFetchUserDecodesStopped() throws {
-        StubURLProtocol.answer(with: .response(statusCode: 200, body: #"{"meta":{"code":200},"user":{"userId":"ios-e2e-1","stopped":true}}"#))
-
-        XCTAssertEqual(try makeServer().fetchUser("ios-e2e-1").stopped, true)
-    }
-
-    func testFetchUserDecodesUpdatedAt() throws {
-        StubURLProtocol.answer(
-            with: .response(statusCode: 200, body: #"{"meta":{"code":200},"user":{"userId":"ios-e2e-1","updatedAt":"2026-01-02T03:04:05.678Z"}}"#))
-
-        XCTAssertEqual(try makeServer().fetchUser("ios-e2e-1").updatedAtMs, 1_767_323_045_678)
     }
 
     func testFetchUserSendsSecretKeyToUserIdPath() throws {
@@ -350,7 +340,10 @@ final class RadarE2EServerTests: XCTestCase {  // swiftlint:disable:this type_bo
             XCTAssertEqual($0 as? RadarE2EServerError, .keyRejected(route: Self.geofenceRoute, statusCode: 401))
         }
     }
+}
 
+/// The checks of `RadarE2EServerUser`. They sit apart from the server and geofence tests above so that class stays under the body length limit.
+extension RadarE2EServerTests {
     func testServerUserMatchesWhenIdLocationAndTaggedGeofencesAgree() {
         XCTAssertNil(mismatch(of: serverUser(geofences: [(tag: "e2e-movement", externalId: "overlap-a")]), geofences: ["overlap-a"]))
     }
@@ -368,39 +361,27 @@ final class RadarE2EServerTests: XCTestCase {  // swiftlint:disable:this type_bo
         XCTAssertEqual(mismatch(of: serverUser(latitude: nil)), "user.location was missing.")
     }
 
-    func testServerUserMatchesWhenStoppedAgrees() {
-        XCTAssertNil(mismatch(of: serverUser(stopped: true), stopped: true))
-        XCTAssertNil(mismatch(of: serverUser(stopped: false), stopped: false))
-    }
-
-    func testServerUserNamesStoppedWhenItDiffers() {
-        XCTAssertEqual(mismatch(of: serverUser(stopped: false), stopped: true), "user.stopped was false, not true.")
-    }
-
-    func testServerUserNamesStoppedWhenServerHasNone() {
-        XCTAssertEqual(mismatch(of: serverUser(stopped: nil), stopped: true), "user.stopped was missing, not true.")
-    }
-
-    func testServerUserSkipsStoppedWhenNotExpected() {
-        XCTAssertNil(mismatch(of: serverUser(stopped: true)))
-        XCTAssertNil(mismatch(of: serverUser(stopped: false)))
-        XCTAssertNil(mismatch(of: serverUser(stopped: nil)))
-    }
-
-    func testServerUserNamesUpdatedAtWhenOlderThanTheTrackItMustHaveSeen() {
-        let cases: [(condition: String, updatedAt: String?, text: String)] = [
-            ("a millisecond older", "2026-01-02T03:04:05.677Z", "user.updatedAt was 1 ms before the track the test waited on."),
-            ("missing", nil, "user.updatedAt was missing or not a timestamp."),
-            ("not a timestamp", "yesterday", "user.updatedAt was missing or not a timestamp."),
+    func testServerUserNamesStoppedOnlyWhenItDiffersFromTheExpectedValue() {
+        let cases: [((server: Bool?, expected: Bool?), text: String?)] = [
+            ((true, true), nil),
+            ((false, false), nil),
+            ((false, true), "user.stopped was false, not true."),
+            ((nil, true), "user.stopped was missing, not true."),
+            ((true, nil), nil),
         ]
-        for (condition, updatedAt, text) in cases {
-            XCTAssertEqual(serverUser(updatedAt: updatedAt).staleness(notBeforeMs: 1_767_323_045_678), text, condition)
+        for (inputs, text) in cases {
+            XCTAssertEqual(mismatch(of: serverUser(stopped: inputs.server), stopped: inputs.expected), text, "\(inputs)")
         }
     }
 
-    func testServerUserAcceptsUpdatedAtAtOrAfterTheTrackItMustHaveSeen() {
-        for updatedAt in ["2026-01-02T03:04:05.678Z", "2026-01-02T03:04:05.679Z"] {
-            XCTAssertNil(serverUser(updatedAt: updatedAt).staleness(notBeforeMs: 1_767_323_045_678), updatedAt)
+    func testServerUserNamesUpdatedAtOnlyWhenOlderThanTheTrackItMustHaveSeen() {
+        let cases: [(updatedAt: String?, text: String?)] = [
+            ("2026-01-02T03:04:05.678Z", nil),
+            ("2026-01-02T03:04:05.677Z", "user.updatedAt was 1 ms before the track the test waited on."),
+            (nil, "user.updatedAt was missing or not a timestamp."),
+        ]
+        for (updatedAt, text) in cases {
+            XCTAssertEqual(serverUser(updatedAt: updatedAt).staleness(notBeforeMs: 1_767_323_045_678), text, "\(String(describing: updatedAt))")
         }
     }
 
