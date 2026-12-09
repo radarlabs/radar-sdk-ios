@@ -238,15 +238,18 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
         )
     }
 
-    /// Polls the server's user until it is `userId`, near `location`, stopped as `stopped` says (nil skips the check), and in exactly `geofences` of the movement geofences, because the server can lag the tracks it answered.
-    private func assertServerUser(_ userId: String, near location: CLLocation, stopped: Bool?, geofences: Set<String>, on server: RadarE2EServer) {
+    /// Polls the server's user until it is `userId`, near `location`, and in exactly `geofences` of the movement geofences, because the server can lag the tracks it answered.
+    /// With `stoppedAsOfMs`, a track's `user.updatedAt`, the user must also be stopped and updated no earlier than that, so a replica that hasn't seen the track can't pass.
+    private func assertServerUser(_ userId: String, near location: CLLocation, stoppedAsOfMs: Int?, geofences: Set<String>, on server: RadarE2EServer) {
         let seen = LastSeen()
         let matches = XCTNSPredicateExpectation(
             predicate: NSPredicate { _, _ in
                 do {
-                    let mismatch = try server.fetchUser(userId).mismatch(
-                        userId: userId, near: location, within: Self.serverTolerance, stopped: stopped, geofences: geofences,
-                        tag: RadarE2EConfiguration.movementTag)
+                    let user = try server.fetchUser(userId)
+                    let mismatch =
+                        user.mismatch(
+                            userId: userId, near: location, within: Self.serverTolerance, stopped: stoppedAsOfMs == nil ? nil : true, geofences: geofences,
+                            tag: RadarE2EConfiguration.movementTag) ?? stoppedAsOfMs.flatMap(user.staleness(notBeforeMs:))
                     seen.keep(mismatch ?? "no mismatch")
                     return mismatch == nil
                 } catch {
@@ -296,7 +299,7 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
             XCTAssertLessThan(try XCTUnwrap(entries.first), try XCTUnwrap(exits.first), "\(spec.externalId) was exited before it was entered. \(seen)")
         }
         assertTracksSucceeded(snapshot)
-        assertServerUser(try XCTUnwrap(host.launchEnvironment[RadarE2EEnvironment.userID]), near: end, stopped: nil, geofences: [], on: server)
+        assertServerUser(try XCTUnwrap(host.launchEnvironment[RadarE2EEnvironment.userID]), near: end, stoppedAsOfMs: nil, geofences: [], on: server)
     }
 
     // @TestmoId:2047
@@ -340,7 +343,8 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
         try assertDwellLandsOnFirstTrackAfterThreshold(of: dwellStop, in: snapshot.respondedTracks, entryIndex: entryIndex, dwellIndex: dwellIndex)
 
         assertTracksSucceeded(snapshot)
+        let stoppedAtMs = try XCTUnwrap(stoppedAtB.snapshot.respondedTracks[stoppedAtB.index].userUpdatedAtMs, "The first stopped track at B had no user.updatedAt.")
         assertServerUser(
-            try XCTUnwrap(host.launchEnvironment[RadarE2EEnvironment.userID]), near: stopB, stopped: true, geofences: [dwellStop.externalId], on: server)
+            try XCTUnwrap(host.launchEnvironment[RadarE2EEnvironment.userID]), near: stopB, stoppedAsOfMs: stoppedAtMs, geofences: [dwellStop.externalId], on: server)
     }
 }

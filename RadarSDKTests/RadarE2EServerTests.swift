@@ -87,10 +87,11 @@ final class RadarE2EServerTests: XCTestCase {  // swiftlint:disable:this type_bo
 
     /// A server user at the fixture, in no geofence, unless a parameter says otherwise.
     private func serverUser(
-        userId: String? = "ios-e2e-1", latitude: Double? = 40.78382, stopped: Bool? = nil, geofences: [(tag: String, externalId: String)] = []
+        userId: String? = "ios-e2e-1", latitude: Double? = 40.78382, stopped: Bool? = nil, updatedAt: String? = nil,
+        geofences: [(tag: String, externalId: String)] = []
     ) -> RadarE2EServerUser {
         RadarE2EServerUser(
-            userId: userId, location: latitude.map { RadarE2EGeoJSONPoint(coordinates: [-73.97536, $0]) }, stopped: stopped,
+            userId: userId, location: latitude.map { RadarE2EGeoJSONPoint(coordinates: [-73.97536, $0]) }, stopped: stopped, updatedAt: updatedAt,
             geofences: geofences.map { RadarE2EServerUser.Geofence(tag: $0.tag, externalId: $0.externalId) })
     }
 
@@ -174,6 +175,13 @@ final class RadarE2EServerTests: XCTestCase {  // swiftlint:disable:this type_bo
         StubURLProtocol.answer(with: .response(statusCode: 200, body: #"{"meta":{"code":200},"user":{"userId":"ios-e2e-1","stopped":true}}"#))
 
         XCTAssertEqual(try makeServer().fetchUser("ios-e2e-1").stopped, true)
+    }
+
+    func testFetchUserDecodesUpdatedAt() throws {
+        StubURLProtocol.answer(
+            with: .response(statusCode: 200, body: #"{"meta":{"code":200},"user":{"userId":"ios-e2e-1","updatedAt":"2026-01-02T03:04:05.678Z"}}"#))
+
+        XCTAssertEqual(try makeServer().fetchUser("ios-e2e-1").updatedAtMs, 1_767_323_045_678)
     }
 
     func testFetchUserSendsSecretKeyToUserIdPath() throws {
@@ -377,6 +385,23 @@ final class RadarE2EServerTests: XCTestCase {  // swiftlint:disable:this type_bo
         XCTAssertNil(mismatch(of: serverUser(stopped: true)))
         XCTAssertNil(mismatch(of: serverUser(stopped: false)))
         XCTAssertNil(mismatch(of: serverUser(stopped: nil)))
+    }
+
+    func testServerUserNamesUpdatedAtWhenOlderThanTheTrackItMustHaveSeen() {
+        let cases: [(condition: String, updatedAt: String?, text: String)] = [
+            ("a millisecond older", "2026-01-02T03:04:05.677Z", "user.updatedAt was 1 ms before the track the test waited on."),
+            ("missing", nil, "user.updatedAt was missing or not a timestamp."),
+            ("not a timestamp", "yesterday", "user.updatedAt was missing or not a timestamp."),
+        ]
+        for (condition, updatedAt, text) in cases {
+            XCTAssertEqual(serverUser(updatedAt: updatedAt).staleness(notBeforeMs: 1_767_323_045_678), text, condition)
+        }
+    }
+
+    func testServerUserAcceptsUpdatedAtAtOrAfterTheTrackItMustHaveSeen() {
+        for updatedAt in ["2026-01-02T03:04:05.678Z", "2026-01-02T03:04:05.679Z"] {
+            XCTAssertNil(serverUser(updatedAt: updatedAt).staleness(notBeforeMs: 1_767_323_045_678), updatedAt)
+        }
     }
 
     func testServerUserNamesGeofencesWhenTaggedSetDiffers() {
