@@ -99,3 +99,30 @@ jobs:
           repository: radarlabs/radar-sdk-ios-spm
           event-type: update-xcframework
           client-payload: '{"release": "${{ github.event.release.tag_name }}", "checksum": "${{ steps.checksum_radarsdk.outputs.checksum }}", "url": "${{ github.event.release.html_url }}", "checksum_motion": "${{ steps.checksum_radarsdkmotion.outputs.checksum }}", "checksum_indoors": "${{ steps.checksum_radarsdkindoors.outputs.checksum }}"}'
+
+  # Starts the React Native native SDK update, which opens a draft PR that moves
+  # react-native-radar to this release. Uses the org-owned SDK release GitHub App,
+  # because GITHUB_TOKEN cannot send events to another repository.
+  notify-react-native:
+    needs: build
+    if: github.event_name == 'release' && !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    steps:
+      - name: Generate GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.SDK_RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.SDK_RELEASE_APP_PRIVATE_KEY }}
+          owner: radarlabs
+          repositories: react-native-radar
+          permission-contents: write
+
+      - name: Trigger the React Native native SDK update
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          gh api repos/radarlabs/react-native-radar/dispatches \
+            -f event_type=ios-sdk-release \
+            -f "client_payload[version]=$TAG"
