@@ -41,10 +41,10 @@ private extension RadarE2EResult {
 }
 
 private extension RadarE2EResult.Track {
-    /// The host's `elapsed` when the SDK took the fix: when it logged the request, less the fix's age. Nil when either is missing.
-    var fixedAt: Double? {
-        guard let sentAt, let updatedAtMsDiff else { return nil }
-        return sentAt - updatedAtMsDiff / 1000
+    /// The host's `elapsed` at the track's `updatedAt` as the server computes it: when the SDK logged the request, less the fix's age.
+    /// With no positive age the server uses its own clock, as it does for a foreground track unless the SDK config sends one, so the age counts as zero.
+    var updatedAt: Double? {
+        sentAt.map { $0 - max(updatedAtMsDiff ?? 0, 0) / 1000 }
     }
 }
 
@@ -222,15 +222,15 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
         }
     }
 
-    /// The dwell comes on the first track whose fix is more than the geofence's `dwellThreshold` after the entry's. The tolerance covers the time a track takes to reach the host and the server.
+    /// The dwell comes on the first track whose `updatedAt` is more than the geofence's `dwellThreshold` after the entry's. The tolerance covers the time a track takes to reach the host and the server.
     private func assertDwellLandsOnFirstTrackAfterThreshold(
         of spec: RadarE2EGeofenceSpec, in tracks: [RadarE2EResult.Track], entryIndex: Int, dwellIndex: Int
     ) throws {
         let threshold = try XCTUnwrap(spec.dwellThreshold) * 60
-        let entryFix = try XCTUnwrap(tracks[entryIndex].fixedAt, "The track that entered \(spec.externalId) had no send time or location age.")
+        let entryUpdatedAt = try XCTUnwrap(tracks[entryIndex].updatedAt, "The track that entered \(spec.externalId) had no send time.")
         for index in (entryIndex + 1)...dwellIndex {
-            let fix = try XCTUnwrap(tracks[index].fixedAt, "Track \(index) had no send time or location age.")
-            let offset = fix - entryFix
+            let updatedAt = try XCTUnwrap(tracks[index].updatedAt, "Track \(index) had no send time.")
+            let offset = updatedAt - entryUpdatedAt
             if index == dwellIndex {
                 XCTAssertGreaterThanOrEqual(
                     offset, threshold - Self.dwellTimingTolerance, "The dwell came on a track \(offset) s after the entry's, before the \(threshold) s threshold.")
