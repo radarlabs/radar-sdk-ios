@@ -224,6 +224,9 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
         for track in snapshot.respondedTracks {
             XCTAssertEqual(track.statusCode, 200)
             XCTAssertTrue(track.userIdMatches)
+            if (track.events ?? []).contains(where: { $0.geofenceExternalId != nil }) {
+                XCTAssertEqual(track.foreground, true, "A track that carried a geofence event was not sent in the foreground.")
+            }
         }
         assertServerUser(try XCTUnwrap(host.launchEnvironment[RadarE2EEnvironment.userID]), near: beyondOverlap, on: server)
     }
