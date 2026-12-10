@@ -93,6 +93,38 @@ enum RadarE2ETrackingScript: String, Codable {
     case stopAfterFirstTrack
 }
 
+/// A command a UI test sends the running host through its URL scheme. New commands (FENCE-3297's trip calls) add a case, its URL and its parse.
+enum RadarE2ECommand: Codable, Equatable, CustomStringConvertible {
+    /// Calls `startTracking` with the preset at the launch form's intervals and script.
+    case setPreset(RadarE2ETrackingPreset)
+
+    static let scheme = "radare2e"
+
+    /// `radare2e://setPreset?preset=<RadarE2ETrackingPreset.rawValue>`.
+    var url: URL {
+        var components = URLComponents()
+        components.scheme = Self.scheme
+        switch self {
+        case .setPreset(let preset):
+            components.host = "setPreset"
+            components.queryItems = [URLQueryItem(name: "preset", value: preset.rawValue)]
+        }
+        return components.url!
+    }
+
+    var description: String { url.absoluteString }
+
+    /// Nil for any URL that isn't a command the host runs.
+    init?(url: URL) {
+        guard url.scheme == Self.scheme, let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+        let preset = components.queryItems?.first { $0.name == "preset" }?.value.flatMap(RadarE2ETrackingPreset.init(rawValue:))
+        switch (components.host, preset) {
+        case ("setPreset", let preset?): self = .setPreset(preset)
+        default: return nil
+        }
+    }
+}
+
 /// The location permission the host app requests before it runs a scenario.
 enum RadarE2EPermissionRequest: String {
     case noRequest = "none"
@@ -128,6 +160,8 @@ struct RadarE2EResult: Codable {
     var locationEvents: [String]?
     /// The steps the host took to get its location permission, each with the seconds since launch, such as `0.3 s requested whenInUse`. The host app sets it on every result.
     var permissionSteps: [String]?
+    /// Every command the host ran, in order. Set for tracking scenarios.
+    var commands: [CommandAck]?
 
     /// The status of the result the host publishes while it waits for a permission answer, before the run starts.
     static let waitingStatus = "WAITING"
@@ -176,6 +210,19 @@ struct RadarE2EResult: Codable {
         let latitude: Double?
         let longitude: Double?
         let radius: Double?
+    }
+
+    /// The host's record of a command it ran.
+    struct CommandAck: Codable, Equatable {
+        let command: RadarE2ECommand
+        /// The track requests the SDK had logged when the command ran. Tracks at this index and later came after it.
+        let trackRequestCount: Int
+    }
+
+    /// The ack of `command` when it is the one at position `count`, the number of acks the test had seen when it sent it.
+    func ack(of command: RadarE2ECommand, after count: Int) -> CommandAck? {
+        guard let commands, commands.indices.contains(count), commands[count].command == command else { return nil }
+        return commands[count]
     }
 
     static func failed(_ message: String, useSwiftLocationManager: Bool? = nil, locationEvents: [String]? = nil) -> RadarE2EResult {

@@ -6,9 +6,9 @@ These tests run the Radar SDK on an iOS simulator against the live Radar API and
 
 | Folder | Contents |
 |---|---|
-| `Helpers/` | Code the host app uses: configuration, the SDK driver (`RadarE2ESDK`), the SDK log parser (`RadarE2ETrackLog.swift`), and the permission steps and re-ask rule (`RadarE2EPermissionFlow.swift`). The parser, the permission flow, the configuration and the scenario types are also compiled into `RadarSDKTests`, whose `RadarE2ETrackLogTests`, `RadarE2EPermissionFlowTests` and `RadarE2EServerTests` run with the unit tests (`make test`, and CI). |
+| `Helpers/` | Code the host app uses: configuration, the SDK driver (`RadarE2ESDK`), the SDK log parser (`RadarE2ETrackLog.swift`), and the permission steps and re-ask rule (`RadarE2EPermissionFlow.swift`). The parser, the permission flow, the configuration and the scenario types are also compiled into `RadarSDKTests`, whose `RadarE2ETrackLogTests`, `RadarE2EPermissionFlowTests`, `RadarE2EServerTests` and `RadarE2EScenarioTests` run with the unit tests (`make test`, and CI). |
 | `Scenarios/` | The scenarios and `trackOnce` forms the host app can run, and the result it reports. The XCUITests share this code. |
-| `TestHost/` | The `RadarE2ETestHost` app. XCUITests launch it. |
+| `TestHost/` | The `RadarE2ETestHost` app. XCUITests launch it. Its `Info.plist` registers the `radare2e` URL scheme that commands use, and Xcode merges it into the generated one. |
 | `XCUITestWrapper/` | XCUITests that launch the host app and answer system permission prompts: `RadarTrackOncePermissionUITests`, `RadarTrackingPermissionUITests` and `RadarMovementUITests`. `RadarE2EServer.swift` is not a test: it reads the staging test project with its secret key, and is also compiled into `RadarSDKTests`. The host app never gets it. |
 
 One suite, `RadarSDKE2EPermissionUITests`, launches the host app, resets its location permission for each test, taps the system prompts, and checks what the host reports. Put every test that varies permissions or `trackOnce` options in `RadarTrackOncePermissionUITests`. Put every `startTracking` and `stopTracking` journey in `RadarTrackingPermissionUITests`. Put every journey that moves the device along a route in `RadarMovementUITests`; it runs only on the simulator lane against staging.
@@ -66,6 +66,7 @@ Each published result carries:
 | `regionsAtStop` | The regions the app monitored when `stopAfterFirstTrack` called `stopTracking`. Nil until then. |
 | `failures` | Every `didFail(status:)` the delegate got, in order. Tracking tests fail on any of them except `ERROR_LOCATION`, which sends no track: a real device can fail one location request right after a test moves its spoofed location. |
 | `useSwiftLocationManager` | The SDK config's `useSwiftLocationManagerV2` flag, which tells which location manager the run exercised. Set for `trackOnce` too, when its callback arrives or it gives up waiting for one. Tests don't assert on it. |
+| `commands` | One `CommandAck` for each command the host ran, in order: the command and `trackRequestCount`, the number of track requests the SDK had logged when it ran. Tracks at that index and later came after the command. Empty until the first command. |
 | `permissionSteps` | The host's permission steps so far, each led by the seconds since launch: `sceneConnected`, `sceneActive <state>`, `authorization <status>` when the authorization changes, `requested whenInUse`, `requested whenInUse again` and `requested always`. Set on every result, including the `WAITING` one. While the status stays `notDetermined` in an active scene, the host asks again every 3 s, because a request made while the prompt shows does nothing. Tests don't assert on it. |
 | `locationEvents` | How the SDK's location requests ended, from its debug log, in order: `handled <SOURCE>`, `timeout`, or `error <domain> <code>`, where `other` stands for a source or domain that isn't a plain identifier. A `trackOnce` run reports those since the call began, a tracking run the last 10. Tests don't assert on it. |
 
@@ -76,6 +77,8 @@ What the tracking tests rely on:
 - `resumeTracking` is the scenario `relaunch(_:)` starts after it terminates the host. It keeps the settings and regions the earlier run left, fails unless the persisted user ID is `RADAR_E2E_USER_ID`, and never calls `startTracking`. The SDK starts tracking again from its stored settings. `relaunch(_:)` doesn't reset the permission or set the device location.
 - Every other launch wipes the host's stored settings and stops monitoring every region the app still has, then waits until none is listed. Regions outlive the process, so without this a tracking test's regions would reach the next test's region checks.
 - A fresh tracking launch calls `startTracking` only once the SDK has stored its config, because the config selects the location manager `startTracking` uses.
+
+**Commands.** A test can change a running host's tracking by opening a URL in it: `radare2e://setPreset?preset=continuous` or `preset=responsive`. The host calls `startTracking` with that preset at the launch form's intervals and script, then adds a `CommandAck` to `commands` and publishes it. `send(_:to:after:)` opens the URL with `XCUIApplication.open` and waits for the ack within 10 s, so a test never sleeps. It needs iOS 16.4 or later and skips below it. Commands are for a foreground tracking run that has started: a URL the host can't parse, or one that arrives first, becomes a `failure` and fails the wait at once. The host never echoes the URL.
 
 ## Setup
 
@@ -256,3 +259,9 @@ To add a tracking journey, follow these steps:
 3. Wait on a condition with a deadline. To show something never happens, call `laterResult(of:after:seconds:)` with a window longer than one tracking interval, and assert on the snapshot it returns. The wait is on the host's `elapsed`, so a host that stopped publishing fails it. Never sleep.
 
 To add a movement journey, add a test to `RadarMovementUITests`. Call `launchJourney(_:fixtures:on:)`, which checks the fixtures and waits for the first track, and move the device with its `jumpAndWalk(_:from:through:)` (or `walk(_:from:through:)` to walk the whole way) `hold(_:form:for:)` and `waitForTrack(_:after:near:stopped:within:)`. Add a geofence it needs to `RadarE2EConfiguration` and to the Movement fixtures table, and make it on the staging test project.
+
+To add a command the host runs, follow these steps:
+
+1. Add a case to `RadarE2ECommand`, with its URL in `url` and its parse in `init?(url:)`, and a test for both in `RadarE2EScenarioTests`.
+2. Handle the case in `RadarE2ESDK.perform(commandURL:)`.
+3. In a UI test, call `send(_:to:after:)` with the latest snapshot, and assert on the snapshot and ack it returns.

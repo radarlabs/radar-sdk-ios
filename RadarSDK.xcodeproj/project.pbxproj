@@ -422,6 +422,7 @@
 		A322700000000000000000E2 /* RadarE2EPermissionFlow.swift in Sources */ = { isa = PBXBuildFile; fileRef = A322700000000000000000E0 /* RadarE2EPermissionFlow.swift */; };
 		A322700000000000000000E3 /* RadarE2EPermissionFlow.swift in Sources */ = { isa = PBXBuildFile; fileRef = A322700000000000000000E0 /* RadarE2EPermissionFlow.swift */; };
 		A322700000000000000000E4 /* RadarE2EPermissionFlowTests.swift in Sources */ = { isa = PBXBuildFile; fileRef = A322700000000000000000E1 /* RadarE2EPermissionFlowTests.swift */; };
+		A32295000000000000000002 /* RadarE2EScenarioTests.swift in Sources */ = { isa = PBXBuildFile; fileRef = A32295000000000000000001 /* RadarE2EScenarioTests.swift */; };
 		A32270000000000000000041 /* RadarTrackingPermissionUITests.swift in Sources */ = { isa = PBXBuildFile; fileRef = A32270000000000000000042 /* RadarTrackingPermissionUITests.swift */; };
 /* End PBXBuildFile section */
 
@@ -847,6 +848,7 @@
 		A3227000000000000000004B /* RadarMovementUITests.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarMovementUITests.swift; sourceTree = "<group>"; };
 		A322700000000000000000E0 /* RadarE2EPermissionFlow.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarE2EPermissionFlow.swift; sourceTree = "<group>"; };
 		A322700000000000000000E1 /* RadarE2EPermissionFlowTests.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarE2EPermissionFlowTests.swift; sourceTree = "<group>"; };
+		A32295000000000000000001 /* RadarE2EScenarioTests.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarE2EScenarioTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1126,6 +1128,7 @@
 				A3227000000000000000003C /* RadarE2ETrackLogTests.swift */,
 				A32270000000000000000044 /* RadarE2EServerTests.swift */,
 				A322700000000000000000E1 /* RadarE2EPermissionFlowTests.swift */,
+				A32295000000000000000001 /* RadarE2EScenarioTests.swift */,
 				BA7794BD2FAD198B00E197CA /* RadarFileStorageTests.swift */,
 				F64FF0E22E4D2E1100DF3926 /* RadarInAppMessageTest.swift */,
 				F6FA1103000000000000A001 /* RadarIndoorLocationTrackParamsTests.swift */,
@@ -1926,6 +1929,7 @@
 				A32270000000000000000049 /* RadarE2EScenario.swift in Sources */,
 				A322700000000000000000E3 /* RadarE2EPermissionFlow.swift in Sources */,
 				A322700000000000000000E4 /* RadarE2EPermissionFlowTests.swift in Sources */,
+				A32295000000000000000002 /* RadarE2EScenarioTests.swift in Sources */,
 				BABC4B9F300597970035CBDB /* MockRadarPermissionsHelper.swift in Sources */,
 				BAE8056C30423D6B000DA607 /* RadarTripTestFixtures.swift in Sources */,
 				BAE8056E30423E47000DA607 /* RadarTripCollectionTests.swift in Sources */,
@@ -2210,6 +2214,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = RadarSDKE2ETests/TestHost/Info.plist;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_VERSION = 6.0;
@@ -2226,6 +2231,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = RadarSDKE2ETests/TestHost/Info.plist;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_VERSION = 6.0;
