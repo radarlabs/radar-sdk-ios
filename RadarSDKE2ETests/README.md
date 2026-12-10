@@ -66,7 +66,7 @@ Each published result carries:
 | `regionsAtStop` | The regions the app monitored when `stopAfterFirstTrack` called `stopTracking`. Nil until then. |
 | `failures` | Every `didFail(status:)` the delegate got, in order. Tracking tests fail on any of them except `ERROR_LOCATION`, which sends no track: a real device can fail one location request right after a test moves its spoofed location. |
 | `useSwiftLocationManager` | The SDK config's `useSwiftLocationManagerV2` flag, which tells which location manager the run exercised. Set for `trackOnce` too, when its callback arrives or it gives up waiting for one. Tests don't assert on it. |
-| `permissionSteps` | The host's permission steps so far, each led by the seconds since launch: `sceneActive <state>`, `authorization <status>` when the authorization changes, `requested whenInUse`, `requested whenInUse again` and `requested always`. Set on every result, including the `WAITING` one. While the status stays `notDetermined` in an active scene, the host asks again every 3 s, because a request made while the prompt shows does nothing. Tests don't assert on it. |
+| `permissionSteps` | The host's permission steps so far, each led by the seconds since launch: `sceneConnected`, `sceneActive <state>`, `authorization <status>` when the authorization changes, `requested whenInUse`, `requested whenInUse again` and `requested always`. Set on every result, including the `WAITING` one. While the status stays `notDetermined` in an active scene, the host asks again every 3 s, because a request made while the prompt shows does nothing. Tests don't assert on it. |
 | `locationEvents` | How the SDK's location requests ended, from its debug log, in order: `handled <SOURCE>`, `timeout`, or `error <domain> <code>`, where `other` stands for a source or domain that isn't a plain identifier. A `trackOnce` run reports those since the call began, a tracking run the last 10. Tests don't assert on it. |
 
 What the tracking tests rely on:
@@ -136,7 +136,7 @@ For example:
 
 The simulator lane covers iOS 26 only. With `runner: simulator` alone it takes every box ticked, or only `ios_26`. `tests` works on both lanes.
 
-When the simulator lane fails, it saves the last 30 minutes of the simulator's log for `locationd`, `tccd`, `RadarE2ETestHost` and `SpringBoard` as the `e2e-simulator-log` artifact of the run. Read it with `permissionSteps` when a permission prompt never came.
+When the simulator tests fail, the lane saves the simulator's log since the tests started for `locationd`, `tccd`, `RadarE2ETestHost` and `SpringBoard` as the `e2e-simulator-log` artifact of the run. Read it with `permissionSteps` when a permission prompt never came.
 
 A run that skips an iOS version or sets `tests` is tagged `[partial]` in its GitHub run title, BrowserStack build and Testmo run. Full runs keep their usual names.
 
