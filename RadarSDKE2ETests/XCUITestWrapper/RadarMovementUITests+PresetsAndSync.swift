@@ -88,10 +88,14 @@ extension RadarMovementUITests {
 
         let restarted = snapshot.movingTimerTracks(after: continuousAck.trackRequestCount)
         let minimumGap = form.updateInterval / 2
-        let fixes = restarted.compactMap(\.userUpdatedAtMs)
+        // Every timer request since the ack counts, answered or not, so a duplicate sent just after the second restarted track can't hide.
+        let timerRequests = snapshot.timerTracks(after: continuousAck.trackRequestCount)
         XCTAssertEqual(
-            restarted.timerTracksTooClose(minimumGap: minimumGap), [],
-            "A timer track came less than \(minimumGap) s after the previous one. Seconds between the timer tracks' fixes: \(zip(fixes, fixes.dropFirst()).map { ($1 - $0) / 1000 }).")
+            timerRequests.timerTracksTooClose(minimumGap: minimumGap), [],
+            """
+            A timer request came less than \(minimumGap) s after the previous one, or has no answer. \
+            Each one's user.updatedAt in ms: \(timerRequests.map { $0.userUpdatedAtMs.map(String.init) ?? "none" }).
+            """)
         assertTracksSucceeded(snapshot)
         let lastMs = try XCTUnwrap(restarted.last?.userUpdatedAtMs, "The last moving timer track had no user.updatedAt.")
         // The device stays at the last spot, so the server ends up there, and `updatedAt` shows it stored a track from after the switches.

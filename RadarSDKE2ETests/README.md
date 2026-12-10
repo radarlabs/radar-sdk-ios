@@ -137,7 +137,7 @@ Below the skip, the device keeps moving through the switch: every half tick of t
 
 1. In the 3 ticks and 5 s after the ack, at most one timer track (`BACKGROUND_LOCATION`) comes (the quiet window). A timer still running would send at least two, even after one failed fix. Region tracks don't count: the jumps can cross a region the SDK monitors. The window starts at the ack's `elapsed`.
 2. After the switch back to `continuous`, no timer track follows within half a tick, because `startTracking` sends none at once.
-3. Two timer tracks that report moving follow the switch back, so the timer restarted. No two of them have fixes less than half a tick apart, so a second timer or a fix sent twice fails.
+3. Two answered timer tracks that report moving follow the switch back, so the timer restarted. No two timer requests since the switch back, answered or not, have fixes less than half a tick apart, and each has an answer, so a second timer or a fix sent twice fails.
 4. The tracks pass the usual checks. The server user must be within 100 m of the last spot, in no movement geofence, and updated no earlier than the last of those tracks, so a replica that hasn't stored a track from after the switches can't pass.
 
 ## Movement fixtures
