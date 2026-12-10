@@ -105,4 +105,19 @@ extension RadarSerializedTests.RadarFraudBridgeTests {
         #expect(sent == sealed)
         #expect(instance.capturedAssertOptions.isEmpty)
     }
+
+    @Test("The stored App Attest key is read from the fraud SDK, and older fraud SDKs have none")
+    func appAttestKeyId() throws {
+        let withKey = try #require(
+            RadarSDKFraud(instance: MockCollectingFraudInstance(result: nil, appAttestKeyId: "test-key-id")))
+        let withoutKey = try #require(RadarSDKFraud(instance: MockCollectingFraudInstance(result: nil)))
+        let olderFraudSDK = try #require(
+            RadarSDKFraud(
+                instance: MockCollectingFraudInstance(
+                    result: nil, missingSelectors: ["appAttestKeyId"], appAttestKeyId: "test-key-id")))
+
+        #expect(withKey.appAttestKeyId() == "test-key-id")
+        #expect(withoutKey.appAttestKeyId() == nil)
+        #expect(olderFraudSDK.appAttestKeyId() == nil)
+    }
 }
