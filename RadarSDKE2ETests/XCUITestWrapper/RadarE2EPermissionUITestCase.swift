@@ -103,7 +103,7 @@ class RadarE2EPermissionUITestCase: XCTestCase {
     }
 
     /// Describes what the host's result label shows now, for a failure message. It reads the label once, so call it only after a wait has failed.
-    /// It names no user ID, key or URL: only the label text, the result's state, each track's source, status and distance from the fixture, and the SDK's location outcomes.
+    /// It names no user ID, key or URL: only the label text, the result's state, the host's permission steps, each track's source, status and distance from the fixture, and the SDK's location outcomes.
     func describeLatestResult(of host: XCUIApplication) -> String {
         let label = host.staticTexts["radar-e2e-result"]
         guard label.exists else { return "The host showed no result label." }
@@ -116,7 +116,7 @@ class RadarE2EPermissionUITestCase: XCTestCase {
         return """
             The host's label read "\(label.label)": status \(result.status); failures \(text(result.failures)); locationAuthorization \(text(result.locationAuthorization)); \
             isTracking \(text(result.isTracking)); elapsed \(text(result.elapsed)) s; useSwiftLocationManager \(text(result.useSwiftLocationManager)); \
-            tracks \(tracks); locationEvents \(text(result.locationEvents)).
+            tracks \(tracks); locationEvents \(text(result.locationEvents)); permissionSteps \(text(result.permissionSteps)).
             """
     }
 
@@ -145,7 +145,7 @@ class RadarE2EPermissionUITestCase: XCTestCase {
     }
 
     /// Polls the host's result until `condition` holds, and returns the snapshot that first met it. Returns nil when `timeout` passes first.
-    /// A scenario that finishes publishes one result, so the first one decoded is the final one. A tracking scenario publishes about once a second.
+    /// It skips the waiting result the host publishes before its run starts. A scenario that finishes publishes one result after that, so the first one decoded is the final one. A tracking scenario publishes about once a second.
     /// Throws when the host publishes a failure before the condition holds, because it can then never hold.
     /// Wait for something that happens, never for something that doesn't: a host that stopped publishing would pass that wait.
     func result(
@@ -156,7 +156,7 @@ class RadarE2EPermissionUITestCase: XCTestCase {
         let matched = FirstMatch()
         let matches = XCTNSPredicateExpectation(
             predicate: NSPredicate { element, _ in
-                guard let result = Self.decodedResult(of: element), condition(result) || result.failure != nil else { return false }
+                guard let result = Self.decodedResult(of: element), !result.isWaiting, condition(result) || result.failure != nil else { return false }
                 matched.keep(result)
                 return true
             }, object: label)

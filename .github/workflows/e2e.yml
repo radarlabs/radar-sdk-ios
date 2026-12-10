@@ -277,6 +277,7 @@ jobs:
           xcrun simctl location "$SIMULATOR_ID" set 40.78382,-73.97536
 
       - name: Run RadarSDKE2EPermissionUITests on the simulator
+        id: tests
         env:
           TEST_RUNNER_RADAR_E2E_BASE_URL: ${{ steps.target.outputs.base_url }}
           TEST_RUNNER_RADAR_E2E_PUBLISHABLE_KEY: ${{ secrets[steps.target.outputs.secret_name] }}
@@ -292,10 +293,30 @@ jobs:
           for id in $ONLY_IDS; do
             ONLY+=("-only-testing:RadarSDKE2EPermissionUITests/$id")
           done
+          # The log step reads from here, so a long run can't push the first failure out of its window.
+          echo "TESTS_STARTED_AT=$(date '+%Y-%m-%d %H:%M:%S')" >> "$GITHUB_ENV"
           xcodebuild -project RadarSDK.xcodeproj -scheme RadarSDKE2EPermissionUITests \
             -destination "platform=iOS Simulator,id=$SIMULATOR_ID" -derivedDataPath .build/e2e \
             -parallel-testing-enabled NO "${ONLY[@]}" test-without-building 2>&1 \
             | xcpretty --report junit --output "$JUNIT_DIR/iOS 26.2 Simulator.xml"
+
+      # A missing location prompt leaves nothing in the test output, so keep what the system logged.
+      - name: Save the simulator log
+        id: simulator-log
+        if: failure() && steps.tests.outcome == 'failure'
+        timeout-minutes: 5
+        run: |
+          xcrun simctl spawn "$SIMULATOR_ID" log show --start "$TESTS_STARTED_AT" --style compact \
+            --predicate 'process == "locationd" OR process == "tccd" OR process == "RadarE2ETestHost" OR process == "SpringBoard"' \
+            > "$RUNNER_TEMP/simulator.log"
+
+      - name: Upload the simulator log
+        if: failure() && steps.simulator-log.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-simulator-log
+          path: ${{ runner.temp }}/simulator.log
+          if-no-files-found: ignore
 
       # Runs after failed or cancelled tests too, so the report job still has their results.
       # The path starts with a dot, which upload-artifact skips unless told otherwise.
