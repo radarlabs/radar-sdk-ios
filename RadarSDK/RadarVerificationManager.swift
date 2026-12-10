@@ -28,8 +28,6 @@ protocol RadarVerificationManagerSwiftHost: AnyObject {
     var stepUpLink: RadarStepUpLink? { get set }
     /// Tests set this to inject the fraud SDK. Nil uses the installed fraud SDK.
     var requestPreparerFactory: (([String: Any]) -> RadarTrackVerifiedRequestPreparer)? { get }
-    /// Reads the app state on the main thread.
-    func readForegroundOnMainThread() -> Bool
     func didFail(status: RadarStatus)
     /// The same check that `RadarLocationManager` makes before it fails with `errorPermissions`.
     func canGetLocationWithoutPrompt() -> Bool
@@ -153,6 +151,24 @@ final class RadarVerificationManager: NSObject, @unchecked Sendable {
     public func trackVerified(beacons: Bool, desiredAccuracy: RadarTrackingOptionsDesiredAccuracy, reason: String?, transactionId: String?) async -> (RadarStatus, RadarVerifiedLocationToken?) {
         // TODO: implement track verified
         return (.errorUnknown, nil)
+    }
+
+    /// Runs a trackVerified call. The Objective-C `trackVerifiedWithOptions:linkStepUp:completionHandler:` calls this
+    /// with itself as the host. `host` gives the manager state and the Objective-C calls that Swift can't make yet.
+    ///
+    /// `options.verificationLevel` `.ip` runs an IP-only check when the app has no location permission. Any other value
+    /// runs a precise check. `linkStepUp` is true only for the public trackVerified calls: they keep the step-up link
+    /// from an IP-only check to the next precise check.
+    ///
+    /// Objective-C sees this as a method with a completion handler, which Swift may call on any thread.
+    @objc(trackVerifiedWithHost:options:linkStepUp:completionHandler:)
+    static func trackVerified(
+        host: RadarVerificationManagerSwiftHost,
+        options: RadarTrackVerifiedOptions,
+        linkStepUp: Bool
+    ) async -> (RadarStatus, RadarVerifiedLocationToken?) {
+        let call = await TrackVerifiedCall(host: host, options: options, linkStepUp: linkStepUp)
+        return await call.run()
     }
 
     public func startTrackingVerified(interval: TimeInterval) {

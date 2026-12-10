@@ -9,7 +9,7 @@
 import Foundation
 
 @objc(RadarRemoteTrackingOptions) @objcMembers
-class RadarRemoteTrackingOptions: NSObject {
+final class RadarRemoteTrackingOptions: NSObject, Sendable {
 
     let type: String
     let trackingOptions: RadarTrackingOptions

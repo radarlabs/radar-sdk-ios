@@ -8,22 +8,27 @@
 import Foundation
 
 @objc(RadarConfig) @objcMembers
-class RadarConfig: NSObject {
-    var meta: RadarMeta?
-    var nonce: String?
+final class RadarConfig: NSObject, Sendable {
+    let meta: RadarMeta?
+    let nonce: String?
+    
+    init(meta: RadarMeta? = nil, nonce: String? = nil) {
+        self.meta = meta
+        self.nonce = nonce
+    }
 
     static func from(dictionary dict: [String: Any]?) -> RadarConfig? {
-        let config = RadarConfig()
-
+        var meta: RadarMeta? = nil
+        var nounceStr: String? = nil
         if let dict {
             if let metaDict = dict["meta"] as? [String: Any] {
-                config.meta = RadarMeta.from(dictionary: metaDict)
+                meta = RadarMeta.from(dictionary: metaDict)
             }
             if let nonce = dict["nonce"] as? String {
-                config.nonce = nonce
+                nounceStr = nonce
             }
         }
 
-        return config
+        return RadarConfig(meta: meta, nonce: nounceStr)
     }
 }

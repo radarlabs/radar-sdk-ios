@@ -10,8 +10,8 @@ import Foundation
 // Server-driven SDK configuration. Internal: Objective-C callers inside the SDK see it through
 // the project header RadarSdkConfiguration.h.
 @objc(RadarSdkConfiguration) @objcMembers
-final class RadarSdkConfiguration: NSObject {
-    private let originalDict: [String: Any]?
+final class RadarSdkConfiguration: NSObject, Sendable {
+    private let originalDict: [String: Sendable]?
 
     let logLevel: RadarLogLevel
     let startTrackingOnInitialize: Bool
@@ -36,7 +36,7 @@ final class RadarSdkConfiguration: NSObject {
     let remoteTrackingOptions: [RadarRemoteTrackingOptions]?
     let useSwiftVerificationManager: Bool
 
-    init(dict: [String: Any]?) {
+    init(dict: [String: Sendable]?) {
         originalDict = dict
         logLevel = RadarLogLevel.from(string: dict?["logLevel"] as? String ?? "none")
         startTrackingOnInitialize = dict?["startTrackingOnInitialize"] as? Bool ?? false
