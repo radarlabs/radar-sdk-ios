@@ -228,14 +228,15 @@ class RadarE2EPermissionUITestCase: XCTestCase {
             "The host published no result \(seconds) s later within \(seconds + Self.snapshotTimeout) s. \(describeLatestResult(of: host))")
     }
 
-    /// Opens `command`'s URL in the foreground host, then waits for the host to ack it, and returns the snapshot that first showed the ack and the ack itself.
+    /// Opens `command`'s URL through the system, so the running host gets it, then waits for the host to ack it, and returns the snapshot that first showed the ack and the ack itself.
+    /// `XCUIApplication.open` would terminate the host and launch it again with the URL.
     /// `snapshot` is the latest result the test has seen: its acks are the ones before this command. A host that runs no command, or fails one, fails the wait.
     func send(
         _ command: RadarE2ECommand, to host: XCUIApplication, after snapshot: RadarE2EResult
     ) throws -> (snapshot: RadarE2EResult, ack: RadarE2EResult.CommandAck) {
         let count = snapshot.commands?.count ?? 0
-        guard #available(iOS 16.4, *) else { throw XCTSkip("Sending a command needs XCUIApplication.open, which needs iOS 16.4.") }
-        host.open(command.url)
+        guard #available(iOS 16.4, *) else { throw XCTSkip("Sending a command needs XCUIDevice.shared.system.open, which needs iOS 16.4.") }
+        XCUIDevice.shared.system.open(command.url)
         let acked = try XCTUnwrap(
             try result(of: host, within: Self.commandAckTimeout) { $0.ack(of: command, after: count) != nil },
             "The host did not acknowledge \(command) within \(Self.commandAckTimeout) s. \(describeScreen(of: host))")
