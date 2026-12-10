@@ -6,12 +6,8 @@ import XCTest
 extension RadarVerifiedHostOverrideTests {
     func test_track_missingAuthorizationFailsBeforeSending() throws {
         let client = RadarAPIClient.sharedInstance()
-        let originalHelper = client.apiHelper
-        let originalKey = RadarSettings.publishableKey
-        defer {
-            client.apiHelper = originalHelper
-            RadarSettings.publishableKey = originalKey
-        }
+        let state = TrackVerifiedTestState.install()
+        defer { state.restore() }
         RadarSettings.publishableKey = nil
 
         let helper = MainQueueAPIHelperMock()
@@ -35,8 +31,8 @@ extension RadarVerifiedHostOverrideTests {
 
     func test_track_nonVerified_usesStandardHostWithoutFraudPayload() {
         let client = RadarAPIClient.sharedInstance()
-        let originalHelper = client.apiHelper
-        defer { client.apiHelper = originalHelper }
+        let state = TrackVerifiedTestState.install()
+        defer { state.restore() }
 
         let helper = MainQueueAPIHelperMock()
         helper.mockStatus = .errorServer
@@ -65,8 +61,8 @@ extension RadarVerifiedHostOverrideTests {
 
     func test_track_verified_preparesRequestOnBothHosts() throws {
         let client = RadarAPIClient.sharedInstance()
-        let originalHelper = client.apiHelper
-        defer { client.apiHelper = originalHelper }
+        let state = TrackVerifiedTestState.install()
+        defer { state.restore() }
 
         for (secondary, hasCompatibilityMarker) in [(false, true), (true, true), (false, false), (true, false)] {
             let helper = MainQueueAPIHelperMock()
@@ -117,8 +113,8 @@ extension RadarVerifiedHostOverrideTests {
 
     func test_track_preparationFailures_neverReachHelper() throws {
         let client = RadarAPIClient.sharedInstance()
-        let originalHelper = client.apiHelper
-        defer { client.apiHelper = originalHelper }
+        let state = TrackVerifiedTestState.install()
+        defer { state.restore() }
         let scenarios: [(NSObject?, RadarStatus)] = [
             (nil, .errorPlugin),
             (MockLegacyFraudInstance(), .errorPlugin),

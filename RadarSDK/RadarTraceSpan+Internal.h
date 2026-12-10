@@ -13,6 +13,9 @@
 
 @class RadarPreparedFraudPayloadWrapper;
 
+// Defined in Swift (RadarVerificationLevel.swift). Declared here so this header does not need RadarSDK-Swift.h.
+typedef NS_ENUM(NSInteger, RadarVerificationLevel);
+
 NS_ASSUME_NONNULL_BEGIN
 
 // Declares the internal Swift RadarTraceSpan for Objective-C callers, since internal Swift classes are not emitted
@@ -57,6 +60,13 @@ NS_ASSUME_NONNULL_BEGIN
 
 // Attributes of a radar.track_verified root, with the app state the caller already read on the main thread.
 - (void)recordTrackWithDesiredAccuracy:(RadarTrackingOptionsDesiredAccuracy)desiredAccuracy beacons:(BOOL)beacons foreground:(BOOL)foreground;
+
+// The desired accuracy and beacons of a track. A radar.track_verified root that can run an IP-only check records them
+// only when a precise check runs.
+- (void)recordLocationRequestWithDesiredAccuracy:(RadarTrackingOptionsDesiredAccuracy)desiredAccuracy beacons:(BOOL)beacons;
+
+// The app context of a radar.track_verified root, with the app state the caller already read on the main thread.
+- (void)recordAppContextWithForeground:(BOOL)foreground;
 
 // Whether the app is in the foreground (omitted when called off the main thread), and whether location access is
 // precise, for a root that doesn't record the track attributes.
@@ -111,6 +121,12 @@ NS_ASSUME_NONNULL_BEGIN
 
 // Whether trackVerified retried its config request on the secondary verified host.
 - (void)setVerifiedFailover:(BOOL)failover;
+
+// The verification level the app asked for (radar.verified.requested_level).
+- (void)setRequestedVerificationLevel:(RadarVerificationLevel)level;
+
+// The check that ran: ip or precise (radar.verified.level). Not set when trackVerified fails before it decides.
+- (void)setVerificationLevel:(RadarVerificationLevel)level;
 
 // Ends this span with the result's status, then calls handler. Returns handler unchanged when this span doesn't
 // record.

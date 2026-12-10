@@ -27,9 +27,14 @@ typedef NS_ENUM(NSInteger, RadarConnectionType) {
 + (NSString *)sdkVersion;
 + (NSString *)deviceType;
 + (NSString *)deviceMake;
++ (NSString *)nativeXPlatformSDKType;
 + (BOOL)locationBackgroundMode;
 + (NSString *)locationAuthorization;
++ (NSString *)locationAuthorizationForStatus:(CLAuthorizationStatus)status;
++ (CLAuthorizationStatus)authorizationStatus;
 + (NSString *)locationAccuracyAuthorization;
++ (NSString *)locationAccuracyAuthorizationForAccuracy:(CLAccuracyAuthorization)accuracy;
++ (CLAccuracyAuthorization)accuracyAuthorization;
 + (CLLocation *)locationForDictionary:(NSDictionary *_Nonnull)dict;
 + (NSDictionary *)dictionaryForLocation:(CLLocation *)location;
 + (NSString *)dictionaryToJson:(NSDictionary *)dict;

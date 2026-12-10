@@ -7,6 +7,7 @@
 
 #import "RadarAPIClient.h"
 #import "RadarAPIClient+Internal.h"
+#import "RadarVerifiedTrackContext+Internal.h"
 #import "RadarTrackVerifiedRequestPreparer.h"
 
 #import "Radar+Internal.h"
@@ -63,6 +64,7 @@
     self = [super init];
     if (self) {
         _apiHelper = [RadarAPIHelper new];
+        _permissionsHelper = [RadarPermissionsHelper new];
     }
     return self;
 }
@@ -106,7 +108,7 @@
         }];
     } else {
         [headers addEntriesFromDictionary:@{
-            @"X-Radar-X-Platform-SDK-Type": @"Native"
+            @"X-Radar-X-Platform-SDK-Type": [RadarUtils nativeXPlatformSDKType]
         }];
     }
     NSString *product = [RadarSettings product];
@@ -163,11 +165,12 @@
     if (deviceId && ![RadarSettings anonymousTrackingEnabled]) {
         [queryString appendFormat:@"&deviceId=%@", deviceId];
     }
-    NSString *locationAuthorization = [RadarUtils locationAuthorization];
+    NSString *locationAuthorization = [RadarUtils locationAuthorizationForStatus:[self.permissionsHelper currentLocationAuthorizationStatus]];
     if (locationAuthorization) {
         [queryString appendFormat:@"&locationAuthorization=%@", locationAuthorization];
     }
-    NSString *locationAccuracyAuthorization = [RadarUtils locationAccuracyAuthorization];
+    NSString *locationAccuracyAuthorization =
+        [RadarUtils locationAccuracyAuthorizationForAccuracy:[self.permissionsHelper locationAccuracyAuthorization]];
     if (locationAccuracyAuthorization) {
         [queryString appendFormat:@"&locationAccuracyAuthorization=%@", locationAccuracyAuthorization];
     }
@@ -303,15 +306,7 @@
                    replayed:replayed
                     beacons:beacons
              indoorLocation:indoorLocation
-                   verified:NO
-              preparedFraudPayload:nil
-        expectedCountryCode:nil
-          expectedStateCode:nil
-            expectedAddress:nil
-                     reason:nil
-              transactionId:nil
-               revealRiskId:nil
-   useSecondaryVerifiedHost:NO
+            verifiedContext:nil
                   traceSpan:traceSpan
           completionHandler:completionHandler];
 }
@@ -323,15 +318,7 @@
                  replayed:(BOOL)replayed
                   beacons:(NSArray<RadarBeacon *> *_Nullable)beacons
            indoorLocation:(CLLocation *_Nullable)indoorLocation
-                 verified:(BOOL)verified
-             preparedFraudPayload:(RadarPreparedFraudPayloadWrapper * _Nullable)preparedFraudPayload
-      expectedCountryCode:(NSString * _Nullable)expectedCountryCode
-        expectedStateCode:(NSString * _Nullable)expectedStateCode
-          expectedAddress:(NSString *_Nullable)expectedAddress
-                   reason:(NSString * _Nullable)reason
-            transactionId:(NSString * _Nullable)transactionId
-             revealRiskId:(NSString * _Nullable)revealRiskId
- useSecondaryVerifiedHost:(BOOL)useSecondaryVerifiedHost
+          verifiedContext:(RadarVerifiedTrackContext *_Nullable)verifiedContext
         completionHandler:(RadarTrackAPICompletionHandler _Nonnull)completionHandler {
     [self trackWithLocation:location
                     stopped:stopped
@@ -340,15 +327,7 @@
                    replayed:replayed
                     beacons:beacons
              indoorLocation:indoorLocation
-                   verified:verified
-       preparedFraudPayload:preparedFraudPayload
-        expectedCountryCode:expectedCountryCode
-          expectedStateCode:expectedStateCode
-            expectedAddress:expectedAddress
-                     reason:reason
-              transactionId:transactionId
-               revealRiskId:revealRiskId
-   useSecondaryVerifiedHost:useSecondaryVerifiedHost
+            verifiedContext:verifiedContext
                   traceSpan:nil
           completionHandler:completionHandler];
 }
@@ -360,17 +339,57 @@
                  replayed:(BOOL)replayed
                   beacons:(NSArray<RadarBeacon *> *_Nullable)beacons
            indoorLocation:(CLLocation *_Nullable)indoorLocation
-                 verified:(BOOL)verified
-     preparedFraudPayload:(RadarPreparedFraudPayloadWrapper *_Nullable)preparedFraudPayload
-      expectedCountryCode:(NSString *_Nullable)expectedCountryCode
-        expectedStateCode:(NSString *_Nullable)expectedStateCode
-          expectedAddress:(NSString *_Nullable)expectedAddress
-                   reason:(NSString *_Nullable)reason
-            transactionId:(NSString *_Nullable)transactionId
-             revealRiskId:(NSString *_Nullable)revealRiskId
- useSecondaryVerifiedHost:(BOOL)useSecondaryVerifiedHost
+          verifiedContext:(RadarVerifiedTrackContext *_Nullable)verifiedContext
                 traceSpan:(RadarTraceSpan *_Nullable)traceSpan
         completionHandler:(RadarTrackAPICompletionHandler _Nonnull)completionHandler {
+    [self trackInternalWithLocation:location
+                            stopped:stopped
+                         foreground:foreground
+                             source:source
+                           replayed:replayed
+                            beacons:beacons
+                     indoorLocation:indoorLocation
+                    verifiedContext:verifiedContext
+                          traceSpan:traceSpan
+                  completionHandler:completionHandler];
+}
+
+- (void)trackIPWithStopped:(BOOL)stopped
+                foreground:(BOOL)foreground
+           verifiedContext:(RadarVerifiedTrackContext *_Nonnull)verifiedContext
+         completionHandler:(RadarTrackAPICompletionHandler _Nonnull)completionHandler {
+    [self trackIPWithStopped:stopped foreground:foreground verifiedContext:verifiedContext traceSpan:nil completionHandler:completionHandler];
+}
+
+- (void)trackIPWithStopped:(BOOL)stopped
+                foreground:(BOOL)foreground
+           verifiedContext:(RadarVerifiedTrackContext *_Nonnull)verifiedContext
+                 traceSpan:(RadarTraceSpan *_Nullable)traceSpan
+         completionHandler:(RadarTrackAPICompletionHandler _Nonnull)completionHandler {
+    // A foreground source also keeps the request out of the track batch.
+    [self trackInternalWithLocation:nil
+                            stopped:stopped
+                         foreground:foreground
+                             source:RadarLocationSourceForegroundLocation
+                           replayed:NO
+                            beacons:nil
+                     indoorLocation:nil
+                    verifiedContext:verifiedContext
+                          traceSpan:traceSpan
+                  completionHandler:completionHandler];
+}
+
+// A nil location is only valid for a verified request (see trackIPWithStopped:).
+- (void)trackInternalWithLocation:(CLLocation *_Nullable)location
+                          stopped:(BOOL)stopped
+                       foreground:(BOOL)foreground
+                           source:(RadarLocationSource)source
+                         replayed:(BOOL)replayed
+                          beacons:(NSArray<RadarBeacon *> *_Nullable)beacons
+                   indoorLocation:(CLLocation *_Nullable)indoorLocation
+                  verifiedContext:(RadarVerifiedTrackContext *_Nullable)verifiedContext
+                        traceSpan:(RadarTraceSpan *_Nullable)traceSpan
+                completionHandler:(RadarTrackAPICompletionHandler _Nonnull)completionHandler {
     NSString *publishableKey = [RadarSettings publishableKey];
     if (!publishableKey) {
         return completionHandler(RadarStatusErrorPublishableKey, nil, nil, nil, nil, nil, nil);
@@ -401,6 +420,170 @@
         sessionId = [RadarSettings sessionId];
         params[@"sessionId"] = sessionId;
     }
+    // The server runs an IP-only check only when the request has no location and asks for it with verificationLevel
+    // "ip". A request with a location is always a precise check.
+    if (location) {
+        [self addLocationParams:params location:location foreground:foreground sdkConfiguration:sdkConfiguration];
+    } else {
+        params[@"verificationLevel"] = @"ip";
+    }
+    params[@"foreground"] = @(foreground);
+    params[@"stopped"] = @(stopped);
+    params[@"replayed"] = @(replayed);
+    params[@"deviceType"] = [RadarUtils deviceType];
+    params[@"deviceMake"] = [RadarUtils deviceMake];
+    params[@"sdkVersion"] = [RadarUtils sdkVersion];
+    params[@"deviceModel"] = [RadarUtils deviceModel];
+    params[@"deviceOS"] = [RadarUtilsDeprecated deviceOS]; // this is the OS version
+    params[@"country"] = [RadarUtils country];
+    params[@"timeZoneOffset"] = [RadarUtils timeZoneOffset];
+    params[@"source"] = [Radar stringForLocationSource:source];
+    params[@"lang"] = [RadarSettings userLanguage];
+    if ([RadarSettings xPlatform]) {
+        params[@"xPlatformType"] = [RadarSettings xPlatformSDKType];
+        params[@"xPlatformSDKVersion"] = [RadarSettings xPlatformSDKVersion];
+    } else {
+        params[@"xPlatformType"] = [RadarUtils nativeXPlatformSDKType];
+    }
+    params[@"pushNotificationToken"] = [RadarSettings pushNotificationToken];
+    params[@"locationExtensionToken"] = [RadarSettings locationExtensionToken];
+    
+    RadarTripOptions *tripOptions = Radar.getTripOptions;
+
+    // An IP-only check has no location, so the server does not use trips for it.
+    if (location && tripOptions) {
+        NSMutableDictionary *tripParams = [NSMutableDictionary new];
+        tripParams[@"version"] = @("2");
+        if (tripOptions.externalId.length) {
+            tripParams[@"externalId"] = tripOptions.externalId;
+        }
+        [tripParams setValue:tripOptions.metadata forKey:@"metadata"];
+        [tripParams setValue:tripOptions.destinationGeofenceTag forKey:@"destinationGeofenceTag"];
+        [tripParams setValue:tripOptions.destinationGeofenceExternalId forKey:@"destinationGeofenceExternalId"];
+        [tripParams setValue:[Radar stringForMode:tripOptions.mode] forKey:@"mode"];
+        params[@"tripOptions"] = tripParams;
+    }
+    RadarTrackingOptions *options = [Radar getTrackingOptions];
+    if (location && options.syncGeofences) {
+        params[@"nearbyGeofences"] = @(YES);
+    }
+    if (beacons) {
+        params[@"beacons"] = [RadarBeacon arrayForBeacons:beacons];
+    }
+    NSString *locationAuthorization = [RadarUtils locationAuthorizationForStatus:[self.permissionsHelper currentLocationAuthorizationStatus]];
+    if (locationAuthorization) {
+        params[@"locationAuthorization"] = locationAuthorization;
+    }
+    NSString *locationAccuracyAuthorization =
+        [RadarUtils locationAccuracyAuthorizationForAccuracy:[self.permissionsHelper locationAccuracyAuthorization]];
+    if (locationAccuracyAuthorization) {
+        params[@"locationAccuracyAuthorization"] = locationAccuracyAuthorization;
+    }
+    params[@"notificationAuthorization"] = @(RadarState.shared.notificationPermissionGranted);
+
+    params[@"trackingOptions"] = [options dictionaryValue];
+
+    BOOL usingRemoteTrackingOptions = RadarSettings.tracking && RadarSettings.remoteTrackingOptions;
+    params[@"usingRemoteTrackingOptions"] = @(usingRemoteTrackingOptions);
+
+    BOOL verified = verifiedContext != nil;
+    params[@"verified"] = @(verified);
+    if (verifiedContext) {
+        [self addVerifiedParams:params verifiedContext:verifiedContext];
+    }
+
+    params[@"appId"] = [[NSBundle mainBundle] bundleIdentifier];
+    NSString *appName = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleName"];
+    if (appName) {
+        params[@"appName"] = appName;
+    }
+    NSString *appVersion = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleShortVersionString"];
+    if (appVersion) {
+        params[@"appVersion"] = appVersion;
+    }
+    NSString *appBuild = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleVersion"];
+    if (appBuild) {
+        params[@"appBuild"] = appBuild;
+    }
+    
+    NSMutableDictionary *locationMetadata = [NSMutableDictionary new];
+    if (location) {
+        [self addLocationMetadata:locationMetadata
+                           params:params
+                         location:location
+                   indoorLocation:indoorLocation
+                          options:options];
+    }
+
+    if (locationMetadata.count > 0) {
+        params[@"locationMetadata"] = locationMetadata;
+    }
+
+    // Include stored altitudeAdjustments from previous track responses
+    NSArray<NSDictionary *> *altitudeAdjustments = RadarState.shared.altitudeAdjustments;
+    if (altitudeAdjustments && altitudeAdjustments.count > 0) {
+        params[@"altitudeAdjustments"] = altitudeAdjustments;
+    }
+
+    if (anonymous) {
+        [[RadarAPIClient sharedInstance] getConfigForUsage:@"track"
+                                                verified:verified
+                                        completionHandler:^(RadarStatus status, RadarConfig *_Nullable config){
+
+                                        }];
+    }
+
+    [RadarNotificationUtils getNotificationDiffWithCompletionHandler:^(NSArray *notificationsDelivered, NSArray *notificationsRemaining) {
+        if (notificationsDelivered) {
+            params[@"notificationDiff"] = notificationsDelivered;
+        }
+
+        [[RadarAPIClient sharedInstance] makeTrackRequestWithParams:params
+                                                         sessionId:sessionId
+                                                   verifiedContext:verifiedContext
+                                                            options:options
+                                                            stopped:stopped
+                                                        location:location
+                                                            source:source
+                                                    publishableKey:publishableKey
+                                            notificationsRemaining:notificationsRemaining
+                                            locationMetadata:locationMetadata
+                                                         traceSpan:traceSpan
+                                                completionHandler:completionHandler];
+    }];
+}
+
+// Writes the verified fields of a track request.
+- (void)addVerifiedParams:(NSMutableDictionary *)params verifiedContext:(RadarVerifiedTrackContext *)verifiedContext {
+    if (verifiedContext.expectedCountryCode) {
+        params[@"expectedCountryCode"] = verifiedContext.expectedCountryCode;
+    }
+    if (verifiedContext.expectedStateCode) {
+        params[@"expectedStateCode"] = verifiedContext.expectedStateCode;
+    }
+    if (verifiedContext.expectedAddress) {
+        params[@"expectedAddress"] = verifiedContext.expectedAddress;
+    }
+    if (verifiedContext.reason) {
+        params[@"reason"] = verifiedContext.reason;
+    }
+    if (verifiedContext.transactionId) {
+        params[@"transactionId"] = verifiedContext.transactionId;
+    }
+    if (verifiedContext.revealRiskId) {
+        params[@"revealRiskId"] = verifiedContext.revealRiskId;
+    }
+    // The IP-only check that asked for this precise check (step-up). The server has not confirmed the name yet.
+    if (verifiedContext.previousCheckId) {
+        params[@"previousCheckId"] = verifiedContext.previousCheckId;
+    }
+}
+
+// Writes the device location fields of a track request. An IP-only request has none of them.
+- (void)addLocationParams:(NSMutableDictionary *)params
+                 location:(CLLocation *)location
+               foreground:(BOOL)foreground
+         sdkConfiguration:(RadarSdkConfiguration *)sdkConfiguration {
     params[@"latitude"] = @(location.coordinate.latitude);
     params[@"longitude"] = @(location.coordinate.longitude);
     CLLocationAccuracy accuracy = location.horizontalAccuracy;
@@ -425,100 +608,14 @@
         params[@"updatedAtMsDiff"] = @(nowMs - locationMs);
     }
     params[@"locationMs"] = @(locationMs);
-    params[@"foreground"] = @(foreground);
-    params[@"stopped"] = @(stopped);
-    params[@"replayed"] = @(replayed);
-    params[@"deviceType"] = [RadarUtils deviceType];
-    params[@"deviceMake"] = [RadarUtils deviceMake];
-    params[@"sdkVersion"] = [RadarUtils sdkVersion];
-    params[@"deviceModel"] = [RadarUtils deviceModel];
-    params[@"deviceOS"] = [RadarUtilsDeprecated deviceOS]; // this is the OS version
-    params[@"country"] = [RadarUtils country];
-    params[@"timeZoneOffset"] = [RadarUtils timeZoneOffset];
-    params[@"source"] = [Radar stringForLocationSource:source];
-    params[@"lang"] = [RadarSettings userLanguage];
-    if ([RadarSettings xPlatform]) {
-        params[@"xPlatformType"] = [RadarSettings xPlatformSDKType];
-        params[@"xPlatformSDKVersion"] = [RadarSettings xPlatformSDKVersion];
-    } else {
-        params[@"xPlatformType"] = @"Native";
-    }
-    params[@"pushNotificationToken"] = [RadarSettings pushNotificationToken];
-    params[@"locationExtensionToken"] = [RadarSettings locationExtensionToken];
-    
-    RadarTripOptions *tripOptions = Radar.getTripOptions;
+}
 
-    if (tripOptions) {
-        NSMutableDictionary *tripParams = [NSMutableDictionary new];
-        tripParams[@"version"] = @("2");
-        if (tripOptions.externalId.length) {
-            tripParams[@"externalId"] = tripOptions.externalId;
-        }
-        [tripParams setValue:tripOptions.metadata forKey:@"metadata"];
-        [tripParams setValue:tripOptions.destinationGeofenceTag forKey:@"destinationGeofenceTag"];
-        [tripParams setValue:tripOptions.destinationGeofenceExternalId forKey:@"destinationGeofenceExternalId"];
-        [tripParams setValue:[Radar stringForMode:tripOptions.mode] forKey:@"mode"];
-        params[@"tripOptions"] = tripParams;
-    }
-    RadarTrackingOptions *options = [Radar getTrackingOptions];
-    if (options.syncGeofences) {
-        params[@"nearbyGeofences"] = @(YES);
-    }
-    if (beacons) {
-        params[@"beacons"] = [RadarBeacon arrayForBeacons:beacons];
-    }
-    NSString *locationAuthorization = [RadarUtils locationAuthorization];
-    if (locationAuthorization) {
-        params[@"locationAuthorization"] = locationAuthorization;
-    }
-    NSString *locationAccuracyAuthorization = [RadarUtils locationAccuracyAuthorization];
-    if (locationAccuracyAuthorization) {
-        params[@"locationAccuracyAuthorization"] = locationAccuracyAuthorization;
-    }
-    params[@"notificationAuthorization"] = @(RadarState.shared.notificationPermissionGranted);
-
-    params[@"trackingOptions"] = [options dictionaryValue];
-
-    BOOL usingRemoteTrackingOptions = RadarSettings.tracking && RadarSettings.remoteTrackingOptions;
-    params[@"usingRemoteTrackingOptions"] = @(usingRemoteTrackingOptions);
-
-    params[@"verified"] = @(verified);
-    if (verified) {
-        if (expectedCountryCode) {
-            params[@"expectedCountryCode"] = expectedCountryCode;
-        }
-        if (expectedStateCode) {
-            params[@"expectedStateCode"] = expectedStateCode;
-        }
-        if (expectedAddress) {
-            params[@"expectedAddress"] = expectedAddress;
-        }
-        if (reason) {
-            params[@"reason"] = reason;
-        }
-        if (transactionId) {
-            params[@"transactionId"] = transactionId;
-        }
-        if (revealRiskId) {
-            params[@"revealRiskId"] = revealRiskId;
-        }
-    }
-
-    params[@"appId"] = [[NSBundle mainBundle] bundleIdentifier];
-    NSString *appName = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleName"];
-    if (appName) {
-        params[@"appName"] = appName;
-    }
-    NSString *appVersion = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleShortVersionString"];
-    if (appVersion) {
-        params[@"appVersion"] = appVersion;
-    }
-    NSString *appBuild = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleVersion"];
-    if (appBuild) {
-        params[@"appBuild"] = appBuild;
-    }
-    
-    NSMutableDictionary *locationMetadata = [NSMutableDictionary new];
+// Writes the motion, pressure, and indoor fields that come from the device location.
+- (void)addLocationMetadata:(NSMutableDictionary *)locationMetadata
+                     params:(NSMutableDictionary *)params
+                   location:(CLLocation *)location
+             indoorLocation:(CLLocation *_Nullable)indoorLocation
+                    options:(RadarTrackingOptions *)options {
     if (options.useMotion) {
         locationMetadata[@"motionActivityData"] = RadarState.shared.lastMotionActivityData;
         locationMetadata[@"heading"] = RadarState.shared.lastHeadingData;
@@ -569,62 +666,63 @@
         params[@"latitude"] = @(indoorLocation.coordinate.latitude);
         params[@"longitude"] = @(indoorLocation.coordinate.longitude);
     }
+}
 
-    if (locationMetadata.count > 0) {
-        params[@"locationMetadata"] = locationMetadata;
+// The tracking options from the offline location after a failed track, or nil. Only with useOfflineRTOUpdates.
++ (RadarConfig *_Nullable)offlineConfigAfterTrackFailureAtLocation:(CLLocation *_Nullable)location {
+    if (![RadarSettings sdkConfiguration].useOfflineRTOUpdates) {
+        return nil;
+    }
+    RadarTrackingOptions *offlineOptions = [RadarOfflineEventManager updateTrackingOptionsFor:location];
+    if (!offlineOptions) {
+        return nil;
+    }
+    return [RadarConfig fromDictionary:@{@"meta": @{@"trackingOptions": [offlineOptions dictionaryValue]}}];
+}
+
+// Sends status to the delegate as a failure, then completes the track request with it.
+- (void)failTrack:(RadarStatus)status completionHandler:(RadarTrackAPICompletionHandler _Nonnull)completionHandler {
+    [[RadarDelegateHolder sharedInstance] didFailWithStatus:status];
+    completionHandler(status, nil, nil, nil, nil, nil, nil);
+}
+
+// A JWS response to an IP-only check: deliver the token and the events, but do not change location,
+// geofence, place, region, beacon, or trip state.
+- (void)handleIPJWSResponse:(NSDictionary *)res
+                     config:(RadarConfig *)config
+          completionHandler:(RadarTrackAPICompletionHandler _Nonnull)completionHandler {
+    NSArray<RadarEvent *> *events = [RadarEvent eventsFromObject:res[@"events"]];
+    RadarVerifiedLocationToken *token = [[RadarVerifiedLocationToken alloc] initWithObject:res
+                                                                 requestedVerificationLevel:RadarVerificationLevelIp];
+    // The user is optional: it is nil when the response user has no location.
+    RadarUser *user = token.user;
+    if (!events || !token) {
+        [self failTrack:RadarStatusErrorServer completionHandler:completionHandler];
+        return;
     }
 
-    // Include stored altitudeAdjustments from previous track responses
-    NSArray<NSDictionary *> *altitudeAdjustments = RadarState.shared.altitudeAdjustments;
-    if (altitudeAdjustments && altitudeAdjustments.count > 0) {
-        params[@"altitudeAdjustments"] = altitudeAdjustments;
+    if (events.count) {
+        [[RadarDelegateHolder sharedInstance] didReceiveEvents:events user:user];
     }
-
-    if (anonymous) {
-        [[RadarAPIClient sharedInstance] getConfigForUsage:@"track"
-                                                verified:verified
-                                        completionHandler:^(RadarStatus status, RadarConfig *_Nullable config){
-
-                                        }];
-    }
-
-    [RadarNotificationUtils getNotificationDiffWithCompletionHandler:^(NSArray *notificationsDelivered, NSArray *notificationsRemaining) {
-        if (notificationsDelivered) {
-            params[@"notificationDiff"] = notificationsDelivered;
-        }
-
-        [[RadarAPIClient sharedInstance] makeTrackRequestWithParams:params
-                                                         sessionId:sessionId
-                                            preparedFraudPayload:preparedFraudPayload
-                                                            options:options
-                                                            stopped:stopped
-                                                        location:location
-                                                            source:source
-                                                        verified:verified
-                                          useSecondaryVerifiedHost:useSecondaryVerifiedHost
-                                                    publishableKey:publishableKey
-                                            notificationsRemaining:notificationsRemaining
-                                            locationMetadata:locationMetadata
-                                                         traceSpan:traceSpan
-                                                completionHandler:completionHandler];
-    }];
+    [[RadarDelegateHolder sharedInstance] didUpdateToken:token];
+    completionHandler(RadarStatusSuccess, res, events, user, nil, config, token);
 }
 
 - (void)makeTrackRequestWithParams:(NSDictionary *)params
                          sessionId:(NSString *_Nullable)sessionId
-            preparedFraudPayload:(RadarPreparedFraudPayloadWrapper *_Nullable)preparedFraudPayload
+                   verifiedContext:(RadarVerifiedTrackContext *_Nullable)verifiedContext
                         options:(RadarTrackingOptions *)options
                         stopped:(BOOL)stopped
-                        location:(CLLocation *)location
+                        location:(CLLocation *_Nullable)location
                         source:(RadarLocationSource)source
-                        verified:(BOOL)verified
-        useSecondaryVerifiedHost:(BOOL)useSecondaryVerifiedHost
                 publishableKey:(NSString *)publishableKey
                 notificationsRemaining:(NSArray *)notificationsRemaining
                 locationMetadata:(NSDictionary *)locationMetadata
                        traceSpan:(RadarTraceSpan *_Nullable)traceSpan
             completionHandler:(RadarTrackAPICompletionHandler)completionHandler {
     
+    BOOL verified = verifiedContext != nil;
+    RadarPreparedFraudPayloadWrapper *preparedFraudPayload = verifiedContext.preparedFraudPayload;
     BOOL batchingEnabled = (options.batchSize > 0 || options.batchInterval > 0);
 
     if (batchingEnabled && source != RadarLocationSourceManualLocation && source != RadarLocationSourceForegroundLocation) {
@@ -645,7 +743,7 @@
         return;
     }
 
-    NSString *host = verified ? (useSecondaryVerifiedHost ? [RadarSettings defaultVerifiedHostSecondary] : [RadarSettings verifiedHost]) : [RadarSettings host];
+    NSString *host = verified ? (verifiedContext.useSecondaryVerifiedHost ? [RadarSettings defaultVerifiedHostSecondary] : [RadarSettings verifiedHost]) : [RadarSettings host];
     NSString *url = [NSString stringWithFormat:@"%@/v1/track", host];
     url = [url stringByAddingPercentEncodingWithAllowedCharacters:[NSCharacterSet URLQueryAllowedCharacterSet]];
 
@@ -668,16 +766,7 @@
                 // Generate offline events on track failure (gated internally by offlineEventGenerationEnabled)
                 [RadarOfflineEventManager handleTrackFailure:location];
                 
-                // Update tracking options from offline location (only if useOfflineRTOUpdates)
-                RadarConfig *offlineConfig = nil;
-                if ([RadarSettings sdkConfiguration].useOfflineRTOUpdates) {
-                    RadarTrackingOptions *offlineOptions = [RadarOfflineEventManager updateTrackingOptionsFor:location];
-                    if (offlineOptions) {
-                        offlineConfig = [RadarConfig fromDictionary:@{@"meta": @{@"trackingOptions": [offlineOptions dictionaryValue]}}];
-                    }
-                }
-                
-                completionHandler(status, nil, nil, nil, nil, offlineConfig, nil);
+                completionHandler(status, nil, nil, nil, nil, [RadarAPIClient offlineConfigAfterTrackFailureAtLocation:location], nil);
             } else {
                 [[RadarLogger sharedInstance] logWithLevel:RadarLogLevelDebug message:[NSString stringWithFormat:@"Successfully flushed replays"]];
                 [RadarState.shared setLastFailedStoppedLocation:nil];
@@ -688,6 +777,11 @@
     } else {
         RadarAPICompletionHandler handleResponse = ^(RadarStatus status, NSDictionary *_Nullable res, NSError *_Nullable error) {
                             if (status != RadarStatusSuccess || !res) {
+                                if (!location) {
+                                    // An IP-only check has no location to replay or to generate offline events from.
+                                    return [self failTrack:status completionHandler:completionHandler];
+                                }
+
                                 if (options.replay == RadarTrackingOptionsReplayAll) {
                                     // create a copy of params that we can use to write to the buffer in case of request failure
                                     NSMutableDictionary *bufferParams = [params mutableCopy];
@@ -722,38 +816,37 @@
                                 // Generate offline events on track failure (gated internally by offlineEventGenerationEnabled)
                                 [RadarOfflineEventManager handleTrackFailure:location];
 
-                                // Update tracking options from offline location (only if useOfflineRTOUpdates)
-                                RadarConfig *offlineConfig = nil;
-                                if ([RadarSettings sdkConfiguration].useOfflineRTOUpdates) {
-                                    RadarTrackingOptions *offlineOptions = [RadarOfflineEventManager updateTrackingOptionsFor:location];
-                                    if (offlineOptions) {
-                                        offlineConfig = [RadarConfig fromDictionary:@{@"meta": @{@"trackingOptions": [offlineOptions dictionaryValue]}}];
-                                    }
-                                }
-                                
-                                return completionHandler(status, nil, nil, nil, nil, offlineConfig, nil);
+                                return completionHandler(status, nil, nil, nil, nil, [RadarAPIClient offlineConfigAfterTrackFailureAtLocation:location], nil);
                             }
             
                             [[RadarReplayBuffer sharedInstance] clearBuffer];
-                            [RadarState.shared setLastFailedStoppedLocation:nil];
+                            // An IP-only check sends no location, so it does not reset the stop to replay or
+                            // the time of the last location sync.
+                            if (location) {
+                                [RadarState.shared setLastFailedStoppedLocation:nil];
+                            }
                             [Radar flushLogs];
                             if (sessionId) {
                                 [self applySamplingDecisionForSessionId:sessionId response:res settingsKey:@"featureSettings" traceSpan:traceSpan];
                             }
                             [[RadarTraceManager sharedInstance] flushAfterSpan:traceSpan];
-                            [RadarSettings updateLastTrackedTime];
+                            if (location) {
+                                [RadarSettings updateLastTrackedTime];
+                            }
 
                             RadarConfig *config = [RadarConfig fromDictionary:res];
+                            RadarVerificationLevel requestedVerificationLevel =
+                                location ? RadarVerificationLevelPrecise : RadarVerificationLevelIp;
 
                             if ([RadarTrackResponseHandler
                                     handleResponse:res
                                     verified:verified
+                                    requestedVerificationLevel:requestedVerificationLevel
                                     completionHandler:^(RadarStatus responseStatus,
                                                         NSDictionary *_Nullable response,
                                                         RadarVerifiedLocationToken *_Nullable token) {
                                         if (responseStatus != RadarStatusSuccess) {
-                                            [[RadarDelegateHolder sharedInstance] didFailWithStatus:responseStatus];
-                                            completionHandler(responseStatus, nil, nil, nil, nil, nil, nil);
+                                            [self failTrack:responseStatus completionHandler:completionHandler];
                                             return;
                                         }
 
@@ -762,6 +855,12 @@
                                         completionHandler(RadarStatusSuccess, response, nil, nil, nil, config, token);
                                     }]) {
                                 return;
+                            }
+
+                            if (!location) {
+                                // The handler above returned for every verified format except JWS, and only a
+                                // verified request can omit the location, so this is a JWS response to an IP check.
+                                return [self handleIPJWSResponse:res config:config completionHandler:completionHandler];
                             }
 
                             id eventsObj = res[@"events"];
@@ -855,6 +954,7 @@
 
                                 [RadarSettings setUserDebug:user.debug];
 
+                                // An IP-only check sends no location, so it does not update the location.
                                 if (location) {
                                     [[RadarDelegateHolder sharedInstance] didUpdateLocation:location user:user];
                                 }

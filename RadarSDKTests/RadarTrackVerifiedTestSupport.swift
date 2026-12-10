@@ -9,12 +9,11 @@ private final class TrackTestCallback: @unchecked Sendable {
     init(_ invoke: @escaping () -> Void) { self.invoke = invoke }
 }
 
-private final class TrackResultCallback: @unchecked Sendable {
-    let invoke: RadarTrackAPICompletionHandler
-    init(_ invoke: @escaping RadarTrackAPICompletionHandler) { self.invoke = invoke }
-}
-
+// Not final: RadarTrackVerifiedManagerTests subclasses it to answer /config per host.
 class MainQueueAPIHelperMock: RadarAPIHelperMock {
+    /// Called with the URL of each request before the response. Use it to change SDK state while a request is in flight.
+    var onRequest: ((String) -> Void)?
+
     override func request(
         withMethod method: String,
         url: String,
@@ -29,6 +28,7 @@ class MainQueueAPIHelperMock: RadarAPIHelperMock {
         trace: (any RadarAPIRequestTrace)?,
         completionHandler: RadarAPICompletionHandler?
     ) {
+        onRequest?(url)
         guard prepareRequest != nil else {
             super.request(
                 withMethod: method, url: url, headers: headers, params: params, sleep: sleep, logPayload: logPayload,
@@ -90,123 +90,6 @@ class MainQueueAPIHelperMock: RadarAPIHelperMock {
         }
     }
 }
-extension RadarVerifiedHostOverrideTests {
-    func makeTrackPreparer(
-        instance: NSObject?,
-        options: [String: Any] = [:]
-    ) throws -> RadarTrackVerifiedRequestPreparer {
-        let fraudSDK: RadarSDKFraud?
-        if let instance {
-            fraudSDK = try XCTUnwrap(RadarSDKFraud(instance: instance))
-        } else {
-            fraudSDK = nil
-        }
-        return RadarTrackVerifiedRequestPreparer(fraudSDK: fraudSDK, options: options)
-    }
-
-    // Callers cancel the returned task once their wait ends. A wait that times out leaves the
-    // task running, and it would otherwise send its track through whichever API helper a later
-    // test has installed on the shared client.
-    func trackForEncryptionTest(
-        _ preparer: RadarTrackVerifiedRequestPreparer,
-        secondary: Bool = false,
-        completion: @escaping RadarTrackAPICompletionHandler
-    ) -> Task<Void, Never> {
-        // Collect before the API call, as the verification manager now does.
-        // This helper exercises the collector/API boundary, not location acquisition.
-        let callback = TrackResultCallback(completion)
-        return Task { @MainActor in
-            guard RadarSettings.publishableKey != nil else {
-                callback.invoke(.errorPublishableKey, nil, nil, nil, nil, nil, nil)
-                return
-            }
-            let (status, payload, error) = await preparer.preparePayload()
-            // Cancellation and this check both run on the main actor, so a cancelled task
-            // never reaches the shared API client.
-            guard !Task.isCancelled else { return }
-            guard status == .success, let payload, error == nil else {
-                callback.invoke(status == .success ? .errorUnknown : status, nil, nil, nil, nil, nil, nil)
-                return
-            }
-
-            RadarTrackTestBridge.track(
-                withPreparedPayload: payload, verified: true, secondary: secondary,
-                completion: callback.invoke
-            )
-        }
-    }
-}
-
-final class TrackRetryTransportState: @unchecked Sendable {
-    private let lock = NSLock()
-    private var failures: [URLError.Code] = []
-    private var requests: [URLRequest] = []
-
-    func reset(failures: [URLError.Code]) {
-        lock.lock()
-        defer { lock.unlock() }
-        self.failures = failures
-        requests = []
-    }
-
-    func record(_ request: URLRequest) -> URLError.Code? {
-        lock.lock()
-        defer { lock.unlock() }
-        let attempt = requests.count
-        requests.append(request)
-        return attempt < failures.count ? failures[attempt] : nil
-    }
-
-    func recordedRequests() -> [URLRequest] {
-        lock.lock()
-        defer { lock.unlock() }
-        return requests
-    }
-}
-
-final class TrackRetryProtocol: URLProtocol {
-    static let state = TrackRetryTransportState()
-
-    override static func canInit(with request: URLRequest) -> Bool { true }
-    override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-
-    override func startLoading() {
-        var captured = request
-        if captured.httpBody == nil, let stream = request.httpBodyStream {
-            stream.open()
-            defer { stream.close() }
-            var data = Data()
-            var buffer = [UInt8](repeating: 0, count: 4096)
-            while true {
-                let count = stream.read(&buffer, maxLength: buffer.count)
-                if count <= 0 {
-                    if count < 0 { XCTFail("Unable to read test request body") }
-                    break
-                }
-                data.append(contentsOf: buffer.prefix(count))
-            }
-            captured.httpBody = data
-        }
-        if let code = Self.state.record(captured) {
-            client?.urlProtocol(self, didFailWithError: URLError(code))
-            return
-        }
-        // A real server response ends transport retries. Use an error response to avoid
-        // unrelated success-path state updates and log flushing in this transport test.
-        guard let url = request.url,
-            let response = HTTPURLResponse(url: url, statusCode: 500, httpVersion: nil, headerFields: nil)
-        else {
-            XCTFail("Invalid intercepted request URL")
-            return
-        }
-        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data("{}".utf8))
-        client?.urlProtocolDidFinishLoading(self)
-    }
-
-    override func stopLoading() {}
-}
-
 final class VerifiedFailureDelegate: NSObject, RadarDelegate, @unchecked Sendable {
     private let lock = NSLock()
     private var failures: [RadarStatus] = []
@@ -228,4 +111,66 @@ func makeCollectedFraudInstance(result: [String: Any]?) -> MockCollectingFraudIn
     MockCollectingFraudInstance(result: [
         "preparedPayload": MockPreparedFraudPayloadInstance(result: result)
     ])
+}
+
+/// The shared state that the trackVerified tests change: the API helper of the shared API client, the publishable key,
+/// and anonymous tracking.
+struct TrackVerifiedTestState {
+    let restore: () -> Void
+
+    /// Saves the state. Call `restore()` to put it back.
+    static func install() -> TrackVerifiedTestState {
+        let client = RadarAPIClient.sharedInstance()
+        let apiHelper = client.apiHelper
+        let permissionsHelper = client.permissionsHelper
+        let publishableKey = RadarSettings.publishableKey
+        let anonymousTrackingEnabled = RadarSettings.anonymousTrackingEnabled
+        return TrackVerifiedTestState {
+            client.apiHelper = apiHelper
+            client.permissionsHelper = permissionsHelper
+            RadarSettings.publishableKey = publishableKey
+            RadarSettings.anonymousTrackingEnabled = anonymousTrackingEnabled
+        }
+    }
+}
+
+/// Transfers one trackVerified status to the test; the manager calls it only once.
+private final class TrackVerifiedContinuation: @unchecked Sendable {
+    let resume: (RadarStatus) -> Void
+    init(_ resume: @escaping (RadarStatus) -> Void) { self.resume = resume }
+}
+
+extension ObjCVerificationManager {
+    /// Sets the location manager and the fraud SDK that trackVerified uses on this instance. A nil `fraudSDK` makes
+    /// payload preparation fail as it does without a compatible fraud SDK.
+    func inject(locationManager: RadarLocationManager, fraudSDK: RadarSDKFraud?) {
+        instance.setValue(locationManager, forKey: "trackVerifiedLocationManager")
+        let factory: @convention(block) ([String: Any]) -> NSObject = { options in
+            RadarTrackVerifiedRequestPreparer(fraudSDK: fraudSDK, options: options)
+        }
+        instance.setValue(factory as AnyObject, forKey: "requestPreparerFactory")
+    }
+
+    /// Removes what `inject` set.
+    func removeInjection() {
+        instance.setValue(nil, forKey: "trackVerifiedLocationManager")
+        instance.setValue(nil, forKey: "requestPreparerFactory")
+    }
+
+    /// Calls the internal `trackVerifiedWithOptions:linkStepUp:completionHandler:` with the default options and `level`,
+    /// and returns the status.
+    @MainActor
+    @discardableResult
+    func trackVerified(level: RadarVerificationLevel, linkStepUp: Bool) async -> RadarStatus {
+        let options = RadarTrackVerifiedOptions()
+        options.verificationLevel = level
+        return await withCheckedContinuation { continuation in
+            let callback = TrackVerifiedContinuation { status in
+                continuation.resume(returning: status)
+            }
+            (instance as AnyObject).trackVerified(with: options, linkStepUp: linkStepUp) { status, _ in
+                callback.resume(status)
+            }
+        }
+    }
 }

@@ -33,7 +33,9 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly) BOOL skipForegroundCheck;
 @property (nonatomic, readonly) BOOL useOfflineRTOUpdates;
 @property (nonatomic, readonly) BOOL offlineEventGenerationEnabled;
-@property (nonatomic, readonly) BOOL useSwiftLocationManager;
+// When YES, RadarLocationManager uses the Swift location manager. The server controls it with a
+// project setting, a project percent rollout, and a global kill switch. NO by default.
+@property (nonatomic, readonly) BOOL useSwiftLocationManagerV2;
 @property (nonatomic, readonly) BOOL startUpdatesWhileInUse;
 @property (nullable, nonatomic, readonly) NSArray<RadarRemoteTrackingOptions *> *remoteTrackingOptions;
 @property (nonatomic, readonly) BOOL useSwiftVerificationManager;

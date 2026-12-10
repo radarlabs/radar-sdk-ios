@@ -156,7 +156,7 @@ extension RadarSerializedTests {
             withBeaconDependencies {
                 RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: [
                     "useRadarModifiedBeacon": false,
-                    "useSwiftLocationManager": true,
+                    "useSwiftLocationManagerV2": true,
                 ])
                 let locationManager = TrackingCLLocationManager()
                 locationManager.mockLocation = makeLocation()
@@ -177,7 +177,7 @@ extension RadarSerializedTests {
             withBeaconDependencies {
                 RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: [
                     "useRadarModifiedBeacon": false,
-                    "useSwiftLocationManager": false,
+                    "useSwiftLocationManagerV2": false,
                 ])
                 let locationManager = TrackingCLLocationManager()
                 locationManager.mockLocation = makeLocation()
@@ -198,7 +198,7 @@ extension RadarSerializedTests {
             withBeaconDependencies {
                 RadarSettings.sdkConfiguration = RadarSdkConfiguration(dict: [
                     "useRadarModifiedBeacon": false,
-                    "useSwiftLocationManager": true,
+                    "useSwiftLocationManagerV2": true,
                 ])
                 let locationManager = TrackingCLLocationManager()
                 let region = makeRegion(identifier: "radar_beacon_no_location")

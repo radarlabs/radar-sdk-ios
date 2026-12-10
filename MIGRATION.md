@@ -1,6 +1,6 @@
 # Migration guides
 
-## 4.x.x to 4.x.x
+## 4.0.x to 4.1.0
 
 ### Public API changes
 

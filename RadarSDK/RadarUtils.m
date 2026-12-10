@@ -49,7 +49,7 @@ static NSDateFormatter *_isoDateFormatter;
 }
 
 + (NSString *)sdkVersion {
-    return @"4.0.0"; // SDK VERSION
+    return @"4.1.0"; // SDK VERSION
 }
 
 + (NSString *)deviceId {

@@ -47,16 +47,11 @@ final class RadarTrackVerifiedTraceTests: XCTestCase {
     override func setUp() {
         super.setUp()
         harness = TraceTestHarness()
-        let client = RadarAPIClient.sharedInstance()
-        let originalHelper = client.apiHelper
-        let originalKey = RadarSettings.publishableKey
-        let originalAnonymous = RadarSettings.anonymousTrackingEnabled
+        let state = TrackVerifiedTestState.install()
         let originalOptions = RadarUserDefaults.object(forKey: .initializeOptions)
         restoreState = {
-            client.apiHelper = originalHelper
+            state.restore()
             RadarUserDefaults.set(originalOptions, forKey: .initializeOptions)
-            RadarSettings.publishableKey = originalKey
-            RadarSettings.anonymousTrackingEnabled = originalAnonymous
             RadarTraceSpan.defaultManager = .shared
         }
         RadarSettings.publishableKey = "prj_test_pk_radar_sdk_ios"
@@ -98,6 +93,8 @@ final class RadarTrackVerifiedTraceTests: XCTestCase {
         XCTAssertEqual(TraceTestHarness.boolAttribute(root, "radar.beacons"), false)
         XCTAssertEqual(TraceTestHarness.boolAttribute(root, "radar.verified.failover"), false)
         XCTAssertNotNil(TraceTestHarness.boolAttribute(root, "radar.app.foreground"))
+        XCTAssertEqual(TraceTestHarness.stringAttribute(root, "radar.verified.requested_level"), "precise")
+        XCTAssertEqual(TraceTestHarness.stringAttribute(root, "radar.verified.level"), "precise")
         XCTAssertNil(spans["radar.fraud.prepare"]?["status"])
         XCTAssertEqual(TraceTestHarness.errorType(spans["POST /v1/track"]), "ERROR_SERVER")
 
@@ -180,19 +177,65 @@ final class RadarTrackVerifiedTraceTests: XCTestCase {
         XCTAssertEqual(TraceTestHarness.errorType(spans["radar.track_verified"]), "ERROR_PLUGIN")
     }
 
+    @MainActor
+    func test_trackVerified_ipLevelWithoutPermission_tracesAnIPOnlyCheck() async throws {
+        let spans = try await trackVerifiedSpans(.ip, permission: .denied)
+
+        XCTAssertNil(spans["radar.location.get"])
+        let root = try XCTUnwrap(spans["radar.track_verified"])
+        XCTAssertEqual(TraceTestHarness.stringAttribute(root, "radar.verified.requested_level"), "ip")
+        XCTAssertEqual(TraceTestHarness.stringAttribute(root, "radar.verified.level"), "ip")
+        // desiredAccuracy and beacons have no effect on an IP-only check.
+        XCTAssertNil(TraceTestHarness.stringAttribute(root, "radar.location.desired_accuracy"))
+        XCTAssertNil(TraceTestHarness.boolAttribute(root, "radar.beacons"))
+        XCTAssertNotNil(TraceTestHarness.boolAttribute(root, "radar.app.foreground"))
+    }
+
+    @MainActor
+    func test_trackVerified_ipLevelWithPermission_tracesAPreciseCheck() async throws {
+        let spans = try await trackVerifiedSpans(.ip, permission: .authorizedWhenInUse)
+
+        XCTAssertNotNil(spans["radar.location.get"])
+        let root = try XCTUnwrap(spans["radar.track_verified"])
+        XCTAssertEqual(TraceTestHarness.stringAttribute(root, "radar.verified.requested_level"), "ip")
+        XCTAssertEqual(TraceTestHarness.stringAttribute(root, "radar.verified.level"), "precise")
+        XCTAssertEqual(TraceTestHarness.stringAttribute(root, "radar.location.desired_accuracy"), "medium")
+        XCTAssertEqual(TraceTestHarness.boolAttribute(root, "radar.beacons"), false)
+    }
+
     // MARK: - Helpers
+
+    /// Runs trackVerified with `level` and the given permission, and returns the uploaded spans by name.
+    @MainActor
+    private func trackVerifiedSpans(
+        _ level: RadarVerificationLevel, permission: CLAuthorizationStatus
+    ) async throws -> [String: [String: Any]] {
+        let helper = MainQueueAPIHelperMock()
+        helper.mockStatus = .success
+        helper.mockResponse = ["meta": ["config": [:]], "nonce": "trace-test-nonce"]
+        helper.setMockStatus(.errorServer, forMethod: "\(RadarSettings.verifiedHost)/v1/track")
+        RadarAPIClient.sharedInstance().apiHelper = helper
+        let permissions = RadarPermissionsHelperMock()
+        permissions.mockLocationAuthorizationStatus = permission
+        let manager = try makeVerificationManager(result: ["payload": MockFraudEnvelope.payload], permissions: permissions)
+
+        await manager.trackVerified(level: level, linkStepUp: false)
+
+        try await harness.manager.flushAndWaitForTesting()
+        return harness.spansByName()
+    }
 
     /// `fraudSDKAvailable: false` makes payload preparation fail as it does without a compatible fraud SDK.
     private func makeVerificationManager(
-        result: [String: Any]?, fraudSDKAvailable: Bool = true
+        result: [String: Any]?, fraudSDKAvailable: Bool = true, permissions: RadarPermissionsHelper? = nil
     ) throws -> ObjCVerificationManager {
         let fraudSDK = fraudSDKAvailable ? try XCTUnwrap(RadarSDKFraud(instance: makeCollectedFraudInstance(result: result))) : nil
         let manager = try XCTUnwrap(ObjCVerificationManager.makeFresh())
-        manager.instance.setValue(TraceLocationManagerMock(), forKey: "trackVerifiedLocationManager")
-        let factory: @convention(block) ([String: Any]) -> NSObject = { options in
-            RadarTrackVerifiedRequestPreparer(fraudSDK: fraudSDK, options: options)
+        let locationManager = TraceLocationManagerMock()
+        if let permissions {
+            locationManager.permissionsHelper = permissions
         }
-        manager.instance.setValue(factory as AnyObject, forKey: "trackVerifiedPayloadFactory")
+        manager.inject(locationManager: locationManager, fraudSDK: fraudSDK)
         return manager
     }
 

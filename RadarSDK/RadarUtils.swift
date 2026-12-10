@@ -58,7 +58,7 @@ class RadarUtils: NSObject {  // swiftlint:disable:this type_body_length
 
     static let country = Locale.current.regionCode
     static let timeZoneOffset = NSNumber(value: TimeZone.current.secondsFromGMT())
-    static let sdkVersion = "4.0.0"
+    static let sdkVersion = "4.1.0"
 
     // Keeps the device ID lookup for the session once it succeeds. A nil result (e.g. before
     // first unlock after a reboot) is dropped, so the next request retries.
@@ -148,6 +148,8 @@ class RadarUtils: NSObject {  // swiftlint:disable:this type_body_length
 
     static let deviceType: String = "iOS"
     static let deviceMake: String = "Apple"
+    /// The cross-platform SDK type reported for apps that call the SDK directly instead of through a wrapper.
+    static let nativeXPlatformSDKType: String = "Native"
     static var networkType: RadarConnectionType {
         guard let reachability = SCNetworkReachabilityCreateWithName(nil, "google.com") else {
             return .unknown
@@ -223,12 +225,17 @@ class RadarUtils: NSObject {  // swiftlint:disable:this type_body_length
     nonisolated(unsafe) private static let authLocationManager = CLLocationManager()
 
     static var locationAuthorization: String {
-        let status: CLAuthorizationStatus
-        if #available(iOS 14.0, *) {
-            status = authLocationManager.authorizationStatus
-        } else {
-            status = CLLocationManager.authorizationStatus()
-        }
+        locationAuthorization(for: authorizationStatus)
+    }
+
+    /// The device's authorization status, from a synchronous call to Core Location.
+    static var authorizationStatus: CLAuthorizationStatus {
+        authLocationManager.authorizationStatus
+    }
+
+    /// The `locationAuthorization` request value for `status`.
+    @objc(locationAuthorizationForStatus:)
+    static func locationAuthorization(for status: CLAuthorizationStatus) -> String {
         switch status {
         case .authorizedWhenInUse:
             return "GRANTED_FOREGROUND"
@@ -246,17 +253,23 @@ class RadarUtils: NSObject {  // swiftlint:disable:this type_body_length
     }
 
     static var locationAccuracyAuthorization: String {
-        if #available(iOS 14.0, *) {
-            let accuracy = authLocationManager.accuracyAuthorization
-            switch accuracy {
-            case .reducedAccuracy:
-                return "REDUCED"
-            case .fullAccuracy:
-                return "FULL"
-            @unknown default:
-                return "FULL"
-            }
-        } else {
+        locationAccuracyAuthorization(for: accuracyAuthorization)
+    }
+
+    /// The device's accuracy authorization, from a synchronous call to Core Location.
+    static var accuracyAuthorization: CLAccuracyAuthorization {
+        authLocationManager.accuracyAuthorization
+    }
+
+    /// The `locationAccuracyAuthorization` request value for `accuracy`.
+    @objc(locationAccuracyAuthorizationForAccuracy:)
+    static func locationAccuracyAuthorization(for accuracy: CLAccuracyAuthorization) -> String {
+        switch accuracy {
+        case .reducedAccuracy:
+            return "REDUCED"
+        case .fullAccuracy:
+            return "FULL"
+        @unknown default:
             return "FULL"
         }
     }

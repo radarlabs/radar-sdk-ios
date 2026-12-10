@@ -4,11 +4,82 @@ import Foundation
 enum RadarE2EEnvironment {
     static let scenario = "RADAR_E2E_SCENARIO"
     static let permissionRequest = "RADAR_E2E_PERMISSION_REQUEST"
+    /// The JSON-encoded `RadarE2ETrackOnceForm`. When absent, the host runs `.plain`.
+    static let trackOnceForm = "RADAR_E2E_TRACK_ONCE_FORM"
+    /// The JSON-encoded `RadarE2ETrackingForm`. When absent, the host tracks with `presetContinuous` at the `.custom` intervals and `.keepTracking`.
+    static let trackingForm = "RADAR_E2E_TRACKING_FORM"
+    /// The user ID the UI test generated. The host sets it, or on `resumeTracking` checks the persisted one against it.
+    static let userID = "RADAR_E2E_USER_ID"
 }
 
 /// A journey the host app can run, named by `RadarE2EEnvironment.scenario`.
 enum RadarE2EScenario: String {
     case trackOnce
+    /// Calls `startTracking` and keeps reporting what the SDK sent and monitors until the app ends.
+    case startTracking
+    /// Keeps the settings and monitored regions a `startTracking` run left, never calls `startTracking`, and reports like `startTracking`.
+    case resumeTracking
+}
+
+/// The public `trackOnce` call the host app makes.
+enum RadarE2ETrackOnceForm: Codable, Equatable {
+    /// `trackOnce()`
+    case plain
+    /// `trackOnce(desiredAccuracy:beacons:)`
+    case desiredAccuracy(RadarE2EDesiredAccuracy, beacons: Bool)
+    /// `trackOnce(location:)` at the fixture location. It needs no location permission.
+    case location
+}
+
+enum RadarE2EDesiredAccuracy: String, Codable {
+    case high, medium, low
+}
+
+/// The tracking options and the script the host runs for `.startTracking`.
+struct RadarE2ETrackingForm: Codable {
+    let preset: RadarE2ETrackingPreset
+    let script: RadarE2ETrackingScript
+    let intervals: RadarE2ETrackingIntervals
+
+    /// The custom moving interval, and the stopped interval when the preset has one, in seconds. Must stay above 5: at or below it `presetContinuous` switches from its timer to continuous updates.
+    static let customInterval: Int32 = 10
+    /// The custom sync interval, in seconds. Keep it below `customInterval` to allow for variation in when location fixes arrive.
+    static let customSyncInterval: Int32 = 5
+    /// How long the host waits for regions from an earlier run to clear before it initializes the SDK, in seconds. The UI tests allow for it.
+    static let regionsClearedWait: TimeInterval = 10
+    /// How long the host waits for the SDK config before it starts tracking, in seconds. The UI tests allow for it.
+    static let configWait: TimeInterval = 15
+
+    /// The moving timer interval tracking runs with: `customInterval`, or the SDK preset's 30 s (`presetContinuous`) or 150 s (`presetResponsive`).
+    var updateInterval: TimeInterval {
+        switch (intervals, preset) {
+        case (.custom, _): TimeInterval(Self.customInterval)
+        case (.preset, .continuous): 30
+        case (.preset, .responsive): 150
+        }
+    }
+}
+
+/// Which intervals a tracking form runs with. `RADAR_E2E_TRACKING_OPTIONS` picks it in the UI test process.
+enum RadarE2ETrackingIntervals: String, Codable {
+    /// The preset with its moving interval set to `RadarE2ETrackingForm.customInterval` and its sync interval to `customSyncInterval`. A nonzero stopped interval is set to `customInterval` too; a stopped interval of 0 (`presetResponsive`: no updates while stopped) stays 0.
+    case custom
+    /// The SDK preset unchanged.
+    case preset
+}
+
+/// The `RadarTrackingOptions` preset passed to `startTracking`.
+enum RadarE2ETrackingPreset: String, Codable {
+    case continuous
+    case responsive
+}
+
+/// What the host does once tracking has started.
+enum RadarE2ETrackingScript: String, Codable {
+    /// Tracks until the app ends.
+    case keepTracking
+    /// Calls `stopTracking` once, when a track has a response and the app monitors a region of the SDK's, and keeps reporting.
+    case stopAfterFirstTrack
 }
 
 /// The location permission the host app requests before it runs a scenario.
@@ -28,6 +99,42 @@ struct RadarE2EResult: Codable {
     let failure: String?
     /// The host's location authorization when the run ended, such as `authorizedWhenInUse`. The host app sets it.
     var locationAuthorization: String?
+    /// `Radar.isTracking()`. Set for tracking scenarios.
+    var isTracking: Bool?
+    /// Every track exchange the SDK logged since the run started. Set for tracking scenarios.
+    var tracks: [Track]?
+    /// Every region the app monitors. Set for tracking scenarios.
+    var regions: [Region]?
+    /// Seconds since `startTracking` was called, or since the scenario started on `resumeTracking`, on a monotonic clock. A UI test waits for it to advance, so a host that stopped publishing can't pass a quiet window. Set for tracking scenarios.
+    var elapsed: Double?
+    /// The SDK config's `useSwiftLocationManagerV2`, which tells which location manager the run exercised. Set for tracking scenarios.
+    var useSwiftLocationManager: Bool?
+    /// The regions the host monitored when `stopAfterFirstTrack` called `stopTracking`. Nil until then.
+    var regionsAtStop: [Region]?
+    /// Every `didFail(status:)` the delegate got, in order. `status` is only the first. Set for tracking scenarios.
+    var failures: [String]?
+
+    /// One logged track exchange: the request the SDK sent and the status of its response.
+    struct Track: Codable {
+        let userIdMatches: Bool
+        let foreground: Bool?
+        let source: String?
+        let latitude: Double?
+        let longitude: Double?
+        let accuracy: Double?
+        /// How old the location was when the SDK sent it, in milliseconds.
+        let updatedAtMsDiff: Double?
+        /// Nil until the SDK logs the response.
+        let statusCode: Int?
+    }
+
+    /// One region the app monitors. The center and radius are nil for a region that isn't circular, such as a beacon region.
+    struct Region: Codable {
+        let identifier: String
+        let latitude: Double?
+        let longitude: Double?
+        let radius: Double?
+    }
 
     static func failed(_ message: String) -> RadarE2EResult {
         RadarE2EResult(status: "FAILED", userIdMatches: false, foreground: nil, source: nil, trackRequestCount: 0, failure: message)

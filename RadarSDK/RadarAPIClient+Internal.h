@@ -38,17 +38,15 @@ NS_ASSUME_NONNULL_BEGIN
                  replayed:(BOOL)replayed
                   beacons:(NSArray<RadarBeacon *> *_Nullable)beacons
            indoorLocation:(CLLocation *_Nullable)indoorLocation
-                 verified:(BOOL)verified
-     preparedFraudPayload:(RadarPreparedFraudPayloadWrapper *_Nullable)preparedFraudPayload
-      expectedCountryCode:(NSString *_Nullable)expectedCountryCode
-        expectedStateCode:(NSString *_Nullable)expectedStateCode
-          expectedAddress:(NSString *_Nullable)expectedAddress
-                   reason:(NSString *_Nullable)reason
-            transactionId:(NSString *_Nullable)transactionId
-             revealRiskId:(NSString *_Nullable)revealRiskId
- useSecondaryVerifiedHost:(BOOL)useSecondaryVerifiedHost
+          verifiedContext:(RadarVerifiedTrackContext *_Nullable)verifiedContext
                 traceSpan:(RadarTraceSpan *_Nullable)traceSpan
         completionHandler:(RadarTrackAPICompletionHandler _Nonnull)completionHandler;
+
+- (void)trackIPWithStopped:(BOOL)stopped
+                foreground:(BOOL)foreground
+           verifiedContext:(RadarVerifiedTrackContext *_Nonnull)verifiedContext
+                 traceSpan:(RadarTraceSpan *_Nullable)traceSpan
+         completionHandler:(RadarTrackAPICompletionHandler _Nonnull)completionHandler;
 
 - (void)flushReplays:(NSArray<NSDictionary *> *_Nonnull)replays
            traceSpan:(RadarTraceSpan *_Nullable)traceSpan

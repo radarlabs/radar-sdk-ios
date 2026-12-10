@@ -20,9 +20,16 @@ private final class TestHostSceneDelegate: UIResponder, UIWindowSceneDelegate, C
     /// How long to wait for any answer to the Always prompt before running with the permission the app has.
     private static let alwaysPromptTimeoutSeconds = 15
 
+    private struct RequestedRun {
+        let scenario: RadarE2EScenario
+        let permission: RadarE2EPermissionRequest
+        let form: RadarE2ETrackOnceForm
+        let trackingForm: RadarE2ETrackingForm
+    }
+
     var window: UIWindow?
     private var resultLabel: UILabel?
-    private var requestedRun: (scenario: RadarE2EScenario, permission: RadarE2EPermissionRequest)?
+    private var requestedRun: RequestedRun?
     private var requestedAlways = false
     private var runStarted = false
     private lazy var locationManager = CLLocationManager()
@@ -36,7 +43,9 @@ private final class TestHostSceneDelegate: UIResponder, UIWindowSceneDelegate, C
         if let scenarioName = environment[RadarE2EEnvironment.scenario] {
             resultLabel = addResultLabel(to: controller)
             do {
-                requestedRun = try Self.parseRun(scenarioName: scenarioName, permissionName: environment[RadarE2EEnvironment.permissionRequest])
+                requestedRun = try Self.parseRun(
+                    scenarioName: scenarioName, permissionName: environment[RadarE2EEnvironment.permissionRequest],
+                    formJSON: environment[RadarE2EEnvironment.trackOnceForm], trackingFormJSON: environment[RadarE2EEnvironment.trackingForm])
             } catch {
                 show(.failed(error.localizedDescription))
             }
@@ -61,7 +70,7 @@ private final class TestHostSceneDelegate: UIResponder, UIWindowSceneDelegate, C
         }
     }
 
-    private static func parseRun(scenarioName: String, permissionName: String?) throws -> (scenario: RadarE2EScenario, permission: RadarE2EPermissionRequest) {
+    private static func parseRun(scenarioName: String, permissionName: String?, formJSON: String?, trackingFormJSON: String?) throws -> RequestedRun {
         guard let scenario = RadarE2EScenario(rawValue: scenarioName) else {
             throw RadarE2EFailure("Unknown scenario \(scenarioName).")
         }
@@ -69,7 +78,21 @@ private final class TestHostSceneDelegate: UIResponder, UIWindowSceneDelegate, C
         guard let permission = RadarE2EPermissionRequest(rawValue: permissionName) else {
             throw RadarE2EFailure("Unknown permission request \(permissionName).")
         }
-        return (scenario, permission)
+        return RequestedRun(
+            scenario: scenario, permission: permission,
+            form: try decodeForm(formJSON, variable: RadarE2EEnvironment.trackOnceForm, name: "trackOnce form", default: .plain),
+            trackingForm: try decodeForm(
+                trackingFormJSON, variable: RadarE2EEnvironment.trackingForm, name: "tracking form",
+                default: RadarE2ETrackingForm(preset: .continuous, script: .keepTracking, intervals: .custom)))
+    }
+
+    /// Decodes the JSON in an environment variable, or returns `fallback` when it is absent. The error never echoes the input.
+    private static func decodeForm<Form: Decodable>(_ json: String?, variable: String, name: String, default fallback: Form) throws -> Form {
+        guard let json else { return fallback }
+        guard let form = try? JSONDecoder().decode(Form.self, from: Data(json.utf8)) else {
+            throw RadarE2EFailure("\(variable) is not a valid \(name) (expected JSON from \(Form.self)).")
+        }
+        return form
     }
 
     private func addResultLabel(to controller: UIViewController) -> UILabel {
@@ -93,7 +116,7 @@ private final class TestHostSceneDelegate: UIResponder, UIWindowSceneDelegate, C
         guard let requestedRun, !runStarted else { return }
         switch (requestedRun.permission, locationManager.authorizationStatus) {
         case (.noRequest, _):
-            start(requestedRun.scenario)
+            start(requestedRun)
         case (_, .notDetermined):
             locationManager.requestWhenInUseAuthorization()
         case (.always, .authorizedWhenInUse) where !requestedAlways:
@@ -104,7 +127,7 @@ private final class TestHostSceneDelegate: UIResponder, UIWindowSceneDelegate, C
             // Wait for the Always prompt's answer: an authorization change, the prompt closing, or the timeout.
             return
         default:
-            start(requestedRun.scenario)
+            start(requestedRun)
         }
     }
 
@@ -113,27 +136,28 @@ private final class TestHostSceneDelegate: UIResponder, UIWindowSceneDelegate, C
         Task { @MainActor [weak self] in
             try? await Task.sleep(nanoseconds: UInt64(seconds) * NSEC_PER_SEC)
             guard let self, let requestedRun = self.requestedRun, !self.runStarted else { return }
-            self.start(requestedRun.scenario)
+            self.start(requestedRun)
         }
     }
 
-    private func start(_ scenario: RadarE2EScenario) {
+    private func start(_ run: RequestedRun) {
         runStarted = true
         Task { @MainActor in
             do {
-                let sdk = RadarE2ESDK(configuration: try RadarE2EConfiguration())
+                let sdk = try await RadarE2ESDK(configuration: RadarE2EConfiguration(), resume: run.scenario == .resumeTracking)
                 defer { sdk.reset() }
-                show(await sdk.run(scenario))
+                show(await sdk.run(run.scenario, form: run.form, trackingForm: run.trackingForm) { show($0, finished: false) })
             } catch {
                 show(.failed(error.localizedDescription))
             }
         }
     }
 
-    private func show(_ result: RadarE2EResult) {
+    /// Publishes `result` as the label's accessibility value. A finished run also changes the label text to `Done`. A tracking run publishes again and again, and the text stays `Running`.
+    private func show(_ result: RadarE2EResult, finished: Bool = true) {
         var result = result
         result.locationAuthorization = Self.name(of: locationManager.authorizationStatus)
-        resultLabel?.text = "Done"
+        resultLabel?.text = finished ? "Done" : "Running"
         resultLabel?.accessibilityValue = (try? JSONEncoder().encode(result)).flatMap { String(data: $0, encoding: .utf8) }
     }
 

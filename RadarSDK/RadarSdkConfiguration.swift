@@ -31,7 +31,7 @@ final class RadarSdkConfiguration: NSObject {
     let skipForegroundCheck: Bool
     let useOfflineRTOUpdates: Bool
     let offlineEventGenerationEnabled: Bool
-    let useSwiftLocationManager: Bool
+    let useSwiftLocationManagerV2: Bool
     let startUpdatesWhileInUse: Bool
     let remoteTrackingOptions: [RadarRemoteTrackingOptions]?
     let useSwiftVerificationManager: Bool
@@ -56,7 +56,10 @@ final class RadarSdkConfiguration: NSObject {
         skipForegroundCheck = dict?["skipForegroundCheck"] as? Bool ?? true
         useOfflineRTOUpdates = dict?["useOfflineRTOUpdates"] as? Bool ?? false
         offlineEventGenerationEnabled = dict?["offlineEventGenerationEnabled"] as? Bool ?? false
-        useSwiftLocationManager = dict?["useSwiftLocationManager"] as? Bool ?? false
+        // The server turns on the Swift location manager with this key. SDK versions 3.34.x to 4.1.0
+        // read the old `useSwiftLocationManager` key instead, so the server can roll out this version
+        // without turning on their partial Swift code. This version ignores the old key.
+        useSwiftLocationManagerV2 = dict?["useSwiftLocationManagerV2"] as? Bool ?? false
         startUpdatesWhileInUse = dict?["startUpdatesWhileInUse"] as? Bool ?? false
         remoteTrackingOptions = RadarRemoteTrackingOptions.from(
             array: dict?["remoteTrackingOptions"] as? [[String: Any]]
@@ -88,7 +91,7 @@ final class RadarSdkConfiguration: NSObject {
             "skipForegroundCheck": skipForegroundCheck,
             "useOfflineRTOUpdates": useOfflineRTOUpdates,
             "offlineEventGenerationEnabled": offlineEventGenerationEnabled,
-            "useSwiftLocationManager": useSwiftLocationManager,
+            "useSwiftLocationManagerV2": useSwiftLocationManagerV2,
             "startUpdatesWhileInUse": startUpdatesWhileInUse,
             "useSwiftVerificationManager": useSwiftVerificationManager,
         ]
