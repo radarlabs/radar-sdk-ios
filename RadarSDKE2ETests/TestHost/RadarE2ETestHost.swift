@@ -49,6 +49,7 @@ private final class TestHostSceneDelegate: UIResponder, UIWindowSceneDelegate, C
                 requestedRun = try Self.parseRun(
                     scenarioName: scenarioName, permissionName: environment[RadarE2EEnvironment.permissionRequest],
                     formJSON: environment[RadarE2EEnvironment.trackOnceForm], trackingFormJSON: environment[RadarE2EEnvironment.trackingForm])
+                record("sceneConnected")
             } catch {
                 show(.failed(error.localizedDescription))
             }

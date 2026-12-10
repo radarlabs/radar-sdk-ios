@@ -119,14 +119,14 @@ class RadarE2EPermissionUITestCase: XCTestCase {
         host.launch()
     }
 
-    /// Waits for the result of the host's `trackOnce` run, skipping the waiting result the host publishes before it starts. Call it after `launch` or `relaunch` returns, so it can't read an earlier run's result.
+    /// Waits for the result of the host's `trackOnce` run. Call it after `launch` or `relaunch` returns, so it can't read an earlier run's result.
     func trackOnceResult(of host: XCUIApplication) throws -> RadarE2EResult {
-        let reported = try result(of: host, within: Self.resultTimeout) { !$0.isWaiting }
+        let reported = try result(of: host, within: Self.resultTimeout) { _ in true }
         return try XCTUnwrap(reported, "The host did not report a result. \(describeScreen(of: host))")
     }
 
     /// Polls the host's result until `condition` holds, and returns the snapshot that first met it. Returns nil when `timeout` passes first.
-    /// A scenario that finishes publishes one final result, after a waiting result while it waits for a permission answer. A tracking scenario publishes about once a second.
+    /// It skips the waiting result the host publishes before its run starts. A scenario that finishes publishes one result after that, so the first one decoded is the final one. A tracking scenario publishes about once a second.
     /// Throws when the host publishes a failure before the condition holds, because it can then never hold.
     /// Wait for something that happens, never for something that doesn't: a host that stopped publishing would pass that wait.
     func result(
@@ -137,7 +137,7 @@ class RadarE2EPermissionUITestCase: XCTestCase {
         let matched = FirstMatch()
         let matches = XCTNSPredicateExpectation(
             predicate: NSPredicate { element, _ in
-                guard let result = Self.decodedResult(of: element), condition(result) || result.failure != nil else { return false }
+                guard let result = Self.decodedResult(of: element), !result.isWaiting, condition(result) || result.failure != nil else { return false }
                 matched.keep(result)
                 return true
             }, object: label)
