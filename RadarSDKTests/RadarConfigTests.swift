@@ -72,6 +72,13 @@ struct RadarConfigTests {
         #expect(config?.nonce == "test-nonce")
     }
 
+    @Test("App Attest challenge is read from aac, then nonce")
+    func appAttestChallenge() {
+        #expect(RadarConfig.from(dictionary: ["aac": "test-challenge"])?.nonce == "test-challenge")
+        #expect(RadarConfig.from(dictionary: ["aac": "test-challenge", "nonce": "test-nonce"])?.nonce == "test-challenge")
+        #expect(RadarConfig.from(dictionary: ["aac": 42, "nonce": "test-nonce"])?.nonce == "test-nonce")
+    }
+
     @Test("registered App Attest key id is parsed from aak")
     func appAttestKeyId() {
         let config = RadarConfig.from(dictionary: ["nonce": "test-nonce", "aak": "test-key-id"])

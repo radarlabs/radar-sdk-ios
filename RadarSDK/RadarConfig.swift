@@ -21,8 +21,10 @@ class RadarConfig: NSObject {
             if let metaDict = dict["meta"] as? [String: Any] {
                 config.meta = RadarMeta.from(dictionary: metaDict)
             }
-            if let nonce = dict["nonce"] as? String {
-                config.nonce = nonce
+            // The server sends the App Attest challenge as `aac` to SDKs with assertions. `nonce` is
+            // only sent where older SDKs attest, and servers without `aac` send only `nonce`.
+            if let challenge = (dict["aac"] as? String) ?? (dict["nonce"] as? String) {
+                config.nonce = challenge
             }
             if let appAttestKeyId = dict["aak"] as? String {
                 config.appAttestKeyId = appAttestKeyId
