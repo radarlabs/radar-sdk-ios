@@ -115,6 +115,19 @@ struct RadarE2EResult: Codable {
     var failures: [String]?
     /// The SDK's location outcomes, in order: "handled <SOURCE>", "timeout", or "error <domain> <code>". `trackOnce` reports those since the call began, tracking scenarios the last 10.
     var locationEvents: [String]?
+    /// The steps the host took to get its location permission, each with the seconds since launch, such as `0.3 s requested whenInUse`. The host app sets it on every result.
+    var permissionSteps: [String]?
+
+    /// The status of the result the host publishes while it waits for a permission answer, before the run starts.
+    static let waitingStatus = "WAITING"
+
+    /// Whether the host has yet to start the run, so this result carries only `permissionSteps` and `locationAuthorization`.
+    var isWaiting: Bool { status == Self.waitingStatus }
+
+    /// The result the host publishes while it waits for a permission answer.
+    static var waiting: RadarE2EResult {
+        RadarE2EResult(status: waitingStatus, userIdMatches: false, foreground: nil, source: nil, trackRequestCount: 0, failure: nil)
+    }
 
     /// An event in a track response. A geofence event names its geofence.
     struct Event: Codable {
