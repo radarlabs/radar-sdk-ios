@@ -36,6 +36,8 @@ extension RadarMovementUITests {
         let server = try Self.stagingServer()
         let (host, first) = try launchJourney(
             form, fixtures: RadarE2EConfiguration.movementGeofences, on: server, request: .always, answers: [.allowWhileUsing, .changeToAlwaysAllow])
+        XCTAssertEqual(
+            first.locationAuthorization, "authorizedAlways", "Region monitoring needs Always, but the host's location authorization was \(first.locationAuthorization ?? "missing").")
 
         // The server syncs by distance to the fix, so the device jumps from stop to stop. Launch left it at the first one, the fixture.
         let stops = RadarE2EConfiguration.nearbySyncStops
