@@ -297,6 +297,23 @@ jobs:
             -parallel-testing-enabled NO "${ONLY[@]}" test-without-building 2>&1 \
             | xcpretty --report junit --output "$JUNIT_DIR/iOS 26.2 Simulator.xml"
 
+      # A missing location prompt leaves nothing in the test output, so keep what the system logged.
+      - name: Save the simulator log
+        if: failure()
+        timeout-minutes: 5
+        run: |
+          xcrun simctl spawn "$SIMULATOR_ID" log show --last 30m --style compact \
+            --predicate 'process == "locationd" OR process == "tccd" OR process == "RadarE2ETestHost" OR process == "SpringBoard"' \
+            > "$RUNNER_TEMP/simulator.log"
+
+      - name: Upload the simulator log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-simulator-log
+          path: ${{ runner.temp }}/simulator.log
+          if-no-files-found: ignore
+
       # Runs after failed or cancelled tests too, so the report job still has their results.
       # The path starts with a dot, which upload-artifact skips unless told otherwise.
       - name: Upload the JUnit files
