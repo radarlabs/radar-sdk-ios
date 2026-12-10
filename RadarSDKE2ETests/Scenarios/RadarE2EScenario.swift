@@ -227,6 +227,16 @@ struct RadarE2EResult: Codable {
         return commands[count]
     }
 
+    /// The tracks the SDK sent from its timer (BACKGROUND_LOCATION), among those logged after the first `requestCount` track requests. A region event's track isn't one.
+    func timerTracks(after requestCount: Int) -> [Track] {
+        (tracks ?? []).dropFirst(requestCount).filter { $0.source == "BACKGROUND_LOCATION" }
+    }
+
+    /// The timer tracks logged after the first `requestCount` track requests that have a response and that the SDK sent as moving (`requestStopped == false`).
+    func movingTimerTracks(after requestCount: Int) -> [Track] {
+        timerTracks(after: requestCount).filter { $0.statusCode != nil && $0.requestStopped == false }
+    }
+
     static func failed(_ message: String, useSwiftLocationManager: Bool? = nil, locationEvents: [String]? = nil) -> RadarE2EResult {
         RadarE2EResult(
             status: "FAILED", userIdMatches: false, foreground: nil, source: nil, trackRequestCount: 0, failure: message,

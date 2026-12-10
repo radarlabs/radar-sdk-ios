@@ -11,10 +11,10 @@ final class RadarE2EScenarioTests: XCTestCase {
         RadarE2EResult.Region(identifier: identifier, latitude: location?.coordinate.latitude, longitude: location?.coordinate.longitude, radius: radius)
     }
 
-    private static func track(source: String, userUpdatedAtMs: Int?) -> RadarE2EResult.Track {
+    private static func track(source: String, userUpdatedAtMs: Int?, requestStopped: Bool? = nil, statusCode: Int? = 200) -> RadarE2EResult.Track {
         RadarE2EResult.Track(
-            userIdMatches: true, foreground: true, source: source, latitude: nil, longitude: nil, accuracy: nil, updatedAtMsDiff: nil, requestStopped: nil,
-            statusCode: 200, events: nil, stopped: nil, userUpdatedAtMs: userUpdatedAtMs, geofences: nil)
+            userIdMatches: true, foreground: true, source: source, latitude: nil, longitude: nil, accuracy: nil, updatedAtMsDiff: nil,
+            requestStopped: requestStopped, statusCode: statusCode, events: nil, stopped: nil, userUpdatedAtMs: userUpdatedAtMs, geofences: nil)
     }
 
     private static func timerTrack(atMs userUpdatedAtMs: Int?) -> RadarE2EResult.Track {
@@ -24,6 +24,12 @@ final class RadarE2EScenarioTests: XCTestCase {
     private static func result(commands: [RadarE2EResult.CommandAck]?) -> RadarE2EResult {
         var result = RadarE2EResult.waiting
         result.commands = commands
+        return result
+    }
+
+    private static func result(tracks: [RadarE2EResult.Track]) -> RadarE2EResult {
+        var result = RadarE2EResult.waiting
+        result.tracks = tracks
         return result
     }
 
@@ -174,5 +180,35 @@ final class RadarE2EScenarioTests: XCTestCase {
     func testTimerTrackWithoutUpdatedAtIsListed() {
         let tracks = [Self.timerTrack(atMs: 1_000_000), Self.timerTrack(atMs: nil), Self.timerTrack(atMs: 1_010_000)]
         XCTAssertEqual(tracks.timerTracksTooClose(minimumGap: 5), [1])
+    }
+
+    func testTimerTracksSkipRegionTracksAndTracksLoggedBeforeTheRequestCount() {
+        let result = Self.result(tracks: [
+            Self.track(source: "BACKGROUND_LOCATION", userUpdatedAtMs: 1_000),
+            Self.track(source: "BACKGROUND_LOCATION", userUpdatedAtMs: 2_000, requestStopped: true),
+            Self.track(source: "GEOFENCE_EXIT", userUpdatedAtMs: 3_000),
+            Self.track(source: "BACKGROUND_LOCATION", userUpdatedAtMs: 4_000, statusCode: nil),
+        ])
+        XCTAssertEqual(result.timerTracks(after: 1).map(\.userUpdatedAtMs), [2_000, 4_000])
+    }
+
+    func testMovingTimerTracksSkipTracksLoggedBeforeTheRequestCount() {
+        let result = Self.result(tracks: [
+            Self.track(source: "BACKGROUND_LOCATION", userUpdatedAtMs: 1_000, requestStopped: false),
+            Self.track(source: "BACKGROUND_LOCATION", userUpdatedAtMs: 2_000, requestStopped: false),
+            Self.track(source: "BACKGROUND_LOCATION", userUpdatedAtMs: 3_000, requestStopped: false),
+        ])
+        XCTAssertEqual(result.movingTimerTracks(after: 1).map(\.userUpdatedAtMs), [2_000, 3_000])
+    }
+
+    func testMovingTimerTracksIgnoreRegionStoppedAndUnansweredTracks() {
+        let result = Self.result(tracks: [
+            Self.track(source: "GEOFENCE_ENTER", userUpdatedAtMs: 1_000, requestStopped: false),
+            Self.track(source: "BACKGROUND_LOCATION", userUpdatedAtMs: 2_000, requestStopped: true),
+            Self.track(source: "BACKGROUND_LOCATION", userUpdatedAtMs: 3_000, requestStopped: false, statusCode: nil),
+            Self.track(source: "BACKGROUND_LOCATION", userUpdatedAtMs: 4_000, requestStopped: nil),
+            Self.track(source: "BACKGROUND_LOCATION", userUpdatedAtMs: 5_000, requestStopped: false),
+        ])
+        XCTAssertEqual(result.movingTimerTracks(after: 0).map(\.userUpdatedAtMs), [5_000])
     }
 }

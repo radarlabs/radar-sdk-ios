@@ -241,7 +241,10 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
 
     /// Polls the server's user until it is `userId`, near `location`, and in exactly `geofences` of the movement geofences, because the server can lag the tracks it answered.
     /// With `stoppedAsOfMs`, a track's `user.updatedAt`, the user must also be stopped and updated no earlier than that, so a replica that hasn't seen the track can't pass.
-    func assertServerUser(_ userId: String, near location: CLLocation, stoppedAsOfMs: Int?, geofences: Set<String>, on server: RadarE2EServer) {
+    /// With `updatedNotBeforeMs` instead, the user must be updated no earlier than that, stopped or not.
+    func assertServerUser(
+        _ userId: String, near location: CLLocation, stoppedAsOfMs: Int?, updatedNotBeforeMs: Int? = nil, geofences: Set<String>, on server: RadarE2EServer
+    ) {
         let seen = LastSeen()
         let matches = XCTNSPredicateExpectation(
             predicate: NSPredicate { _, _ in
@@ -250,7 +253,7 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
                     let mismatch =
                         user.mismatch(
                             userId: userId, near: location, within: Self.serverTolerance, stopped: stoppedAsOfMs == nil ? nil : true, geofences: geofences)
-                        ?? stoppedAsOfMs.flatMap(user.staleness(notBeforeMs:))
+                        ?? (stoppedAsOfMs ?? updatedNotBeforeMs).flatMap(user.staleness(notBeforeMs:))
                     seen.keep(mismatch ?? "no mismatch")
                     return mismatch == nil
                 } catch {

@@ -11,13 +11,6 @@ private extension RadarE2EResult {
     func hasRespondedTrack(after count: Int, near location: CLLocation, within tolerance: CLLocationDistance) -> Bool {
         respondedTracks.dropFirst(count).contains { $0.distance(from: location) <= tolerance }
     }
-
-    /// The responded tracks logged after the first `requestCount` track requests that are within `stopTolerance` of `location` and report stopped in both request and response.
-    func stoppedTracks(after requestCount: Int, near location: CLLocation) -> [Track] {
-        (tracks ?? []).dropFirst(requestCount).filter {
-            $0.statusCode != nil && $0.distance(from: location) <= RadarMovementUITests.stopTolerance && $0.requestStopped == true && $0.stopped == true
-        }
-    }
 }
 
 private extension RadarE2ETrackingForm {
@@ -27,8 +20,10 @@ private extension RadarE2ETrackingForm {
 }
 
 extension RadarMovementUITests {
-    /// The jump of the preset journey, more than the preset's `stopDistance` of 70 m.
+    /// How far north of the fixture the preset journey first jumps the device, past the preset's `stopDistance` of 70 m.
     private nonisolated static let switchJumpMeters: CLLocationDistance = 200
+    /// How far apart the three spots are, in a line, that the device then cycles through. More than `stopDistance` between any two, and less than `serverTolerance` from the middle one to each other.
+    private nonisolated static let shuttleMeters: CLLocationDistance = 90
 
     // @TestmoId:1791
     func testNearbySyncMonitorsTheMovementGeofencesWithinOneKilometre() throws {
@@ -60,39 +55,74 @@ extension RadarMovementUITests {
         let server = try Self.stagingServer()
         let (host, first) = try launchJourney(form, fixtures: [], on: server)
 
-        // One jump north, away from the movement geofences and past `stopDistance`, so the SDK reports moving when the switch comes.
-        let moved = RadarE2EConfiguration.location.south(by: -Self.switchJumpMeters)
-        Self.setDeviceLocation(moved)
-        let moving = try waitForTrack(host, after: first.respondedTracks.count, near: moved, stopped: false, within: form.trackAfterMoveTimeout)
+        // The device keeps moving through the switch: it jumps to the next of three spots north of the fixture, away from the movement geofences, every half tick.
+        // A device that parks stops after `stopDuration`, and then a timer that should have stopped can go quiet on its own.
+        // Three spots, not two: with two, the two jumps between ticks bring the device back to the spot the last fix was taken at.
+        let spots = (0..<3).map { RadarE2EConfiguration.location.south(by: -(Self.switchJumpMeters + Double($0) * Self.shuttleMeters)) }
+        var spot = 0
+        func jump() {
+            spot = (spot + 1) % spots.count
+            Self.setDeviceLocation(spots[spot])
+        }
+        Self.setDeviceLocation(spots[0])
+        let moving = try waitForTrack(host, after: first.respondedTracks.count, near: spots[0], stopped: false, within: form.trackAfterMoveTimeout)
         let (responsive, responsiveAck) = try send(.setPreset(.responsive), to: host, after: moving.snapshot)
         XCTAssertEqual(responsive.isTracking, true)
         try XCTSkipIf(true, "FENCE-3337: switching to responsive while moving under While Using leaves the continuous timer running. Re-enable when it's fixed.")
 
-        let quiet = try laterResult(of: host, afterElapsed: try XCTUnwrap(responsiveAck.elapsed, "The host's ack carried no elapsed time."), seconds: form.switchQuietWindow)
-        let timerTracks = quiet.trackRequestCount - responsiveAck.trackRequestCount
+        let quiet = try keepMoving(
+            host, form: form, from: try XCTUnwrap(responsiveAck.elapsed, "The host's ack carried no elapsed time."), for: form.switchQuietWindow, jump: jump)
+        // Only the timer's tracks count: the jumps can cross a region the SDK monitors, and that sends a track of its own.
+        let timerTracks = quiet.timerTracks(after: responsiveAck.trackRequestCount).count
         XCTAssertLessThanOrEqual(
-            timerTracks, 1, "\(timerTracks) tracks were sent in the \(form.switchQuietWindow) s after the switch to responsive, so the continuous timer kept running. \(describeLatestResult(of: host))"
+            timerTracks, 1,
+            "\(timerTracks) timer tracks were sent in the \(form.switchQuietWindow) s after the switch to responsive, so the continuous timer kept running. \(describeLatestResult(of: host))"
         )
         XCTAssertEqual(quiet.isTracking, true)
 
         let (_, continuousAck) = try send(.setPreset(.continuous), to: host, after: quiet)
         let soon = try laterResult(of: host, afterElapsed: try XCTUnwrap(continuousAck.elapsed, "The host's ack carried no elapsed time."), seconds: form.updateInterval / 2)
-        XCTAssertEqual(soon.trackRequestCount, continuousAck.trackRequestCount, "The switch to continuous sent a track at once.")
+        XCTAssertEqual(soon.timerTracks(after: continuousAck.trackRequestCount).count, 0, "The switch to continuous sent a timer track at once. \(describeLatestResult(of: host))")
         let timeout = form.trackAfterMoveTimeout + form.updateInterval
         let snapshot = try XCTUnwrap(
-            try result(of: host, within: timeout) { $0.stoppedTracks(after: continuousAck.trackRequestCount, near: moved).count >= 2 },
-            "Fewer than two stopped tracks at the moved location followed the switch back to continuous within \(timeout) s. \(describeLatestResult(of: host))")
+            try waitWhileMoving(host, form: form, within: timeout, jump: jump) { $0.movingTimerTracks(after: continuousAck.trackRequestCount).count >= 2 },
+            "Fewer than two moving timer tracks followed the switch back to continuous within \(timeout) s. \(describeLatestResult(of: host))")
 
+        let restarted = snapshot.movingTimerTracks(after: continuousAck.trackRequestCount)
         let minimumGap = form.updateInterval / 2
-        let fixes = snapshot.respondedTracks.filter { $0.source == "BACKGROUND_LOCATION" }.compactMap(\.userUpdatedAtMs)
+        let fixes = restarted.compactMap(\.userUpdatedAtMs)
         XCTAssertEqual(
-            snapshot.respondedTracks.timerTracksTooClose(minimumGap: minimumGap), [],
+            restarted.timerTracksTooClose(minimumGap: minimumGap), [],
             "A timer track came less than \(minimumGap) s after the previous one. Seconds between the timer tracks' fixes: \(zip(fixes, fixes.dropFirst()).map { ($1 - $0) / 1000 }).")
         assertTracksSucceeded(snapshot)
-        let secondStoppedMs = try XCTUnwrap(
-            snapshot.stoppedTracks(after: continuousAck.trackRequestCount, near: moved)[1].userUpdatedAtMs, "The second stopped track after the switch back had no user.updatedAt.")
-        // The device stays put, so only `updatedAt` shows that the server stored a track from after the switches.
-        assertServerUser(try XCTUnwrap(host.launchEnvironment[RadarE2EEnvironment.userID]), near: moved, stoppedAsOfMs: secondStoppedMs, geofences: [], on: server)
+        let lastMs = try XCTUnwrap(restarted.last?.userUpdatedAtMs, "The last moving timer track had no user.updatedAt.")
+        // The middle spot is within `serverTolerance` of the others, so a track from any of them passes the location check, and only `updatedAt` shows the server stored the last one.
+        assertServerUser(
+            try XCTUnwrap(host.launchEnvironment[RadarE2EEnvironment.userID]), near: spots[1], stoppedAsOfMs: nil, updatedNotBeforeMs: lastMs, geofences: [], on: server)
+    }
+
+    /// Calls `jump` every half tick of the host's clock for `seconds` after its `elapsed` read `start`, so the device never parks. Returns the last snapshot.
+    private func keepMoving(_ host: XCUIApplication, form: RadarE2ETrackingForm, from start: Double, for seconds: TimeInterval, jump: () -> Void) throws -> RadarE2EResult {
+        var at = start
+        var latest: RadarE2EResult?
+        for _ in 0..<Int((seconds / (form.updateInterval / 2)).rounded(.up)) {
+            jump()
+            let step = try laterResult(of: host, afterElapsed: at, seconds: form.updateInterval / 2)
+            at = try XCTUnwrap(step.elapsed)
+            latest = step
+        }
+        return try XCTUnwrap(latest)
+    }
+
+    /// Waits up to `timeout` for `condition`, calling `jump` every half tick meanwhile, so the device never parks. Returns the snapshot that first met it, or nil when the deadline passes first.
+    private func waitWhileMoving(
+        _ host: XCUIApplication, form: RadarE2ETrackingForm, within timeout: TimeInterval, jump: () -> Void, where condition: @escaping @Sendable (RadarE2EResult) -> Bool
+    ) throws -> RadarE2EResult? {
+        for _ in 0..<Int((timeout / (form.updateInterval / 2)).rounded(.up)) {
+            jump()
+            if let matched = try result(of: host, within: form.updateInterval / 2, where: condition) { return matched }
+        }
+        return nil
     }
 
     /// Waits for one snapshot that has a responded track after the first `count` of them within `stopTolerance` of stop `index`, and that monitors exactly the movement geofences the stop syncs.
