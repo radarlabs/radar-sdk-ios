@@ -94,6 +94,16 @@ final class RadarSDKFraud: @unchecked Sendable {
         instance.perform(RadarSDKFraud.clearSharingSelector)
     }
 
+    static let appAttestKeyIdSelector = NSSelectorFromString("appAttestKeyId")
+    /// The App Attest key the fraud SDK has stored, sent on verified /config so the server can confirm it as `aak`.
+    /// Nil when there's no key, or the fraud SDK predates App Attest assertions.
+    func appAttestKeyId() -> String? {
+        guard instance.responds(to: Self.appAttestKeyIdSelector) else {
+            return nil
+        }
+        return instance.perform(Self.appAttestKeyIdSelector)?.takeUnretainedValue() as? String
+    }
+
     static let prepareFraudPayloadSelector = NSSelectorFromString(
         "prepareFraudPayloadWithOptions:completionHandler:"
     )

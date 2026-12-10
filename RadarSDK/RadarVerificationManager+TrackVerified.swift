@@ -138,7 +138,10 @@ private final class TrackVerifiedCall: @unchecked Sendable {
     /// Gets the verified config. When the primary verified host does not send a Radar response (a response with meta),
     /// it asks the secondary verified host once.
     private func getVerifiedConfig(completion: @escaping (RadarStatus, RadarConfig?, Bool) -> Void) {
-        host.getVerifiedConfig(useSecondaryVerifiedHost: false, traceSpan: trace) { status, config in
+        let appAttestKeyId = RadarSDKFraud.shared?.appAttestKeyId()
+        host.getVerifiedConfig(
+            useSecondaryVerifiedHost: false, appAttestKeyId: appAttestKeyId, traceSpan: trace
+        ) { status, config in
             if config?.meta != nil {
                 completion(status, config, false)
                 return
@@ -148,7 +151,9 @@ private final class TrackVerifiedCall: @unchecked Sendable {
                 "trackVerified: primary verified host returned non-Radar response, retrying on secondary")
 
             self.trace.setVerifiedFailover(true)
-            self.host.getVerifiedConfig(useSecondaryVerifiedHost: true, traceSpan: self.trace) { status, config in
+            self.host.getVerifiedConfig(
+                useSecondaryVerifiedHost: true, appAttestKeyId: appAttestKeyId, traceSpan: self.trace
+            ) { status, config in
                 completion(status, config, true)
             }
         }

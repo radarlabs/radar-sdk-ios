@@ -88,15 +88,18 @@ final class MockCollectingFraudInstance: NSObject, @unchecked Sendable {
     let result: [String: Any]?
     private let missingSelectors: Set<String>
     private let compatibilityVersion: NSObject?
+    private let storedAppAttestKeyId: String?
 
     init(
         result: [String: Any]?,
         missingSelectors: Set<String> = [],
-        compatibilityVersion: NSObject? = NSNumber(value: 1)
+        compatibilityVersion: NSObject? = NSNumber(value: 1),
+        appAttestKeyId: String? = nil
     ) {
         self.result = result
         self.missingSelectors = missingSelectors
         self.compatibilityVersion = compatibilityVersion
+        self.storedAppAttestKeyId = appAttestKeyId
     }
 
     override func responds(to selector: Selector!) -> Bool {
@@ -137,6 +140,11 @@ final class MockCollectingFraudInstance: NSObject, @unchecked Sendable {
 
     @objc(clearSharing)
     func clearSharing() {}
+
+    @objc(appAttestKeyId)
+    func appAttestKeyId() -> String? {
+        storedAppAttestKeyId
+    }
 }
 
 final class MockPreparedFraudPayloadInstance: NSObject {

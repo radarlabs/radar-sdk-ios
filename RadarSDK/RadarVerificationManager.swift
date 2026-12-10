@@ -39,9 +39,11 @@ protocol RadarVerificationManagerSwiftHost: AnyObject {
         completionHandler: @escaping (RadarStatus, CLLocation?, Bool) -> Void
     )
     func updateTrackingFromMeta(_ meta: RadarMeta?)
-    @objc(getVerifiedConfigWithSecondaryHost:traceSpan:completionHandler:)
+    /// `appAttestKeyId` is the fraud SDK's stored App Attest key, sent so the server can confirm it as `aak`.
+    @objc(getVerifiedConfigWithSecondaryHost:appAttestKeyId:traceSpan:completionHandler:)
     func getVerifiedConfig(
         useSecondaryVerifiedHost: Bool,
+        appAttestKeyId: String?,
         traceSpan: RadarTraceSpan,
         completionHandler: @escaping (RadarStatus, RadarConfig?) -> Void
     )

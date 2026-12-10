@@ -45,6 +45,7 @@ final class StubRadarVerificationManagerHost: NSObject, RadarVerificationManager
     func updateTrackingFromMeta(_ meta: RadarSDK.RadarMeta?) {}
     func getVerifiedConfig(
         useSecondaryVerifiedHost: Bool,
+        appAttestKeyId: String?,
         traceSpan: RadarTraceSpan,
         completionHandler: @escaping (RadarStatus, RadarSDK.RadarConfig?) -> Void
     ) {

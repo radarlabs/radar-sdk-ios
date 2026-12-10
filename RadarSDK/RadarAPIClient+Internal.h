@@ -15,9 +15,11 @@ NS_ASSUME_NONNULL_BEGIN
 // overloads in RadarAPIClient.h pass nil.
 @interface RadarAPIClient ()
 
+// appAttestKeyId is sent on verified requests so the server can confirm the fraud SDK's stored key as `aak`.
 - (void)getConfigForUsage:(NSString *_Nullable)usage
                  verified:(BOOL)verified
  useSecondaryVerifiedHost:(BOOL)useSecondaryVerifiedHost
+           appAttestKeyId:(NSString *_Nullable)appAttestKeyId
                 traceSpan:(RadarTraceSpan *_Nullable)traceSpan
         completionHandler:(RadarConfigAPICompletionHandler _Nonnull)completionHandler;
 

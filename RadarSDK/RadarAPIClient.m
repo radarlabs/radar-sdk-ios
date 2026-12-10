@@ -69,21 +69,6 @@
     return self;
 }
 
-- (NSString *_Nullable)appAttestKeyId {
-    if (self.appAttestKeyIdProvider) {
-        return self.appAttestKeyIdProvider();
-    }
-    Class RadarSDKFraud = NSClassFromString(@"RadarSDKFraud");
-    if (!RadarSDKFraud || ![RadarSDKFraud respondsToSelector:@selector(sharedInstance)]) {
-        return nil;
-    }
-    id<RadarSDKFraudProtocol> radarSDKFraud = [RadarSDKFraud sharedInstance];
-    if (![radarSDKFraud respondsToSelector:@selector(appAttestKeyId)]) {
-        return nil;
-    }
-    return [radarSDKFraud appAttestKeyId];
-}
-
 + (NSDictionary *)headersWithPublishableKey:(NSString *)publishableKey {
     NSDictionary *appInfo = [RadarUtils appInfo];
     NSString *appInfoJSON = [RadarUtils escapeNonAsciiCharacters:[RadarUtils dictionaryToJson:appInfo]];
@@ -142,12 +127,13 @@
                  verified:(BOOL)verified
  useSecondaryVerifiedHost:(BOOL)useSecondaryVerifiedHost
         completionHandler:(RadarConfigAPICompletionHandler _Nonnull)completionHandler {
-    [self getConfigForUsage:usage verified:verified useSecondaryVerifiedHost:useSecondaryVerifiedHost traceSpan:nil completionHandler:completionHandler];
+    [self getConfigForUsage:usage verified:verified useSecondaryVerifiedHost:useSecondaryVerifiedHost appAttestKeyId:nil traceSpan:nil completionHandler:completionHandler];
 }
 
 - (void)getConfigForUsage:(NSString *_Nullable)usage
                  verified:(BOOL)verified
  useSecondaryVerifiedHost:(BOOL)useSecondaryVerifiedHost
+           appAttestKeyId:(NSString *_Nullable)appAttestKeyId
                 traceSpan:(RadarTraceSpan *_Nullable)traceSpan
         completionHandler:(RadarConfigAPICompletionHandler _Nonnull)completionHandler {
     NSString *publishableKey = [RadarSettings publishableKey];
@@ -187,12 +173,9 @@
     url = [url stringByAddingPercentEncodingWithAllowedCharacters:[NSCharacterSet URLQueryAllowedCharacterSet]];
 
     NSMutableDictionary *headers = [[RadarAPIClient headersWithPublishableKey:publishableKey] mutableCopy];
-    if (verified) {
+    if (verified && appAttestKeyId) {
         // The server echoes the key back as `aak` when it's registered to this install.
-        NSString *appAttestKeyId = [self appAttestKeyId];
-        if (appAttestKeyId) {
-            headers[@"X-Radar-App-Attest-Key-Id"] = appAttestKeyId;
-        }
+        headers[@"X-Radar-App-Attest-Key-Id"] = appAttestKeyId;
     }
 
     [self.apiHelper requestWithMethod:@"GET"
