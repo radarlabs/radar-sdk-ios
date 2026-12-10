@@ -84,7 +84,7 @@ class RadarE2EPermissionUITestCase: XCTestCase {
     }
 
     /// Describes what the host's result label shows now, for a failure message. It reads the label once, so call it only after a wait has failed.
-    /// It names no user ID, key or URL: only the label text, the result's state, each track's source, status and distance from the fixture, and the SDK's location outcomes.
+    /// It names no user ID, key or URL: only the label text, the result's state, the host's permission steps, each track's source, status and distance from the fixture, and the SDK's location outcomes.
     func describeLatestResult(of host: XCUIApplication) -> String {
         let label = host.staticTexts["radar-e2e-result"]
         guard label.exists else { return "The host showed no result label." }
@@ -97,7 +97,7 @@ class RadarE2EPermissionUITestCase: XCTestCase {
         return """
             The host's label read "\(label.label)": status \(result.status); failures \(text(result.failures)); locationAuthorization \(text(result.locationAuthorization)); \
             isTracking \(text(result.isTracking)); elapsed \(text(result.elapsed)) s; useSwiftLocationManager \(text(result.useSwiftLocationManager)); \
-            tracks \(tracks); locationEvents \(text(result.locationEvents)).
+            tracks \(tracks); locationEvents \(text(result.locationEvents)); permissionSteps \(text(result.permissionSteps)).
             """
     }
 
@@ -119,14 +119,14 @@ class RadarE2EPermissionUITestCase: XCTestCase {
         host.launch()
     }
 
-    /// Waits for the result of the host's `trackOnce` run. Call it after `launch` or `relaunch` returns, so it can't read an earlier run's result.
+    /// Waits for the result of the host's `trackOnce` run, skipping the waiting result the host publishes before it starts. Call it after `launch` or `relaunch` returns, so it can't read an earlier run's result.
     func trackOnceResult(of host: XCUIApplication) throws -> RadarE2EResult {
-        let reported = try result(of: host, within: Self.resultTimeout) { _ in true }
+        let reported = try result(of: host, within: Self.resultTimeout) { !$0.isWaiting }
         return try XCTUnwrap(reported, "The host did not report a result. \(describeScreen(of: host))")
     }
 
     /// Polls the host's result until `condition` holds, and returns the snapshot that first met it. Returns nil when `timeout` passes first.
-    /// A scenario that finishes publishes one result, so the first one decoded is the final one. A tracking scenario publishes about once a second.
+    /// A scenario that finishes publishes one final result, after a waiting result while it waits for a permission answer. A tracking scenario publishes about once a second.
     /// Throws when the host publishes a failure before the condition holds, because it can then never hold.
     /// Wait for something that happens, never for something that doesn't: a host that stopped publishing would pass that wait.
     func result(
