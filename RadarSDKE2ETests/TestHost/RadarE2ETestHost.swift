@@ -33,6 +33,7 @@ private final class TestHostSceneDelegate: UIResponder, UIWindowSceneDelegate, C
     private var requestedAlways = false
     private var runStarted = false
     private var permissionFlow = RadarE2EPermissionFlow()
+    private var reaskTask: Task<Void, Never>?
     private let launchedAt = ProcessInfo.processInfo.systemUptime
     private lazy var locationManager = CLLocationManager()
 
@@ -123,8 +124,8 @@ private final class TestHostSceneDelegate: UIResponder, UIWindowSceneDelegate, C
             start(requestedRun)
         case (_, .notDetermined):
             guard isSceneActive else { return }
-            locationManager.requestWhenInUseAuthorization()
-            record("requested whenInUse")
+            requestWhenInUse()
+            reaskWhileNotDetermined()
         case (.always, .authorizedWhenInUse) where !requestedAlways:
             guard isSceneActive else { return }
             requestedAlways = true
@@ -136,6 +137,29 @@ private final class TestHostSceneDelegate: UIResponder, UIWindowSceneDelegate, C
             return
         default:
             start(requestedRun)
+        }
+    }
+
+    private func requestWhenInUse(again: Bool = false) {
+        locationManager.requestWhenInUseAuthorization()
+        record(again ? "requested whenInUse again" : "requested whenInUse")
+    }
+
+    /// Asks again every few seconds while the status stays `.notDetermined`, in case iOS dropped a request. It ends when the status changes or the run starts.
+    private func reaskWhileNotDetermined() {
+        guard reaskTask == nil else { return }
+        reaskTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: UInt64(RadarE2EPermissionFlow.reaskIntervalSeconds) * NSEC_PER_SEC)
+                guard let self, !Task.isCancelled else { return }
+                switch RadarE2EPermissionFlow.reask(
+                    status: self.locationManager.authorizationStatus, sceneActive: self.isSceneActive, runStarted: self.runStarted)
+                {
+                case .ask: self.requestWhenInUse(again: true)
+                case .wait: continue
+                case .stop: return
+                }
+            }
         }
     }
 
@@ -155,6 +179,7 @@ private final class TestHostSceneDelegate: UIResponder, UIWindowSceneDelegate, C
 
     private func start(_ run: RequestedRun) {
         runStarted = true
+        reaskTask?.cancel()
         Task { @MainActor in
             do {
                 let sdk = try await RadarE2ESDK(configuration: RadarE2EConfiguration(), resume: run.scenario == .resumeTracking)
