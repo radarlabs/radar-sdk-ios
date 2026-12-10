@@ -7,10 +7,15 @@
 - `RadarInitializeOptions.trackVerifiedAutoFailover` is removed. Failover is now always on for every request. Remove the option from your code. Swift and Objective-C code that sets it no longer compiles.
 - Options saved by an older SDK version, and dictionaries from wrapper SDKs that still send the `trackVerifiedAutoFailover` key, still work. The SDK ignores the key.
 - Before 3.45.0, failover was off by default. If you upgrade from 3.44.x or earlier, or if you set the option to `false`, `trackVerified()` can now send requests to the secondary verified host, `api-verified.radar.com`. If your app limits which hosts it can reach or pins certificates, allow this host.
+- `RadarStatus` has a new last case, `.errorUnsupportedSDKVersion` (raw value 15), returned when the SDK version does not support the project's response format. Swift `switch` statements over `RadarStatus` with no `default` or `@unknown default` no longer compile. Add the case or a default.
 
 ### Verified tracking
 
 - `Radar.startTrackingVerified()` supports JWS and JWE responses only. Receiving an ID response while verified tracking is active stops tracking and reports `.errorBadRequest` through `RadarDelegate.didFail(status:)`, without delivering the token. This also applies to an explicit `Radar.trackVerified()` call made while verified tracking is active; its completion handler receives `.errorBadRequest` and a `nil` token. Standalone `Radar.trackVerified()` calls with verified tracking stopped, and `Radar.revealRisk()` calls, continue to support ID responses.
+
+### Behavior changes
+
+- `RadarInitializeOptions.networkTimeoutInterval` now applies to every request. Before 4.1.0, some requests ignored it and used a fixed 10 second timeout. If you set a short timeout, check that slower requests still complete.
 
 ## 3.46.x to 4.0.0
 
@@ -36,11 +41,26 @@
 
 Existing legacy full responses and ordinary `trackOnce` / `startTracking` responses remain supported.
 
+## 3.45.x to 3.46.0
+
+- `RadarRegion` is now declared in Swift and is `final`. It can no longer be created with a plain `init` or subclassed. Code that creates `RadarRegion()`, for example in tests or mocks, no longer compiles.
+- `RadarUser`, `RadarAddress`, and `RadarUserLocationInsights` are now declared in Swift and are `final`. They keep a public `init()`, but subclasses no longer compile. Objective-C files that import a single header, such as `#import <RadarSDK/RadarUser.h>`, and then use these classes' members must import the whole SDK instead.
+
+## 3.44.x to 3.45.0
+
+- `RadarContext` and `RadarVerifiedLocationToken` are now declared in Swift and are `final`. They can no longer be created with a plain `init` or subclassed. Code that creates them directly, for example in tests or mocks, no longer compiles. Wrap them in your own type if you need test doubles.
+
 ## 3.43.x to 3.44.0
 
-- Verified tracking and reveal-risk requests now encrypt the complete request body. Apps using these features must update `RadarSDKFraud` alongside `RadarSDK` to a compatible version that supports encrypted requests. Regular tracking does not require the Fraud SDK.
+- Verified tracking and reveal-risk requests now encrypt the complete request body. Apps using these features must update `RadarSDKFraud` to 1.6.0 or later alongside `RadarSDK`. Regular tracking does not require the Fraud SDK.
 - A missing or incompatible Fraud SDK returns `RadarStatusErrorPlugin` (`.errorPlugin` in Swift), with additional diagnostic logging.
 - If payload preparation or encryption fails, the request stops without sending a plaintext fallback.
+- You can choose to require encrypted verified requests for your project. Once you do, verified requests from SDK versions before 3.44.0, or without Fraud SDK 1.6.0 or later, fail with `.errorBadRequest` and the message "Encrypted request body is required." Before you turn this on, make sure every app version still in use that calls verified methods is on 3.44.0 or later with a compatible Fraud SDK.
+
+## 3.42.x to 3.43.1
+
+- `RadarRouteMatrix` (3.43.0) and `RadarRoutes` (3.43.1) are now declared in Swift and are `final`. They can no longer be created with a plain `init` or subclassed.
+- `RadarRouteMatrix.routeBetween(originIndex:destinationIndex:)` now takes `Int` instead of `UInt`. Callers passing `UInt` values no longer compile.
 
 ## 3.41.0 to 3.42.0
 
@@ -54,6 +74,28 @@ These models are now declared in Swift: `RadarChain`, `RadarCoordinate`, `RadarC
 ## 3.40.x to 3.41.x
 
 - The minimum supported iOS version is now 15.0. Raise your app's deployment target to iOS 15 or later before upgrading. Apps that must support iOS 13 or 14 should remain on an earlier SDK release.
+
+## 3.38.x to 3.39.0
+
+- `RadarEventType` has eight new cases for home, work, traveling, and commuting events. Swift `switch` statements over `RadarEventType` with no `default` or `@unknown default` no longer compile.
+
+## 3.37.x to 3.38.0
+
+- `RadarLocationSource` has a new case, `.indoors`, inserted before `.unknown`. The raw value of `.unknown` changes from 10 to 11. Swift `switch` statements with no `default` no longer compile. Raw values you stored, sent to a server, or compared as integers now mean something different. Migrate stored values, and compare cases instead of raw numbers.
+
+## 3.32.x to 3.33.0
+
+- `RadarLogger` is no longer public. Code that calls `RadarLogger.setDelegate(_:)` or uses the class no longer compiles. Use `RadarDelegate.didLog(message:)` to receive SDK logs.
+- The minimum supported iOS version is now 13.0.
+
+## 3.25.x to 3.26.0
+
+- Verified tracking now requires a new plugin, `RadarSDKFraud`. Without it, `Radar.trackVerified()` and verified tracking fail with `.errorPlugin`. Add the plugin to every app that uses verified methods. See the [fraud documentation](https://docs.radar.com/geofencing/fraud#ios).
+- `RadarStatus` has a new case, `.errorPlugin`, inserted before `.errorRateLimit`. The raw values of `.errorRateLimit` (11 to 12), `.errorServer` (12 to 13), and `.errorUnknown` (13 to 14) change. Swift `switch` statements with no `default` no longer compile. Raw values you stored, sent to a server, or compared as integers now mean something different.
+
+## 3.24.x to 3.25.0
+
+- `RadarInAppMessage` no longer exposes its properties to Swift. Cast to `RadarInAppMessage_Swift` to read them.
 
 ## 3.20.x to 3.21.x
 - The `Radar.searchPlaces()` method now expects an additional parameter `countryCodes` to filter results by country. See [documentation](https://radar.com/documentation/sdk/ios#search).
