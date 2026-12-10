@@ -7,9 +7,8 @@ final class RadarE2EScenarioTests: XCTestCase {
     /// How far from the search radius a geofence's edge must be, so the server's S2 cells clipping the circle can't flip it.
     private static let nearbySearchMargin: CLLocationDistance = 100
 
-    private static func region(_ identifier: String, at location: CLLocation?) -> RadarE2EResult.Region {
-        RadarE2EResult.Region(
-            identifier: identifier, latitude: location?.coordinate.latitude, longitude: location?.coordinate.longitude, radius: location == nil ? nil : 100)
+    private static func region(_ identifier: String, at location: CLLocation?, radius: Double? = 100) -> RadarE2EResult.Region {
+        RadarE2EResult.Region(identifier: identifier, latitude: location?.coordinate.latitude, longitude: location?.coordinate.longitude, radius: radius)
     }
 
     private static func track(source: String, userUpdatedAtMs: Int?) -> RadarE2EResult.Track {
@@ -119,6 +118,16 @@ final class RadarE2EScenarioTests: XCTestCase {
     func testSpecIsNotMonitoredByRegionWithoutCentre() {
         let spec = RadarE2EConfiguration.entryExit
         XCTAssertFalse(spec.isMonitored(in: [Self.region("radar_geofence_abc123", at: nil)]))
+    }
+
+    func testSpecIsNotMonitoredByRegionAtItsCentreWithAnotherRadius() {
+        let spec = RadarE2EConfiguration.entryExit
+        XCTAssertFalse(spec.isMonitored(in: [Self.region("radar_geofence_abc123", at: spec.center, radius: 150)]))
+    }
+
+    func testSpecIsNotMonitoredByRegionAtItsCentreWithoutRadius() {
+        let spec = RadarE2EConfiguration.entryExit
+        XCTAssertFalse(spec.isMonitored(in: [Self.region("radar_geofence_abc123", at: spec.center, radius: nil)]))
     }
 
     func testNearbySyncStopsSyncExactlyTheGeofencesWithinOneKilometreOfTheirEdges() {

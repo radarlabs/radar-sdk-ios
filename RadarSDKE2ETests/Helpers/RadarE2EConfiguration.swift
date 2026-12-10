@@ -26,14 +26,14 @@ struct RadarE2EGeofenceSpec {
 }
 
 extension RadarE2EGeofenceSpec {
-    /// The most a server centre may differ from the spec's. The SDK registers the server's centre.
+    /// The most a server centre may differ from the spec's. The SDK registers the server's centre, and `isMonitored(in:)` lets a region's radius differ by as much.
     static let centerTolerance: CLLocationDistance = 1
 
-    /// Whether `regions` hold the SDK's synced region for this geofence: a `radar_geofence_` region centred within `centerTolerance` of it.
+    /// Whether `regions` hold the SDK's synced region for this geofence: a `radar_geofence_` region centred within `centerTolerance` of it, with its radius.
     func isMonitored(in regions: [RadarE2EResult.Region]) -> Bool {
         regions.contains { region in
-            guard region.identifier.hasPrefix("radar_geofence_"), let latitude = region.latitude, let longitude = region.longitude else { return false }
-            return CLLocation(latitude: latitude, longitude: longitude).distance(from: center) <= Self.centerTolerance
+            guard region.identifier.hasPrefix("radar_geofence_"), let latitude = region.latitude, let longitude = region.longitude, let regionRadius = region.radius else { return false }
+            return CLLocation(latitude: latitude, longitude: longitude).distance(from: center) <= Self.centerTolerance && abs(regionRadius - radius) <= Self.centerTolerance
         }
     }
 }
