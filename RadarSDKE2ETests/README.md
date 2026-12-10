@@ -102,6 +102,8 @@ You need:
 
 `RadarMovementUITests` moves the device along a route with `XCUIDevice.shared.location` while the host tracks, and checks the geofence events the server answers. It runs only on the simulator and only against staging: its fixtures exist only on the staging test project, and it reads them with the secret key. Anywhere else it skips. On staging, a base URL that isn't HTTPS, or a missing or malformed `RADAR_E2E_SECRET_KEY`, fails it: the key goes in a request header, so it never goes out in cleartext.
 
+When a journey ends, `launchJourney` puts the device back at the fixture, but no sooner than 35 s after its last move. locationd ignores a significant-location change within about 30 s of its last one, and responsive tracking starts from that last one. A return any sooner leaves it at a far stop, and a later responsive test then tracks from there, such as `testStartTrackingResponsiveWithAlwaysSetsBubbleGeofence` setting its bubble 500 m from the fixture. This adds up to about 35 s to each journey.
+
 `testForegroundRouteEntersAndExitsEachGeofenceOnce` tracks with `continuous`, `.whenInUse` and the usual `custom` or `preset` intervals. Before it moves the device, it runs the fixture precheck below. Then it waits for the first track and checks that the Swift location manager runs.
 
 The geofences are more than 1.2 km from the fixture, so the test doesn't walk to them. For each edge it jumps the device to 50 m before the edge, then walks it across to 50 m past the edge, at 20 m/s in steps of at most 50 m. Every crossing heads south, on the fixture's longitude:
