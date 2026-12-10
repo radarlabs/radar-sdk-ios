@@ -143,11 +143,11 @@ final class TrackVerifiedCall: @unchecked Sendable {
             host.getLocation(
                 desiredAccuracy: desiredAccuracy,
                 completionHandler: trace.tracingLocationHandler { status, location, _ in
-                    continuation.resume(returning: UncheckedSendable(value: (status, location)))
+                    continuation.resume(returning: (status, location))
                 }
             )
         }
-        let (status, location) = result.value
+        let (status, location) = result
 
         // A precise check never falls back to IP, so a success without a location is a location error.
         if status == .success && location == nil {
@@ -198,8 +198,8 @@ final class TrackVerifiedCall: @unchecked Sendable {
     /// them. Returns nil when ranging fails.
     private func collectBeacons(near location: CLLocation) async -> [RadarBeacon]? {
         let continuousBeacons = await MainActor.run {
-            UncheckedSendable(value: RadarContinuousBeaconManager.shared.beacons(near: location))
-        }.value
+            RadarContinuousBeaconManager.shared.beacons(near: location)
+        }
 
         guard let continuousBeacons else {
             trace.setBeaconSource("search")
@@ -216,16 +216,16 @@ final class TrackVerifiedCall: @unchecked Sendable {
     private func rangeBeacons(near location: CLLocation) async -> [RadarBeacon]? {
         let search = await withCheckedContinuation { continuation in
             host.searchBeacons(near: location, traceSpan: trace) { status, beacons, beaconUUIDs in
-                continuation.resume(returning: UncheckedSendable(value: (status, beacons, beaconUUIDs)))
+                continuation.resume(returning: (status, beacons, beaconUUIDs))
             }
         }
-        let (status, beacons, beaconUUIDs) = search.value
+        let (status, beacons, beaconUUIDs) = search
 
         // Continuous ranging couldn't serve this request, so it ranges this search's beacons from now on rather than
         // searching again itself.
         await MainActor.run {
             RadarContinuousBeaconManager.shared.handleSearch(
-                from: location, status: status, beaconUUIDs: search.value.2, beacons: search.value.1)
+                from: location, status: status, beaconUUIDs: beaconUUIDs, beacons: beacons)
         }
 
         if let beaconUUIDs, !beaconUUIDs.isEmpty {
@@ -234,7 +234,7 @@ final class TrackVerifiedCall: @unchecked Sendable {
             }
         } else if let beacons, !beacons.isEmpty {
             return await rangeOnce(mode: "beacons") { manager, handler in
-                manager.rangeBeacons(search.value.1 ?? [], completionHandler: handler)
+                manager.rangeBeacons(beacons, completionHandler: handler)
             }
         }
         return []
@@ -246,16 +246,15 @@ final class TrackVerifiedCall: @unchecked Sendable {
         start: @escaping @MainActor @Sendable (RadarOneShotBeaconManager, @escaping RadarBeaconCompletionHandler) -> Void
     ) async -> [RadarBeacon]? {
         let ranged = await withCheckedContinuation { continuation in
-            let handler = UncheckedSendable(
-                value: trace.tracingBeaconHandler(
+            let handler = trace.tracingBeaconHandler(
                     { status, beacons in
-                        continuation.resume(returning: UncheckedSendable(value: (status, beacons)))
-                    }, mode: mode))
+                        continuation.resume(returning: (status, beacons))
+                    }, mode: mode)
             Task { @MainActor in
-                start(RadarOneShotBeaconManager.shared, handler.value)
+                start(RadarOneShotBeaconManager.shared, handler)
             }
         }
-        let (status, beacons) = ranged.value
+        let (status, beacons) = ranged
         return status == .success ? beacons : nil
     }
 
