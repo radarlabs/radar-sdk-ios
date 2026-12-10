@@ -103,12 +103,12 @@ extension RadarMovementUITests {
 
     /// Calls `jump` every half tick of the host's clock for `seconds` after its `elapsed` read `start`, so the device never parks. Returns the last snapshot.
     private func keepMoving(_ host: XCUIApplication, form: RadarE2ETrackingForm, from start: Double, for seconds: TimeInterval, jump: () -> Void) throws -> RadarE2EResult {
-        var at = start
+        var windowStart = start
         var latest: RadarE2EResult?
         for _ in 0..<Int((seconds / (form.updateInterval / 2)).rounded(.up)) {
             jump()
-            let step = try laterResult(of: host, afterElapsed: at, seconds: form.updateInterval / 2)
-            at = try XCTUnwrap(step.elapsed)
+            let step = try laterResult(of: host, afterElapsed: windowStart, seconds: form.updateInterval / 2)
+            windowStart = try XCTUnwrap(step.elapsed)
             latest = step
         }
         return try XCTUnwrap(latest)
