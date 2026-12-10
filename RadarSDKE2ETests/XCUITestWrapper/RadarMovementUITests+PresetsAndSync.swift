@@ -40,6 +40,10 @@ extension RadarMovementUITests {
         for index in stops.indices {
             if index > 0 { Self.setDeviceLocation(stops[index].location) }
             snapshot = try waitForSyncedGeofences(host, form: form, stop: index, after: snapshot.respondedTracks.count)
+            for spec in RadarE2EConfiguration.movementGeofences {
+                let radii = spec.regionsWithWrongRadius(in: snapshot.regions ?? []).map { $0.radius.map { "\($0) m" } ?? "none" }
+                XCTAssertEqual(radii, [], "At stop \(index) the host monitors \(spec.externalId) with a radius of \(radii), not \(spec.radius) m.")
+            }
         }
 
         assertTracksSucceeded(snapshot)

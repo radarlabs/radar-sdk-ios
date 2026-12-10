@@ -132,14 +132,37 @@ final class RadarE2EScenarioTests: XCTestCase {
         XCTAssertFalse(spec.isMonitored(in: [Self.region("radar_geofence_abc123", at: nil)]))
     }
 
-    func testSpecIsNotMonitoredByRegionAtItsCentreWithAnotherRadius() {
+    func testSpecIsMonitoredByRegionAtItsCentreWithAnotherRadius() {
         let spec = RadarE2EConfiguration.entryExit
-        XCTAssertFalse(spec.isMonitored(in: [Self.region("radar_geofence_abc123", at: spec.center, radius: 150)]))
+        XCTAssertTrue(spec.isMonitored(in: [Self.region("radar_geofence_abc123", at: spec.center, radius: 150)]))
     }
 
-    func testSpecIsNotMonitoredByRegionAtItsCentreWithoutRadius() {
+    func testSpecIsMonitoredByRegionAtItsCentreWithoutRadius() {
         let spec = RadarE2EConfiguration.entryExit
-        XCTAssertFalse(spec.isMonitored(in: [Self.region("radar_geofence_abc123", at: spec.center, radius: nil)]))
+        XCTAssertTrue(spec.isMonitored(in: [Self.region("radar_geofence_abc123", at: spec.center, radius: nil)]))
+    }
+
+    func testSpecReportsRegionAtItsCentreWithAnotherRadius() {
+        let spec = RadarE2EConfiguration.entryExit
+        let regions = [Self.region("radar_geofence_abc123", at: spec.center, radius: 150)]
+        XCTAssertEqual(spec.regionsWithWrongRadius(in: regions).map(\.identifier), ["radar_geofence_abc123"])
+    }
+
+    func testSpecReportsRegionAtItsCentreWithoutRadius() {
+        let spec = RadarE2EConfiguration.entryExit
+        let regions = [Self.region("radar_geofence_abc123", at: spec.center, radius: nil)]
+        XCTAssertEqual(spec.regionsWithWrongRadius(in: regions).map(\.identifier), ["radar_geofence_abc123"])
+    }
+
+    func testSpecReportsNoRegionAtItsCentreWithItsRadius() {
+        let spec = RadarE2EConfiguration.entryExit
+        XCTAssertEqual(spec.regionsWithWrongRadius(in: [Self.region("radar_geofence_abc123", at: spec.center, radius: 100)]).map(\.identifier), [])
+    }
+
+    func testSpecReportsNoRegionCentredElsewhere() {
+        let spec = RadarE2EConfiguration.entryExit
+        let regions = [Self.region("radar_geofence_abc123", at: spec.center.south(by: 500), radius: 150)]
+        XCTAssertEqual(spec.regionsWithWrongRadius(in: regions).map(\.identifier), [])
     }
 
     func testNearbySyncStopsSyncExactlyTheGeofencesWithinOneKilometreOfTheirEdges() {

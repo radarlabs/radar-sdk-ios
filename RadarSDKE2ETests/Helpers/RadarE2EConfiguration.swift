@@ -26,14 +26,23 @@ struct RadarE2EGeofenceSpec {
 }
 
 extension RadarE2EGeofenceSpec {
-    /// The most a server centre may differ from the spec's. The SDK registers the server's centre, and `isMonitored(in:)` lets a region's radius differ by as much.
+    /// The most a server centre may differ from the spec's. The SDK registers the server's centre, and `regionsWithWrongRadius(in:)` lets a region's radius differ by as much.
     static let centerTolerance: CLLocationDistance = 1
 
-    /// Whether `regions` hold the SDK's synced region for this geofence: a `radar_geofence_` region centred within `centerTolerance` of it, with its radius.
+    /// Whether `regions` hold the SDK's synced region for this geofence: a `radar_geofence_` region centred within `centerTolerance` of it, whatever its radius.
     func isMonitored(in regions: [RadarE2EResult.Region]) -> Bool {
-        regions.contains { region in
-            guard region.identifier.hasPrefix("radar_geofence_"), let latitude = region.latitude, let longitude = region.longitude, let regionRadius = region.radius else { return false }
-            return CLLocation(latitude: latitude, longitude: longitude).distance(from: center) <= Self.centerTolerance && abs(regionRadius - radius) <= Self.centerTolerance
+        !syncedRegions(in: regions).isEmpty
+    }
+
+    /// The synced regions centred on this geofence whose radius is missing or differs from its radius by more than `centerTolerance`.
+    func regionsWithWrongRadius(in regions: [RadarE2EResult.Region]) -> [RadarE2EResult.Region] {
+        syncedRegions(in: regions).filter { region in region.radius.map { abs($0 - radius) > Self.centerTolerance } ?? true }
+    }
+
+    private func syncedRegions(in regions: [RadarE2EResult.Region]) -> [RadarE2EResult.Region] {
+        regions.filter { region in
+            guard region.identifier.hasPrefix("radar_geofence_"), let latitude = region.latitude, let longitude = region.longitude else { return false }
+            return CLLocation(latitude: latitude, longitude: longitude).distance(from: center) <= Self.centerTolerance
         }
     }
 }
