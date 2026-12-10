@@ -79,6 +79,43 @@ final class RadarVerifiedHostOverrideTests: XCTestCase {
         XCTAssertTrue(url.hasPrefix(RadarSettings.DefaultHost), "expected standard host for non-verified, got \(url)")
     }
 
+    // Gets the verified config the way trackVerified does: the verification manager passes the fraud SDK's stored key.
+    private func getVerifiedConfig(appAttestKeyId: String?) throws {
+        let manager = try XCTUnwrap(ObjCVerificationManager.makeFresh())
+        let host = try XCTUnwrap(manager.instance as? RadarVerificationManagerSwiftHost)
+        let exp = expectation(description: "getConfig completes")
+        host.getVerifiedConfig(
+            useSecondaryVerifiedHost: false,
+            appAttestKeyId: appAttestKeyId,
+            traceSpan: RadarTraceSpan.start("test")
+        ) { _, _ in
+            exp.fulfill()
+        }
+        wait(for: [exp], timeout: 1)
+    }
+
+    func test_getConfig_verified_sendsStoredAppAttestKeyId() throws {
+        try getVerifiedConfig(appAttestKeyId: "stored+key/id=")
+
+        XCTAssertEqual(apiHelperMock.lastHeaders?["X-Radar-App-Attest-Key-Id"] as? String, "stored+key/id=")
+    }
+
+    func test_getConfig_verified_withoutStoredKey_omitsAppAttestKeyId() throws {
+        try getVerifiedConfig(appAttestKeyId: nil)
+
+        XCTAssertNil(apiHelperMock.lastHeaders?["X-Radar-App-Attest-Key-Id"])
+    }
+
+    func test_getConfig_nonVerified_omitsAppAttestKeyId() {
+        let exp = expectation(description: "getConfig completes")
+        RadarAPIClient.sharedInstance().getConfigForUsage("verify", verified: false) { _, _ in
+            exp.fulfill()
+        }
+        wait(for: [exp], timeout: 1)
+
+        XCTAssertNil(apiHelperMock.lastHeaders?["X-Radar-App-Attest-Key-Id"])
+    }
+
     // MARK: - trackWithLocation
 
     func test_track_verified_withOverride_usesSecondaryHost() {
