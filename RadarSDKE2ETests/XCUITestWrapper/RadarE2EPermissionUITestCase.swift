@@ -60,7 +60,7 @@ class RadarE2EPermissionUITestCase: XCTestCase {
 
     /// Resets the host's location permission, launches it with `environment` added to the variables it reads, and answers each prompt in order.
     /// A key in `environment` never replaces the scenario, permission request, base URL or key.
-    /// The host is terminated when the test ends.
+    /// When the test ends, the host loses its location permission and is terminated.
     func launch(
         _ scenario: RadarE2EScenario, request: RadarE2EPermissionRequest, answers: [PromptAnswer], environment: [String: String] = [:]
     ) throws -> XCUIApplication {
@@ -79,7 +79,11 @@ class RadarE2EPermissionUITestCase: XCTestCase {
             "RADAR_E2E_PUBLISHABLE_KEY": try XCTUnwrap(processEnvironment["RADAR_E2E_PUBLISHABLE_KEY"], "Set RADAR_E2E_PUBLISHABLE_KEY."),
         ].merging(environment) { current, _ in current }
         host.launch()
-        addTeardownBlock { @MainActor in host.terminate() }
+        // Revoke location first: a region event after the test, such as a later teardown moving the device, would relaunch the host in the background, and the next test's launch would attach to that process.
+        addTeardownBlock { @MainActor in
+            host.resetAuthorizationStatus(for: .location)
+            host.terminate()
+        }
 
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         for answer in answers {
