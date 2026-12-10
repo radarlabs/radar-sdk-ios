@@ -163,7 +163,7 @@ final class TrackVerifiedCall: @unchecked Sendable {
         useSecondaryVerifiedHost: Bool
     ) async -> (RadarStatus, RadarVerifiedLocationToken?) {
         let requestPreparerFactory = host.requestPreparerFactory
-        guard NSClassFromString("RadarSDKFraud") != nil || requestPreparerFactory != nil else {
+        guard RadarSDKFraud.shared != nil || requestPreparerFactory != nil else {
             RadarLogger.shared.error("A compatible Radar Fraud SDK is required for verified requests.")
             return (.errorPlugin, nil)
         }
