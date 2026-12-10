@@ -171,7 +171,7 @@
 		A3227000000000000000003F /* RadarE2ETrackLogTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3227000000000000000003C /* RadarE2ETrackLogTests.swift */; };
 		A32270000000000000000040 /* RadarE2EConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = A32270000000000000000002 /* RadarE2EConfiguration.swift */; };
 		A32270000000000000000041 /* RadarTrackingPermissionUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A32270000000000000000042 /* RadarTrackingPermissionUITests.swift */; };
-		A7C3E1F02F0B4D5600C1A002 /* RadarTrackVerified.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C3E1F02F0B4D5600C1A001 /* RadarTrackVerified.swift */; };
+		A7C3E1F02F0B4D5600C1A002 /* RadarVerificationManager+TrackVerified.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C3E1F02F0B4D5600C1A001 /* RadarVerificationManager+TrackVerified.swift */; };
 		A7C3E1F02F0B4D5600C1A004 /* RadarStepUpLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C3E1F02F0B4D5600C1A003 /* RadarStepUpLink.swift */; };
 		AA00000000000000000000A1 /* RadarMetaTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA00000000000000000000A2 /* RadarMetaTests.swift */; };
 		AA00000000000000000000B1 /* RadarMeta.h in Headers */ = {isa = PBXBuildFile; fileRef = AA00000000000000000000B2 /* RadarMeta.h */; };
@@ -579,7 +579,7 @@
 		A45B6D85514BBDD518E612E8 /* RadarTraceManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarTraceManagerTests.swift; sourceTree = "<group>"; };
 		A4A068A830080CB384AA3296 /* RadarTraceStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarTraceStore.swift; sourceTree = "<group>"; };
 		A5581E00B188D4463CC40D1B /* RadarTraceManager+Sampling.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RadarTraceManager+Sampling.swift"; sourceTree = "<group>"; };
-		A7C3E1F02F0B4D5600C1A001 /* RadarTrackVerified.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarTrackVerified.swift; sourceTree = "<group>"; };
+		A7C3E1F02F0B4D5600C1A001 /* RadarVerificationManager+TrackVerified.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RadarVerificationManager+TrackVerified.swift"; sourceTree = "<group>"; };
 		A7C3E1F02F0B4D5600C1A003 /* RadarStepUpLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarStepUpLink.swift; sourceTree = "<group>"; };
 		AA00000000000000000000A2 /* RadarMetaTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarMetaTests.swift; sourceTree = "<group>"; };
 		AA00000000000000000000B2 /* RadarMeta.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RadarMeta.h; sourceTree = "<group>"; };
@@ -1162,7 +1162,7 @@
 				82F7FAEC2A65FE030055AA4B /* RadarVerificationManager.h */,
 				82F7FAED2A65FE030055AA4B /* RadarVerificationManager.m */,
 				F66D643A3050A24D00B95B82 /* RadarVerificationManager.swift */,
-				A7C3E1F02F0B4D5600C1A001 /* RadarTrackVerified.swift */,
+				A7C3E1F02F0B4D5600C1A001 /* RadarVerificationManager+TrackVerified.swift */,
 				A7C3E1F02F0B4D5600C1A003 /* RadarStepUpLink.swift */,
 				53CCD781275E576B00F79CC8 /* Util */,
 			);
@@ -1749,7 +1749,7 @@
 				F686B7372E4D2AFC00D3D614 /* RadarAPIHelper.swift in Sources */,
 				CA5E9A0130B1000000000024 /* RadarContext.swift in Sources */,
 				F66D643B3050A24D00B95B82 /* RadarVerificationManager.swift in Sources */,
-				A7C3E1F02F0B4D5600C1A002 /* RadarTrackVerified.swift in Sources */,
+				A7C3E1F02F0B4D5600C1A002 /* RadarVerificationManager+TrackVerified.swift in Sources */,
 				A7C3E1F02F0B4D5600C1A004 /* RadarStepUpLink.swift in Sources */,
 				BAE805713042420F000DA607 /* RadarTrip.swift in Sources */,
 				F64FF0D52E4D2B4700DF3926 /* RadarInAppMessageDelegate.m in Sources */,
