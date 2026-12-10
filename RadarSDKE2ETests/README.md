@@ -138,6 +138,8 @@ The movement tests expect four geofences on the staging test project. Make them 
 
 Each edge is more than 1.2 km from the fixture, so the 1,000 m nearby sync of the other tests never sees one. `overlap-a` and `overlap-b` overlap: their centres are 150 m apart. `dwell-stop`, with a dwell threshold and stop detection, is for `testForegroundStopInsideDwellStopGeofenceStopsAndDwellsOnce`.
 
+That test also needs **Dwelled in geofence** ticked under the project's geofence event types in the dashboard settings. The server drops every event type the project hasn't selected, and a project that never saved its selection gets only entry and exit, so without it no `user.dwelled_in_geofence` ever arrives.
+
 Before it moves the device, the movement precheck reads each geofence its journey uses and fails with `Staging fixtures missing:` when one is gone or edited. It fails a geofence that is disabled, and compares `dwellThreshold`, `stopDetection`, the radius, and the centre, which may differ by 1 m. A geofence that omits `enabled` counts as enabled.
 
 ## Run RadarSDKE2EPermissionUITests
