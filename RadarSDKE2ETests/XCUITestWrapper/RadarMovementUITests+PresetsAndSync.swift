@@ -69,7 +69,8 @@ extension RadarMovementUITests {
         let quiet = try laterResult(of: host, after: responsive, seconds: form.switchQuietWindow)
         let timerTracks = quiet.trackRequestCount - responsiveAck.trackRequestCount
         XCTAssertLessThanOrEqual(
-            timerTracks, 1, "\(timerTracks) tracks were sent in the \(form.switchQuietWindow) s after the switch to responsive, so the continuous timer kept running. \(describeLatestResult(of: host))")
+            timerTracks, 1, "\(timerTracks) tracks were sent in the \(form.switchQuietWindow) s after the switch to responsive, so the continuous timer kept running. \(describeLatestResult(of: host))"
+        )
         XCTAssertEqual(quiet.isTracking, true)
 
         let (continuous, continuousAck) = try send(.setPreset(.continuous), to: host, after: quiet)
