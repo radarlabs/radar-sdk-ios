@@ -89,11 +89,12 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
     private nonisolated static let secretKeyPrefix = "prj_test_sk_"
     /// locationd ignores a significant-location change within about 30 s of its last one (seen in simulator logs), and responsive tracking starts from that last one.
     private nonisolated static let significantChangeInterval: TimeInterval = 35
-    /// When `setDeviceLocation` last moved the device.
-    private static var movedAt = Date.distantPast
+    /// The `systemUptime` at which `setDeviceLocation` last moved the device in this test. Nil until it does.
+    private static var movedAt: TimeInterval?
 
     override func setUpWithError() throws {
         try super.setUpWithError()
+        Self.movedAt = nil
         if #unavailable(iOS 16.4) {
             throw XCTSkip("The movement tests need XCUIDevice.shared.location, which needs iOS 16.4.")
         }
@@ -118,7 +119,7 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
     }
 
     static func setDeviceLocation(_ location: CLLocation) {
-        movedAt = Date()
+        movedAt = ProcessInfo.processInfo.systemUptime
         // setUpWithError already skips below iOS 16.4. This only satisfies the compiler.
         if #available(iOS 16.4, *) {
             XCUIDevice.shared.location = XCUILocation(location: location)
@@ -200,7 +201,7 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
     }
 
     /// Checks `fixtures`, then launches tracking behind the prompts `answers` answer for `request` (While Using by default) and waits for the first responded track, which must come from the Swift location manager.
-    /// Puts the device back at the fixture when the test ends, no sooner than `significantChangeInterval` after its last move, so the return counts as a significant change.
+    /// Puts the device back at the fixture when the test ends. If the test moved it, no sooner than `significantChangeInterval` after the last move, so the return counts as a significant change.
     /// Otherwise a later test's responsive tracking would start from a spot this journey left.
     func launchJourney(
         _ form: RadarE2ETrackingForm, fixtures: [RadarE2EGeofenceSpec], on server: RadarE2EServer,
@@ -208,9 +209,12 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
     ) throws -> (host: XCUIApplication, first: RadarE2EResult) {
         try checkFixtures(fixtures, on: server)
         addTeardownBlock { @MainActor in
-            // No signal shows locationd's significant-change state, so wait on the clock.
-            let returnAt = Self.movedAt.addingTimeInterval(Self.significantChangeInterval)
-            _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in Date() >= returnAt }, object: nil)], timeout: Self.significantChangeInterval)
+            if let movedAt = Self.movedAt {
+                // No signal shows locationd's significant-change state, so wait on the clock.
+                let returnAt = movedAt + Self.significantChangeInterval
+                let returnDue = NSPredicate { _, _ in ProcessInfo.processInfo.systemUptime >= returnAt }
+                _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: returnDue, object: nil)], timeout: Self.significantChangeInterval)
+            }
             Self.setDeviceLocation(RadarE2EConfiguration.location)
         }
 
