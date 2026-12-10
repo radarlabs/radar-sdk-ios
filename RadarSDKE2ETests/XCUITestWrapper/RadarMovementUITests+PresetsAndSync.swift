@@ -65,18 +65,18 @@ extension RadarMovementUITests {
         Self.setDeviceLocation(moved)
         let moving = try waitForTrack(host, after: first.respondedTracks.count, near: moved, stopped: false, within: form.trackAfterMoveTimeout)
         let (responsive, responsiveAck) = try send(.setPreset(.responsive), to: host, after: moving.snapshot)
+        XCTAssertEqual(responsive.isTracking, true)
         try XCTSkipIf(true, "FENCE-3337: switching to responsive while moving under While Using leaves the continuous timer running. Re-enable when it's fixed.")
 
-        XCTAssertEqual(responsive.isTracking, true)
-        let quiet = try laterResult(of: host, after: responsive, seconds: form.switchQuietWindow)
+        let quiet = try laterResult(of: host, afterElapsed: try XCTUnwrap(responsiveAck.elapsed, "The host's ack carried no elapsed time."), seconds: form.switchQuietWindow)
         let timerTracks = quiet.trackRequestCount - responsiveAck.trackRequestCount
         XCTAssertLessThanOrEqual(
             timerTracks, 1, "\(timerTracks) tracks were sent in the \(form.switchQuietWindow) s after the switch to responsive, so the continuous timer kept running. \(describeLatestResult(of: host))"
         )
         XCTAssertEqual(quiet.isTracking, true)
 
-        let (continuous, continuousAck) = try send(.setPreset(.continuous), to: host, after: quiet)
-        let soon = try laterResult(of: host, after: continuous, seconds: form.updateInterval / 2)
+        let (_, continuousAck) = try send(.setPreset(.continuous), to: host, after: quiet)
+        let soon = try laterResult(of: host, afterElapsed: try XCTUnwrap(continuousAck.elapsed, "The host's ack carried no elapsed time."), seconds: form.updateInterval / 2)
         XCTAssertEqual(soon.trackRequestCount, continuousAck.trackRequestCount, "The switch to continuous sent a track at once.")
         let timeout = form.trackAfterMoveTimeout + form.updateInterval
         let snapshot = try XCTUnwrap(

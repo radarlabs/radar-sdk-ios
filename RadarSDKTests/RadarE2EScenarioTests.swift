@@ -90,9 +90,15 @@ final class RadarE2EScenarioTests: XCTestCase {
     }
 
     func testResultCommandsSurviveTheJsonRoundTrip() throws {
-        let commands = [RadarE2EResult.CommandAck(command: .setPreset(.responsive), trackRequestCount: 3)]
+        let commands = [RadarE2EResult.CommandAck(command: .setPreset(.responsive), trackRequestCount: 3, elapsed: 12.5)]
         let decoded = try JSONDecoder().decode(RadarE2EResult.self, from: JSONEncoder().encode(Self.result(commands: commands)))
         XCTAssertEqual(decoded.commands, commands)
+        XCTAssertEqual(decoded.commands?.first?.elapsed, 12.5)
+    }
+
+    func testAckWithoutElapsedDecodesToNil() throws {
+        let json = Data(#"{"command":{"setPreset":{"_0":"responsive"}},"trackRequestCount":3}"#.utf8)
+        XCTAssertNil(try JSONDecoder().decode(RadarE2EResult.CommandAck.self, from: json).elapsed)
     }
 
     func testResultWithoutCommandsDecodesToNil() throws {

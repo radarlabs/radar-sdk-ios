@@ -217,6 +217,8 @@ struct RadarE2EResult: Codable {
         let command: RadarE2ECommand
         /// The track requests the SDK had logged when the command ran. Tracks at this index and later came after it.
         let trackRequestCount: Int
+        /// The host's `elapsed` when the command ran, so a test times a window from the command, not from the snapshot that first showed its ack. Nil in a result from before the host recorded it.
+        var elapsed: Double?
     }
 
     /// The ack of `command` when it is the one at position `count`, the number of acks the test had seen when it sent it.

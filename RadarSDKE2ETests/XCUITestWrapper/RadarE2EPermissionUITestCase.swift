@@ -222,7 +222,12 @@ class RadarE2EPermissionUITestCase: XCTestCase {
 
     /// Waits for a result the host published `seconds` after `result`, by the host's own clock. A host that stopped publishing fails this wait.
     func laterResult(of host: XCUIApplication, after earlier: RadarE2EResult, seconds: TimeInterval) throws -> RadarE2EResult {
-        let target = try XCTUnwrap(earlier.elapsed, "The host published no elapsed time.") + seconds
+        try laterResult(of: host, afterElapsed: XCTUnwrap(earlier.elapsed, "The host published no elapsed time."), seconds: seconds)
+    }
+
+    /// Waits for a result the host published `seconds` after its `elapsed` read `start`, such as a command ack's. A host that stopped publishing fails this wait.
+    func laterResult(of host: XCUIApplication, afterElapsed start: Double, seconds: TimeInterval) throws -> RadarE2EResult {
+        let target = start + seconds
         return try XCTUnwrap(
             try result(of: host, within: seconds + Self.snapshotTimeout) { ($0.elapsed ?? 0) >= target },
             "The host published no result \(seconds) s later within \(seconds + Self.snapshotTimeout) s. \(describeLatestResult(of: host))")
@@ -230,7 +235,7 @@ class RadarE2EPermissionUITestCase: XCTestCase {
 
     /// Opens `command`'s URL through the system, so the running host gets it, then waits for the host to ack it, and returns the snapshot that first showed the ack and the ack itself.
     /// `XCUIApplication.open` would terminate the host and launch it again with the URL.
-    /// `snapshot` is the latest result the test has seen: its acks are the ones before this command. A host that runs no command, or fails one, fails the wait.
+    /// `snapshot` is the latest result the test has seen: its acks are the ones before this command. A host that runs no command, or reports a failure with the ack, fails it.
     func send(
         _ command: RadarE2ECommand, to host: XCUIApplication, after snapshot: RadarE2EResult
     ) throws -> (snapshot: RadarE2EResult, ack: RadarE2EResult.CommandAck) {
@@ -240,6 +245,9 @@ class RadarE2EPermissionUITestCase: XCTestCase {
         let acked = try XCTUnwrap(
             try result(of: host, within: Self.commandAckTimeout) { $0.ack(of: command, after: count) != nil },
             "The host did not acknowledge \(command) within \(Self.commandAckTimeout) s. \(describeScreen(of: host))")
+        if let failure = acked.failure {
+            throw WaitError(errorDescription: "The host acknowledged \(command) but reported a failure: \(failure) \(describeScreen(of: host))")
+        }
         return (acked, try XCTUnwrap(acked.ack(of: command, after: count)))
     }
 
