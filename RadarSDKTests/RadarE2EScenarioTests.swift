@@ -2,6 +2,16 @@ import CoreLocation
 import XCTest
 
 final class RadarE2EScenarioTests: XCTestCase {
+    /// The server's nearby search radius, in metres: its dconfig `UPSERT_NEARBY_GEOFENCES_RADIUS`. It keeps the geofences whose geometry intersects that circle around the fix.
+    private static let nearbySearchRadius: CLLocationDistance = 1_000
+    /// How far from the search radius a geofence's edge must be, so the server's S2 cells clipping the circle can't flip it.
+    private static let nearbySearchMargin: CLLocationDistance = 100
+
+    private static func region(_ identifier: String, at location: CLLocation?) -> RadarE2EResult.Region {
+        RadarE2EResult.Region(
+            identifier: identifier, latitude: location?.coordinate.latitude, longitude: location?.coordinate.longitude, radius: location == nil ? nil : 100)
+    }
+
     private static func result(commands: [RadarE2EResult.CommandAck]?) -> RadarE2EResult {
         var result = RadarE2EResult.waiting
         result.commands = commands
@@ -79,5 +89,40 @@ final class RadarE2EScenarioTests: XCTestCase {
     func testResultWithoutCommandsDecodesToNil() throws {
         let json = Data(#"{"status":"SUCCESS","userIdMatches":true,"trackRequestCount":0}"#.utf8)
         XCTAssertNil(try JSONDecoder().decode(RadarE2EResult.self, from: json).commands)
+    }
+
+    func testSpecIsMonitoredBySyncedRegionAtItsCentre() {
+        let spec = RadarE2EConfiguration.entryExit
+        XCTAssertTrue(spec.isMonitored(in: [Self.region("radar_geofence_abc123", at: spec.center)]))
+    }
+
+    func testSpecIsNotMonitoredByBubbleAtItsCentre() {
+        let spec = RadarE2EConfiguration.entryExit
+        XCTAssertFalse(spec.isMonitored(in: [Self.region("radar_bubble_abc123", at: spec.center)]))
+    }
+
+    func testSpecIsNotMonitoredByRegionTwoMetresOff() {
+        let spec = RadarE2EConfiguration.entryExit
+        XCTAssertFalse(spec.isMonitored(in: [Self.region("radar_geofence_abc123", at: spec.center.south(by: 2))]))
+    }
+
+    func testSpecIsNotMonitoredByRegionWithoutCentre() {
+        let spec = RadarE2EConfiguration.entryExit
+        XCTAssertFalse(spec.isMonitored(in: [Self.region("radar_geofence_abc123", at: nil)]))
+    }
+
+    func testNearbySyncStopsSyncExactlyTheGeofencesWithinOneKilometreOfTheirEdges() {
+        let geofences = RadarE2EConfiguration.movementGeofences
+        for (index, stop) in RadarE2EConfiguration.nearbySyncStops.enumerated() {
+            XCTAssertTrue(stop.synced.isSubset(of: Set(geofences.map(\.externalId))), "Stop \(index) names a geofence that isn't a movement geofence.")
+            for spec in geofences {
+                let edgeDistance = max(0, stop.location.distance(from: spec.center) - spec.radius)
+                if stop.synced.contains(spec.externalId) {
+                    XCTAssertLessThanOrEqual(edgeDistance, Self.nearbySearchRadius - Self.nearbySearchMargin, "Stop \(index) is too near the edge of \(spec.externalId) to be sure it syncs.")
+                } else {
+                    XCTAssertGreaterThanOrEqual(edgeDistance, Self.nearbySearchRadius + Self.nearbySearchMargin, "Stop \(index) is too near the edge of \(spec.externalId) to be sure it doesn't sync.")
+                }
+            }
+        }
     }
 }
