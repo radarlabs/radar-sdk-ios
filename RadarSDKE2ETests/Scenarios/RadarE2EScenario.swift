@@ -231,3 +231,23 @@ struct RadarE2EResult: Codable {
             useSwiftLocationManager: useSwiftLocationManager, locationEvents: locationEvents)
     }
 }
+
+extension [RadarE2EResult.Track] {
+    /// Positions of BACKGROUND_LOCATION tracks whose fix (`userUpdatedAtMs`) came less than `minimumGap` seconds after the previous one's, or that carry none.
+    /// A second timer, or a fix sent twice, shows up here.
+    func timerTracksTooClose(minimumGap: TimeInterval) -> [Int] {
+        var previousMs: Int?
+        var tooClose: [Int] = []
+        for (index, track) in enumerated() where track.source == "BACKGROUND_LOCATION" {
+            guard let updatedAtMs = track.userUpdatedAtMs else {
+                tooClose.append(index)
+                continue
+            }
+            if let previousMs, Double(updatedAtMs - previousMs) < minimumGap * 1000 {
+                tooClose.append(index)
+            }
+            previousMs = updatedAtMs
+        }
+        return tooClose
+    }
+}

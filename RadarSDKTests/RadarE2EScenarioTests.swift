@@ -12,6 +12,16 @@ final class RadarE2EScenarioTests: XCTestCase {
             identifier: identifier, latitude: location?.coordinate.latitude, longitude: location?.coordinate.longitude, radius: location == nil ? nil : 100)
     }
 
+    private static func track(source: String, userUpdatedAtMs: Int?) -> RadarE2EResult.Track {
+        RadarE2EResult.Track(
+            userIdMatches: true, foreground: true, source: source, latitude: nil, longitude: nil, accuracy: nil, updatedAtMsDiff: nil, requestStopped: nil,
+            statusCode: 200, events: nil, stopped: nil, userUpdatedAtMs: userUpdatedAtMs, geofences: nil)
+    }
+
+    private static func timerTrack(atMs userUpdatedAtMs: Int?) -> RadarE2EResult.Track {
+        track(source: "BACKGROUND_LOCATION", userUpdatedAtMs: userUpdatedAtMs)
+    }
+
     private static func result(commands: [RadarE2EResult.CommandAck]?) -> RadarE2EResult {
         var result = RadarE2EResult.waiting
         result.commands = commands
@@ -124,5 +134,30 @@ final class RadarE2EScenarioTests: XCTestCase {
                 }
             }
         }
+    }
+
+    func testTimerTracksTenSecondsApartAreNotTooClose() {
+        let tracks = [Self.timerTrack(atMs: 1_000_000), Self.timerTrack(atMs: 1_010_000), Self.timerTrack(atMs: 1_020_000)]
+        XCTAssertEqual(tracks.timerTracksTooClose(minimumGap: 5), [])
+    }
+
+    func testTimerTrackThreeSecondsAfterThePreviousIsTooClose() {
+        let tracks = [Self.timerTrack(atMs: 1_000_000), Self.timerTrack(atMs: 1_003_000), Self.timerTrack(atMs: 1_013_000)]
+        XCTAssertEqual(tracks.timerTracksTooClose(minimumGap: 5), [1])
+    }
+
+    func testTimerTrackExactlyTheMinimumGapAfterThePreviousIsNotTooClose() {
+        let tracks = [Self.timerTrack(atMs: 1_000_000), Self.timerTrack(atMs: 1_005_000)]
+        XCTAssertEqual(tracks.timerTracksTooClose(minimumGap: 5), [])
+    }
+
+    func testRegionTracksBetweenTimerTracksAreIgnored() {
+        let tracks = [Self.timerTrack(atMs: 1_000_000), Self.track(source: "GEOFENCE_ENTER", userUpdatedAtMs: 1_001_000), Self.timerTrack(atMs: 1_010_000)]
+        XCTAssertEqual(tracks.timerTracksTooClose(minimumGap: 5), [])
+    }
+
+    func testTimerTrackWithoutUpdatedAtIsListed() {
+        let tracks = [Self.timerTrack(atMs: 1_000_000), Self.timerTrack(atMs: nil), Self.timerTrack(atMs: 1_010_000)]
+        XCTAssertEqual(tracks.timerTracksTooClose(minimumGap: 5), [1])
     }
 }
