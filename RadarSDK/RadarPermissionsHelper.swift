@@ -14,7 +14,8 @@ protocol RadarPermissionsHelping: Sendable {
     func isRangingAvailable() -> Bool
 }
 
-final class RadarPermissionsHelperSwift: RadarPermissionsHelping {
+@objc(RadarPermissionsHelper)
+final class RadarPermissionsHelperSwift: NSObject, RadarPermissionsHelping {
     // Reads the status `locationManager:didChangeAuthorizationStatus:` caches, instead of
     // `CLLocationManager.authorizationStatus()`, a synchronous call into Core Location that can block
     // the main thread. Core Location reports the status when the manager is created on every launch and
@@ -29,4 +30,11 @@ final class RadarPermissionsHelperSwift: RadarPermissionsHelping {
     }
 
     // TODO: finish migrating permissions helper
+    func currentLocationAuthorizationStatus() -> CLAuthorizationStatus {
+        return RadarUtils.authorizationStatus
+    }
+    
+    func locationAccuracyAuthorization() -> CLAccuracyAuthorization {
+        return RadarUtils.accuracyAuthorization
+    }
 }
