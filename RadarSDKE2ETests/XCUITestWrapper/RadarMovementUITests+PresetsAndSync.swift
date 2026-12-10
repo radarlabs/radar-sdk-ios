@@ -22,8 +22,8 @@ private extension RadarE2ETrackingForm {
 extension RadarMovementUITests {
     /// How far north of the fixture the preset journey first jumps the device, past the preset's `stopDistance` of 70 m.
     private nonisolated static let switchJumpMeters: CLLocationDistance = 200
-    /// How far apart the three spots are, in a line, that the device then cycles through. More than `stopDistance` between any two, and less than `serverTolerance` from the middle one to each other.
-    private nonisolated static let shuttleMeters: CLLocationDistance = 90
+    /// How much further north each later jump takes the device: past `stopDistance`, so no fix lands within it of an earlier one.
+    private nonisolated static let marchMeters: CLLocationDistance = 90
 
     // @TestmoId:1791
     func testNearbySyncMonitorsTheMovementGeofencesWithinOneKilometre() throws {
@@ -55,17 +55,15 @@ extension RadarMovementUITests {
         let server = try Self.stagingServer()
         let (host, first) = try launchJourney(form, fixtures: [], on: server)
 
-        // The device keeps moving through the switch: it jumps to the next of three spots north of the fixture, away from the movement geofences, every half tick.
-        // A device that parks stops after `stopDuration`, and then a timer that should have stopped can go quiet on its own.
-        // Three spots, not two: with two, the two jumps between ticks bring the device back to the spot the last fix was taken at.
-        let spots = (0..<3).map { RadarE2EConfiguration.location.south(by: -(Self.switchJumpMeters + Double($0) * Self.shuttleMeters)) }
-        var spot = 0
+        // The device keeps moving through the switch: every half tick it jumps to a new spot further north, away from the movement geofences, and never returns to one.
+        // A device that parks, or comes back to where a fix was taken, stops after `stopDuration`, and then a timer that should have stopped can go quiet on its own.
+        var spot = RadarE2EConfiguration.location.south(by: -Self.switchJumpMeters)
         func jump() {
-            spot = (spot + 1) % spots.count
-            Self.setDeviceLocation(spots[spot])
+            spot = spot.south(by: -Self.marchMeters)
+            Self.setDeviceLocation(spot)
         }
-        Self.setDeviceLocation(spots[0])
-        let moving = try waitForTrack(host, after: first.respondedTracks.count, near: spots[0], stopped: false, within: form.trackAfterMoveTimeout)
+        Self.setDeviceLocation(spot)
+        let moving = try waitForTrack(host, after: first.respondedTracks.count, near: spot, stopped: false, within: form.trackAfterMoveTimeout)
         let (responsive, responsiveAck) = try send(.setPreset(.responsive), to: host, after: moving.snapshot)
         XCTAssertEqual(responsive.isTracking, true)
         try XCTSkipIf(true, "FENCE-3337: switching to responsive while moving under While Using leaves the continuous timer running. Re-enable when it's fixed.")
@@ -96,9 +94,9 @@ extension RadarMovementUITests {
             "A timer track came less than \(minimumGap) s after the previous one. Seconds between the timer tracks' fixes: \(zip(fixes, fixes.dropFirst()).map { ($1 - $0) / 1000 }).")
         assertTracksSucceeded(snapshot)
         let lastMs = try XCTUnwrap(restarted.last?.userUpdatedAtMs, "The last moving timer track had no user.updatedAt.")
-        // The middle spot is within `serverTolerance` of the others, so a track from any of them passes the location check, and only `updatedAt` shows the server stored the last one.
+        // The device stays at the last spot, so the server ends up there, and `updatedAt` shows it stored a track from after the switches.
         assertServerUser(
-            try XCTUnwrap(host.launchEnvironment[RadarE2EEnvironment.userID]), near: spots[1], stoppedAsOfMs: nil, updatedNotBeforeMs: lastMs, geofences: [], on: server)
+            try XCTUnwrap(host.launchEnvironment[RadarE2EEnvironment.userID]), near: spot, stoppedAsOfMs: nil, updatedNotBeforeMs: lastMs, geofences: [], on: server)
     }
 
     /// Calls `jump` every half tick of the host's clock for `seconds` after its `elapsed` read `start`, so the device never parks. Returns the last snapshot.
