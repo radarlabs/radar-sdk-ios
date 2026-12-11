@@ -20,7 +20,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 @property (nonnull, strong, nonatomic) CLLocationManager *locationManager;
 @property (nonnull, strong, nonatomic) CLLocationManager *lowPowerLocationManager;
-@property (nonnull, strong, nonatomic) RadarPermissionsHelper *permissionsHelper;
+@property (nonnull, strong, nonatomic) id<RadarPermissionsHelping> permissionsHelper;
 @property (nullable, strong, nonatomic) RadarActivityManager *activityManager;
 
 + (instancetype)sharedInstance;

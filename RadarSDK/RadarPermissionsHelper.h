@@ -10,13 +10,21 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-@interface RadarPermissionsHelper : NSObject
+// Matches swift protocol
+NS_SWIFT_NAME(RadarObjCPermissionsHelping)
+NS_SWIFT_SENDABLE
+@protocol RadarPermissionsHelping <NSObject>
 
 - (CLAuthorizationStatus)locationAuthorizationStatus;
 // Asks Core Location every time, unlike locationAuthorizationStatus, which can return the cached status.
 - (CLAuthorizationStatus)currentLocationAuthorizationStatus;
 - (CLAccuracyAuthorization)locationAccuracyAuthorization;
+- (BOOL)isRangingAvailable;
 
+@end
+
+// Implemented in Swift as RadarPermissionsHelperSwift, which isn't in RadarSDK-Swift.h because it's internal.
+@interface RadarPermissionsHelper : NSObject <RadarPermissionsHelping>
 @end
 
 NS_ASSUME_NONNULL_END
