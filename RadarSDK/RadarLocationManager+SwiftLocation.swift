@@ -31,6 +31,7 @@ extension RadarLocationManagerSwift {
         guard location.isValid else {
             RadarLogger.shared.debug("🦅 Invalid location | source = \(sourceString); location = \(location)")
             callCompletionHandlers(status: .errorLocation, location: nil)
+            host.callObjCCompletionHandlers(status: .errorLocation, location: nil)
             return
         }
 
@@ -188,6 +189,7 @@ extension RadarLocationManagerSwift {
         }
 
         callCompletionHandlers(status: .success, location: context.location)
+        host.callObjCCompletionHandlers(status: .success, location: context.location)
     }
 
     /// Fetches the sync region when there isn't one yet, or when offline events are on and the

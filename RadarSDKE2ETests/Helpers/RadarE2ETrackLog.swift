@@ -35,7 +35,7 @@ struct RadarE2ETrackResponse: Decodable {
     let user: User?
 }
 
-/// Collects the track requests and responses the SDK writes to its debug log.
+/// Collects the track requests and responses the SDK writes to its debug log, and how its location requests ended.
 ///
 /// Exchanges keep only the fields the E2E assertions read. Headers, which carry the publishable key, are never stored.
 struct RadarE2ETrackLog {
@@ -49,6 +49,9 @@ struct RadarE2ETrackLog {
     }
 
     private(set) var exchanges: [Exchange] = []
+    /// How the SDK's location requests ended, in log order: `handled <SOURCE>` for a fix it handled, `timeout`, or `error <domain> <code>` for a Core Location error.
+    /// `other` replaces a source or domain that isn't a plain identifier, and a code that isn't a number is dropped. Nothing else from the line is kept.
+    private(set) var locationEvents: [String] = []
     private var unmatchedResponses: [Exchange] = []
     private let trackURLs: Set<String>
 
@@ -57,8 +60,11 @@ struct RadarE2ETrackLog {
     }
 
     mutating func record(_ message: String) {
-        guard message.contains("Radar API ") else { return }
         let line = Self.withoutLogSuffix(message)
+        guard line.contains("Radar API ") else {
+            if let event = Self.locationEvent(in: line) { locationEvents.append(event) }
+            return
+        }
         if let url = Self.text(in: line, after: "Radar API request | method = POST; url = ", before: "; headers = "), trackURLs.contains(url) {
             var exchange = Exchange(url: url, request: Self.text(in: line, after: "; params = ").flatMap(Self.decode))
             // The SDK delivers each log line in its own task, so a response can arrive before its request.
@@ -84,6 +90,25 @@ struct RadarE2ETrackLog {
 
     func exchanges(since index: Int) -> [Exchange] {
         Array(exchanges.dropFirst(index))
+    }
+
+    /// Keeps a value from the log only when it has the expected shape, so nothing else a log line carries reaches a failure message.
+    private static func locationEvent(in line: String) -> String? {
+        if let afterSource = text(in: line, after: "Handling location | source = ") {
+            let source = String(afterSource.prefix { $0 != ";" })
+            return "handled \(matches(source, "^[A-Z_]+$") ? source : "other")"
+        }
+        if line.hasSuffix("Location timeout") { return "timeout" }
+        guard line.contains("CLLocation manager error") else { return nil }
+        let code = text(in: line, after: " Code=").flatMap { Int($0.prefix { $0 != " " }) }
+        if let domain = text(in: line, after: "Domain=", before: " Code="), matches(domain, "^[A-Za-z0-9_.]+$"), let code {
+            return "error \(domain) \(code)"
+        }
+        return "error other" + (code.map { " \($0)" } ?? "")
+    }
+
+    private static func matches(_ value: String, _ pattern: String) -> Bool {
+        value.range(of: pattern, options: .regularExpression) != nil
     }
 
     /// The SDK logger appends ` | backgroundTimeRemaining = …` to every message it hands to the delegate.

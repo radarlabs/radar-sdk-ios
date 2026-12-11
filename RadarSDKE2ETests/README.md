@@ -6,7 +6,7 @@ These tests run the Radar SDK on an iOS simulator against the live Radar API and
 
 | Folder | Contents |
 |---|---|
-| `Helpers/` | Code the host app uses: configuration, the SDK driver (`RadarE2ESDK`), and the SDK log parser (`RadarE2ETrackLog.swift`). The parser is also compiled into `RadarSDKTests`, whose `RadarE2ETrackLogTests` run with the unit tests (`make test`, and CI). |
+| `Helpers/` | Code the host app uses: configuration, the SDK driver (`RadarE2ESDK`), the SDK log parser (`RadarE2ETrackLog.swift`), and the permission steps and re-ask rule (`RadarE2EPermissionFlow.swift`). Both are also compiled into `RadarSDKTests`, whose `RadarE2ETrackLogTests` and `RadarE2EPermissionFlowTests` run with the unit tests (`make test`, and CI). |
 | `Scenarios/` | The scenarios and `trackOnce` forms the host app can run, and the result it reports. The XCUITests share this code. |
 | `TestHost/` | The `RadarE2ETestHost` app. XCUITests launch it. |
 | `XCUITestWrapper/` | XCUITests that launch the host app and answer system permission prompts: `RadarTrackOncePermissionUITests` and `RadarTrackingPermissionUITests`. |
@@ -22,6 +22,8 @@ Every request is checked in three places, and all three must agree:
 - the server response the SDK logged
 
 The driver forces the SDK log level to debug for each run, whatever the project's SDK configuration says. It also turns off the SDK's console output, because at debug level the SDK prints request headers, and those include the key. A failure message names the field that didn't match and its value. It never includes log lines, headers, or the key.
+
+A wait that times out adds what the screen and the host showed at that moment: the alerts springboard listed, with their buttons, and the host's last published result (`status`, `failures`, `locationAuthorization`, `isTracking`, `elapsed`, `useSwiftLocationManager`, each track's source, status and distance from the fixture, `locationEvents`, and `permissionSteps`). It names no user ID, key or URL. Read it to tell a missing prompt from a host that never got a location fix. When the prompt never came, `permissionSteps` shows whether the host asked for it.
 
 For a successful `trackOnce`:
 
@@ -41,7 +43,7 @@ The SDK doesn't send the desired accuracy to the server, so the accuracy tests s
 
 ## Tracking scenario
 
-The `startTracking` scenario calls `Radar.startTracking(trackingOptions:)` and never finishes. The host republishes its result about once a second, and the result label stays `Running`. A `trackOnce` run publishes once and changes the label to `Done`. The host runs until the UI test terminates or relaunches it. The UI test calls `launch`, then `result(of:within:where:)`, which polls the published result until a condition holds or its deadline passes. It throws if the host publishes a `failure` first.
+The `startTracking` scenario calls `Radar.startTracking(trackingOptions:)` and never finishes. The host republishes its result about once a second, and the result label stays `Running`. A `trackOnce` run publishes a `WAITING` result while it waits for a permission answer, then once more when it finishes, and changes the label to `Done`. `trackOnceResult(of:)` skips the `WAITING` result. The host runs until the UI test terminates or relaunches it. The UI test calls `launch`, then `result(of:within:where:)`, which polls the published result until a condition holds or its deadline passes. It throws if the host publishes a `failure` first.
 
 The UI test passes the form to the host as JSON in `RADAR_E2E_TRACKING_FORM`. When the variable is absent, the host tracks with `continuous`, `keepTracking` and `custom` intervals. It also generates the user ID and passes it in `RADAR_E2E_USER_ID`, which the host always uses.
 
@@ -63,7 +65,9 @@ Each published result carries:
 | `elapsed` | Seconds since `startTracking` was called, or since the scenario started on `resumeTracking`, on a monotonic clock. |
 | `regionsAtStop` | The regions the app monitored when `stopAfterFirstTrack` called `stopTracking`. Nil until then. |
 | `failures` | Every `didFail(status:)` the delegate got, in order. Tracking tests fail on any of them except `ERROR_LOCATION`, which sends no track: a real device can fail one location request right after a test moves its spoofed location. |
-| `useSwiftLocationManager` | The SDK config's `useSwiftLocationManagerV2` flag, which tells which location manager the run exercised. Tests don't assert on it. |
+| `useSwiftLocationManager` | The SDK config's `useSwiftLocationManagerV2` flag, which tells which location manager the run exercised. Set for `trackOnce` too, when its callback arrives or it gives up waiting for one. Tests don't assert on it. |
+| `permissionSteps` | The host's permission steps so far, each led by the seconds since launch: `sceneConnected`, `sceneActive <state>`, `authorization <status>` when the authorization changes, `requested whenInUse`, `requested whenInUse again` and `requested always`. Set on every result, including the `WAITING` one. While the status stays `notDetermined` in an active scene, the host asks again every 3 s, because a request made while the prompt shows does nothing. Tests don't assert on it. |
+| `locationEvents` | How the SDK's location requests ended, from its debug log, in order: `handled <SOURCE>`, `timeout`, or `error <domain> <code>`, where `other` stands for a source or domain that isn't a plain identifier. A `trackOnce` run reports those since the call began, a tracking run the last 10. Tests don't assert on it. |
 
 What the tracking tests rely on:
 
@@ -131,6 +135,8 @@ For example:
 - One test: set `tests` to `RadarTrackingPermissionUITests/testStopTrackingStopsTracks`.
 
 The simulator lane covers iOS 26 only. With `runner: simulator` alone it takes every box ticked, or only `ios_26`. `tests` works on both lanes.
+
+When the simulator tests fail, the lane saves the simulator's log since the tests started for `locationd`, `tccd`, `RadarE2ETestHost` and `SpringBoard` as the `e2e-simulator-log` artifact of the run. Read it with `permissionSteps` when a permission prompt never came.
 
 A run that skips an iOS version or sets `tests` is tagged `[partial]` in its GitHub run title, BrowserStack build and Testmo run. Full runs keep their usual names.
 

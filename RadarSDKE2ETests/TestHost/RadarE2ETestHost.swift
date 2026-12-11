@@ -32,6 +32,9 @@ private final class TestHostSceneDelegate: UIResponder, UIWindowSceneDelegate, C
     private var requestedRun: RequestedRun?
     private var requestedAlways = false
     private var runStarted = false
+    private var permissionFlow = RadarE2EPermissionFlow()
+    private var reaskTask: Task<Void, Never>?
+    private let launchedAt = ProcessInfo.processInfo.systemUptime
     private lazy var locationManager = CLLocationManager()
 
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
@@ -46,6 +49,7 @@ private final class TestHostSceneDelegate: UIResponder, UIWindowSceneDelegate, C
                 requestedRun = try Self.parseRun(
                     scenarioName: scenarioName, permissionName: environment[RadarE2EEnvironment.permissionRequest],
                     formJSON: environment[RadarE2EEnvironment.trackOnceForm], trackingFormJSON: environment[RadarE2EEnvironment.trackingForm])
+                record("sceneConnected")
             } catch {
                 show(.failed(error.localizedDescription))
             }
@@ -56,6 +60,7 @@ private final class TestHostSceneDelegate: UIResponder, UIWindowSceneDelegate, C
 
     func sceneDidBecomeActive(_ scene: UIScene) {
         guard requestedRun != nil, !runStarted else { return }
+        record("sceneActive \(Self.name(of: scene.activationState))")
         locationManager.delegate = self
         if requestedAlways {
             // The scene becomes active again when the Always prompt closes. Keep Only While Using leaves the status unchanged, so no authorization change follows.
@@ -66,6 +71,7 @@ private final class TestHostSceneDelegate: UIResponder, UIWindowSceneDelegate, C
 
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         Task { @MainActor in
+            record("authorization \(Self.name(of: locationManager.authorizationStatus))")
             advance()
         }
     }
@@ -111,17 +117,21 @@ private final class TestHostSceneDelegate: UIResponder, UIWindowSceneDelegate, C
         return label
     }
 
-    /// Asks for the next permission the run needs, or starts the run once the permission state is settled.
+    /// Asks for the next permission the run needs once the scene is active, or starts the run once the permission state is settled.
     private func advance() {
         guard let requestedRun, !runStarted else { return }
         switch (requestedRun.permission, locationManager.authorizationStatus) {
         case (.noRequest, _):
             start(requestedRun)
         case (_, .notDetermined):
-            locationManager.requestWhenInUseAuthorization()
+            guard isSceneActive else { return }
+            requestWhenInUse()
+            reaskWhileNotDetermined()
         case (.always, .authorizedWhenInUse) where !requestedAlways:
+            guard isSceneActive else { return }
             requestedAlways = true
             locationManager.requestAlwaysAuthorization()
+            record("requested always")
             startIfStillWaiting(afterSeconds: Self.alwaysPromptTimeoutSeconds)
         case (.always, .authorizedWhenInUse):
             // Wait for the Always prompt's answer: an authorization change, the prompt closing, or the timeout.
@@ -129,6 +139,34 @@ private final class TestHostSceneDelegate: UIResponder, UIWindowSceneDelegate, C
         default:
             start(requestedRun)
         }
+    }
+
+    private func requestWhenInUse(again: Bool = false) {
+        locationManager.requestWhenInUseAuthorization()
+        record(again ? "requested whenInUse again" : "requested whenInUse")
+    }
+
+    /// Asks again every few seconds while the status stays `.notDetermined`, in case iOS dropped a request. It ends when the status changes or the run starts.
+    private func reaskWhileNotDetermined() {
+        guard reaskTask == nil else { return }
+        reaskTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: UInt64(RadarE2EPermissionFlow.reaskIntervalSeconds) * NSEC_PER_SEC)
+                guard let self, !Task.isCancelled else { return }
+                switch RadarE2EPermissionFlow.reask(
+                    status: self.locationManager.authorizationStatus, sceneActive: self.isSceneActive, runStarted: self.runStarted)
+                {
+                case .ask: self.requestWhenInUse(again: true)
+                case .wait: continue
+                case .stop: return
+                }
+            }
+        }
+    }
+
+    /// iOS drops an authorization request made while the scene isn't active. `sceneDidBecomeActive` calls `advance()` again, so a deferred request is made then.
+    private var isSceneActive: Bool {
+        window?.windowScene?.activationState == .foregroundActive
     }
 
     /// Starts the run after a delay unless an authorization change starts it first.
@@ -142,6 +180,7 @@ private final class TestHostSceneDelegate: UIResponder, UIWindowSceneDelegate, C
 
     private func start(_ run: RequestedRun) {
         runStarted = true
+        reaskTask?.cancel()
         Task { @MainActor in
             do {
                 let sdk = try await RadarE2ESDK(configuration: RadarE2EConfiguration(), resume: run.scenario == .resumeTracking)
@@ -157,8 +196,25 @@ private final class TestHostSceneDelegate: UIResponder, UIWindowSceneDelegate, C
     private func show(_ result: RadarE2EResult, finished: Bool = true) {
         var result = result
         result.locationAuthorization = Self.name(of: locationManager.authorizationStatus)
+        result.permissionSteps = permissionFlow.steps
         resultLabel?.text = finished ? "Done" : "Running"
         resultLabel?.accessibilityValue = (try? JSONEncoder().encode(result)).flatMap { String(data: $0, encoding: .utf8) }
+    }
+
+    /// Adds a step to the permission flow. Until the run starts it also publishes the steps, so a UI test that gives up waiting for a prompt can report what the host did.
+    private func record(_ event: String) {
+        permissionFlow.record(event, atSeconds: ProcessInfo.processInfo.systemUptime - launchedAt)
+        if !runStarted { show(.waiting, finished: false) }
+    }
+
+    private static func name(of state: UIScene.ActivationState) -> String {
+        switch state {
+        case .unattached: "unattached"
+        case .foregroundActive: "foregroundActive"
+        case .foregroundInactive: "foregroundInactive"
+        case .background: "background"
+        @unknown default: "unknown"
+        }
     }
 
     private static func name(of status: CLAuthorizationStatus) -> String {
