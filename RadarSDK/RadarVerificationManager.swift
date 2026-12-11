@@ -160,7 +160,9 @@ final class RadarVerificationManager: NSObject, @unchecked Sendable {
     /// runs a precise check. `linkStepUp` is true only for the public trackVerified calls: they keep the step-up link
     /// from an IP-only check to the next precise check.
     ///
-    /// Objective-C sees this as a method with a completion handler, which Swift may call on any thread.
+    /// The call runs on the main actor. Objective-C sees this as a method with a completion handler, which Swift may call
+    /// on any thread.
+    @MainActor
     @objc(trackVerifiedWithHost:options:linkStepUp:completionHandler:)
     static func trackVerified(
         host: RadarVerificationManagerSwiftHost,

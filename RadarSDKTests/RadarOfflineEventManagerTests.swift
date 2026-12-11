@@ -49,8 +49,8 @@ extension RadarSerializedTests {
             RadarSyncManager.syncStore.write(state)
         }
 
-        func makeRemoteTrackingOptions(type: String, preset: String, geofenceTags: [String]? = nil) -> [String: Any] {
-            var dict: [String: Any] = [
+        func makeRemoteTrackingOptions(type: String, preset: String, geofenceTags: [String]? = nil) -> [String: Sendable] {
+            var dict: [String: Sendable] = [
                 "type": type,
                 "trackingOptions": [
                     "preset": preset,
@@ -76,7 +76,7 @@ extension RadarSerializedTests {
                     "syncGeofences": true,
                     "batchInterval": 0,
                     "batchSize": 0,
-                ],
+                ] as [String: Sendable],
             ]
             if let geofenceTags {
                 dict["geofenceTags"] = geofenceTags

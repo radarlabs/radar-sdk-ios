@@ -34,7 +34,12 @@ struct UncheckedSendable<Value>: @unchecked Sendable {
 }
 
 /// One trackVerified call. Its values do not change while it runs.
-final class TrackVerifiedCall: @unchecked Sendable {
+///
+/// It runs on the main actor, as the callback-based version did: the host's Objective-C calls drive `CLLocationManager`
+/// and tracking, and its properties are `nonatomic` and read on the main thread. Fraud payload preparation is
+/// nonisolated, so it still runs off the main thread.
+@MainActor
+final class TrackVerifiedCall {
     private let host: RadarVerificationManagerSwiftHost
     private let rangeBeacons: Bool
     private let desiredAccuracy: RadarTrackingOptionsDesiredAccuracy
@@ -69,16 +74,13 @@ final class TrackVerifiedCall: @unchecked Sendable {
         trace.setVerifiedFailover(false)
     }
 
-    /// Runs the call. On every exit, a failure goes to the delegate and the root span ends, on the main thread, before
-    /// this returns.
+    /// Runs the call. On every exit, a failure goes to the delegate and the root span ends before this returns.
     func run() async -> (RadarStatus, RadarVerifiedLocationToken?) {
         let (status, token) = await verify()
-        await MainActor.run {
-            if status != .success {
-                self.host.didFail(status: status)
-            }
-            self.trace.end(status: status)
+        if status != .success {
+            host.didFail(status: status)
         }
+        trace.end(status: status)
         return (status, token)
     }
 
@@ -197,11 +199,7 @@ final class TrackVerifiedCall: @unchecked Sendable {
     /// Gives the continuously ranged beacons near `location`. If there are none, it searches for beacons and ranges
     /// them. Returns nil when ranging fails.
     private func collectBeacons(near location: CLLocation) async -> [RadarBeacon]? {
-        let continuousBeacons = await MainActor.run {
-            RadarContinuousBeaconManager.shared.beacons(near: location)
-        }
-
-        guard let continuousBeacons else {
+        guard let continuousBeacons = RadarContinuousBeaconManager.shared.beacons(near: location) else {
             trace.setBeaconSource("search")
             return await rangeBeacons(near: location)
         }
@@ -223,10 +221,8 @@ final class TrackVerifiedCall: @unchecked Sendable {
 
         // Continuous ranging couldn't serve this request, so it ranges this search's beacons from now on rather than
         // searching again itself.
-        await MainActor.run {
-            RadarContinuousBeaconManager.shared.handleSearch(
-                from: location, status: status, beaconUUIDs: beaconUUIDs, beacons: beacons)
-        }
+        RadarContinuousBeaconManager.shared.handleSearch(
+            from: location, status: status, beaconUUIDs: beaconUUIDs, beacons: beacons)
 
         if let beaconUUIDs, !beaconUUIDs.isEmpty {
             return await rangeOnce(mode: "uuids") { manager, handler in
@@ -240,19 +236,17 @@ final class TrackVerifiedCall: @unchecked Sendable {
         return []
     }
 
-    /// Starts one-shot ranging on the main thread with `start`, traced as `mode`. Returns nil when ranging fails.
+    /// Starts one-shot ranging with `start`, traced as `mode`. Returns nil when ranging fails.
     private func rangeOnce(
         mode: String,
-        start: @escaping @MainActor @Sendable (RadarOneShotBeaconManager, @escaping RadarBeaconCompletionHandler) -> Void
+        start: (RadarOneShotBeaconManager, @escaping RadarBeaconCompletionHandler) -> Void
     ) async -> [RadarBeacon]? {
         let ranged = await withCheckedContinuation { continuation in
             let handler = trace.tracingBeaconHandler(
-                    { status, beacons in
-                        continuation.resume(returning: (status, beacons))
-                    }, mode: mode)
-            Task { @MainActor in
-                start(RadarOneShotBeaconManager.shared, handler)
-            }
+                { status, beacons in
+                    continuation.resume(returning: (status, beacons))
+                }, mode: mode)
+            start(RadarOneShotBeaconManager.shared, handler)
         }
         let (status, beacons) = ranged
         return status == .success ? beacons : nil

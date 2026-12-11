@@ -18,7 +18,7 @@ private final class TrackResultCallback: @unchecked Sendable {
 extension RadarVerifiedHostOverrideTests {
     func makeTrackPreparer(
         instance: NSObject?,
-        options: [String: Any] = [:]
+        options: [String: Sendable] = [:]
     ) throws -> RadarTrackVerifiedRequestPreparer {
         let fraudSDK: RadarSDKFraud?
         if let instance {

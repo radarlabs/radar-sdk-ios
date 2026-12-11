@@ -63,8 +63,8 @@ extension RadarVerifiedHostOverrideTests {
                     [
                         "type": "inGeofence",
                         "geofenceTags": ["test"],
-                        "trackingOptions": offlineOptions.dictionaryValue(),
-                    ]
+                        "trackingOptions": RadarUtils.jsonSendable(offlineOptions.dictionaryValue() as? [String: Any]) ?? [:],
+                    ] as [String: Sendable]
                 ],
             ]
         )

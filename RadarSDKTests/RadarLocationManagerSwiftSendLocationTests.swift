@@ -42,14 +42,14 @@ private typealias ObjCSendLocation =
 @MainActor
 enum SendFixtures {
     static let indoorLocation = HandleLocationFixtures.location(latitude: 40.71)
-    static let syncRegion: [String: Any] = ["useSyncRegion": true]
-    static let modifiedBeacons: [String: Any] = ["useRadarModifiedBeacon": true]
-    static let syncRegionWithModifiedBeacons: [String: Any] = ["useSyncRegion": true, "useRadarModifiedBeacon": true]
+    static let syncRegion: [String: Sendable] = ["useSyncRegion": true]
+    static let modifiedBeacons: [String: Sendable] = ["useRadarModifiedBeacon": true]
+    static let syncRegionWithModifiedBeacons: [String: Sendable] = ["useSyncRegion": true, "useRadarModifiedBeacon": true]
 
     /// Replaces the bridge, ranging, and indoor location seams `sendLocation` uses, and clears the
     /// settings and sync state it reads.
     static func withDependencies(
-        _ sdkConfiguration: [String: Any] = [:],
+        _ sdkConfiguration: [String: Sendable] = [:],
         beacons: Bool = false,
         _ body: (MockRadarSwiftBridge, StubBeaconRanger) async throws -> Void
     ) async rethrows {
