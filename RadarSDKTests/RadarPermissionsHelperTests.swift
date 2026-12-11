@@ -11,8 +11,6 @@ import Testing
 
 @testable import RadarSDK
 
-// Covers the Swift and Objective-C permissions helpers, which read the status the authorization
-// callback caches in `RadarState` and only ask Core Location before a status has been cached.
 extension RadarSerializedTests {
     @Suite(.serialized)
     struct RadarPermissionsHelperTests {
@@ -24,6 +22,24 @@ extension RadarSerializedTests {
             state.locationAuthorizationStatus = status
 
             body()
+        }
+
+        @Test("The Swift class is the Objective-C RadarPermissionsHelper class")
+        func swiftClassBacksObjectiveCClass() {
+            #expect(NSStringFromClass(RadarPermissionsHelperSwift.self) == "RadarPermissionsHelper")
+            #expect((RadarPermissionsHelper() as AnyObject) is RadarPermissionsHelperSwift)
+        }
+
+        @Test(
+            "Objective-C callers can send every selector RadarPermissionsHelper.h declares",
+            arguments: [
+                "locationAuthorizationStatus",
+                "currentLocationAuthorizationStatus",
+                "locationAccuracyAuthorization",
+            ]
+        )
+        func respondsToHeaderSelectors(selector: String) {
+            #expect(RadarPermissionsHelper().responds(to: NSSelectorFromString(selector)))
         }
 
         @Test(
@@ -44,6 +60,29 @@ extension RadarSerializedTests {
                 #expect(RadarPermissionsHelperSwift().locationAuthorizationStatus() == status)
                 #expect(RadarPermissionsHelper().locationAuthorizationStatus() == status)
             }
+        }
+
+        @Test("The current status asks Core Location instead of reading the cache")
+        func currentStatusIgnoresCache() {
+            let status = CLLocationManager().authorizationStatus
+            // Cache a status that differs from the device's, so a cached read would fail.
+            let cachedStatus: CLAuthorizationStatus = status == .restricted ? .denied : .restricted
+            withCachedStatus(cachedStatus) {
+                #expect(RadarPermissionsHelperSwift().currentLocationAuthorizationStatus() == status)
+                #expect(RadarPermissionsHelper().currentLocationAuthorizationStatus() == status)
+            }
+        }
+
+        @Test("The accuracy authorization comes from Core Location")
+        func accuracyAuthorizationComesFromCoreLocation() {
+            let accuracy = CLLocationManager().accuracyAuthorization
+            #expect(RadarPermissionsHelperSwift().locationAccuracyAuthorization() == accuracy)
+            #expect(RadarPermissionsHelper().locationAccuracyAuthorization() == accuracy)
+        }
+
+        @Test("Ranging availability comes from Core Location")
+        func rangingAvailabilityComesFromCoreLocation() {
+            #expect(RadarPermissionsHelperSwift().isRangingAvailable() == CLLocationManager.isRangingAvailable())
         }
     }
 }

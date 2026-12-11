@@ -1,5 +1,5 @@
 //
-//  RadarPermissionsHelperSwift.swift
+//  RadarPermissionsHelper.swift
 //  RadarSDK
 //
 //  Created by Alan Charles on 7/13/26.
@@ -14,8 +14,8 @@ protocol RadarPermissionsHelping: Sendable {
     func isRangingAvailable() -> Bool
 }
 
-@objc(RadarPermissionsHelper)
-final class RadarPermissionsHelperSwift: NSObject, RadarPermissionsHelping {
+@objc(RadarPermissionsHelper) @objcMembers
+final class RadarPermissionsHelperSwift: NSObject, RadarPermissionsHelping, Sendable {
     // Reads the status `locationManager:didChangeAuthorizationStatus:` caches, instead of
     // `CLLocationManager.authorizationStatus()`, a synchronous call into Core Location that can block
     // the main thread. Core Location reports the status when the manager is created on every launch and
@@ -29,12 +29,12 @@ final class RadarPermissionsHelperSwift: NSObject, RadarPermissionsHelping {
         CLLocationManager.isRangingAvailable()
     }
 
-    // TODO: finish migrating permissions helper
+    // Asks Core Location every time, unlike `locationAuthorizationStatus()`, which can return the cached status.
     func currentLocationAuthorizationStatus() -> CLAuthorizationStatus {
-        return RadarUtils.authorizationStatus
+        RadarUtils.authorizationStatus
     }
-    
+
     func locationAccuracyAuthorization() -> CLAccuracyAuthorization {
-        return RadarUtils.accuracyAuthorization
+        RadarUtils.accuracyAuthorization
     }
 }
