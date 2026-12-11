@@ -8,8 +8,9 @@
 
 import Foundation
 
+// sendable because trackingOptions is managed by us and should never be mutated
 @objc(RadarRemoteTrackingOptions) @objcMembers
-class RadarRemoteTrackingOptions: NSObject {
+final class RadarRemoteTrackingOptions: NSObject, @unchecked Sendable {
 
     let type: String
     let trackingOptions: RadarTrackingOptions
@@ -27,8 +28,8 @@ class RadarRemoteTrackingOptions: NSObject {
         self.geofenceTags = dict["geofenceTags"] as? [String]
     }
 
-    func dictionaryValue() -> [String: Any] {
-        var dict: [String: Any] = [
+    func dictionaryValue() -> [String: Sendable] {
+        var dict: [String: Sendable] = [
             "type": type,
             "trackingOptions": trackingOptions.dictionaryValue(),
         ]
@@ -45,7 +46,7 @@ class RadarRemoteTrackingOptions: NSObject {
         return array.compactMap { RadarRemoteTrackingOptions(dict: $0) }
     }
 
-    static func toDictionaries(_ options: [RadarRemoteTrackingOptions]?) -> [[String: Any]]? {
+    static func toDictionaries(_ options: [RadarRemoteTrackingOptions]?) -> [[String: Sendable]]? {
         return options?.map { $0.dictionaryValue() }
     }
 

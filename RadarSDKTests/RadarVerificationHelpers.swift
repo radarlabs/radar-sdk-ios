@@ -33,7 +33,6 @@ final class StubRadarVerificationManagerHost: NSObject, RadarVerificationManager
     var expectedAddress: String?
     var stepUpLink: RadarStepUpLink?
     var requestPreparerFactory: (([String: Any]) -> RadarTrackVerifiedRequestPreparer)?
-    func readForegroundOnMainThread() -> Bool { false }
     func didFail(status: RadarStatus) {}
     func canGetLocationWithoutPrompt() -> Bool { false }
     func getLocation(

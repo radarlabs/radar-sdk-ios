@@ -142,7 +142,7 @@ extension ObjCVerificationManager {
     /// payload preparation fail as it does without a compatible fraud SDK.
     func inject(locationManager: RadarLocationManager, fraudSDK: RadarSDKFraud?) {
         instance.setValue(locationManager, forKey: "trackVerifiedLocationManager")
-        let factory: @convention(block) ([String: Any]) -> NSObject = { options in
+        let factory: @convention(block) ([String: Sendable]) -> NSObject = { options in
             RadarTrackVerifiedRequestPreparer(fraudSDK: fraudSDK, options: options)
         }
         instance.setValue(factory as AnyObject, forKey: "requestPreparerFactory")

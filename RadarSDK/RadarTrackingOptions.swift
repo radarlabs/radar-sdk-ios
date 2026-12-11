@@ -464,8 +464,8 @@ public class RadarTrackingOptions: NSObject {  // swiftlint:disable:this type_bo
 
     // MARK: - Dictionary Serialization
 
-    public func dictionaryValue() -> [AnyHashable: Any] {
-        var dictionary: [AnyHashable: Any] = [
+    public func dictionaryValue() -> [String: Sendable] {
+        var dictionary: [String: Sendable] = [
             "desiredStoppedUpdateInterval": desiredStoppedUpdateInterval,
             "desiredMovingUpdateInterval": desiredMovingUpdateInterval,
             "desiredSyncInterval": desiredSyncInterval,
