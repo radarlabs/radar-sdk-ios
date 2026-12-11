@@ -36,6 +36,7 @@ extension RadarSerializedTests {
                 "locationAuthorizationStatus",
                 "currentLocationAuthorizationStatus",
                 "locationAccuracyAuthorization",
+                "isRangingAvailable",
             ]
         )
         func respondsToHeaderSelectors(selector: String) {

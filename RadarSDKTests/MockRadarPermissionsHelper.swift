@@ -44,4 +44,6 @@ final class MockRadarPermissionsHelper: RadarPermissionsHelping, @unchecked Send
 
     func locationAuthorizationStatus() -> CLAuthorizationStatus { mockAuthorizationStatus }
     func isRangingAvailable() -> Bool { mockRangingAvailable }
+    func currentLocationAuthorizationStatus() -> CLAuthorizationStatus { mockAuthorizationStatus }
+    func locationAccuracyAuthorization() -> CLAccuracyAuthorization { .fullAccuracy }
 }

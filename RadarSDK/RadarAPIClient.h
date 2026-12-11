@@ -73,7 +73,7 @@ typedef void (^_Nonnull RadarSyncLogsAPICompletionHandler)(RadarStatus status);
 
 @property (nonnull, strong, nonatomic) RadarAPIHelper *apiHelper;
 // Where requests read location permissions. Tests replace it, so building a request never waits on locationd.
-@property (nonnull, strong, nonatomic) RadarPermissionsHelper *permissionsHelper;
+@property (nonnull, strong, nonatomic) id<RadarPermissionsHelping> permissionsHelper;
 
 + (instancetype)sharedInstance;
 

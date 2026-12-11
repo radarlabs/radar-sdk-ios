@@ -9,11 +9,18 @@
 import CoreLocation
 import Foundation
 
+// `RadarPermissionsHelper.h` redeclares this for Objective-C, which can't see internal Swift protocols.
+// Keep the two in sync.
 protocol RadarPermissionsHelping: Sendable {
     func locationAuthorizationStatus() -> CLAuthorizationStatus
+    // Asks Core Location every time, unlike `locationAuthorizationStatus()`, which can return the cached status.
+    func currentLocationAuthorizationStatus() -> CLAuthorizationStatus
+    func locationAccuracyAuthorization() -> CLAccuracyAuthorization
     func isRangingAvailable() -> Bool
 }
 
+// Mock `RadarPermissionsHelping` instead of subclassing this: it's `final`, and a `final` class's
+// `super.init()` dispatches on the dynamic type, so a subclass's init would recurse forever.
 @objc(RadarPermissionsHelper) @objcMembers
 final class RadarPermissionsHelperSwift: NSObject, RadarPermissionsHelping, Sendable {
     // Reads the status `locationManager:didChangeAuthorizationStatus:` caches, instead of
