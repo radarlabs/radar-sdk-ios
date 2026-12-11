@@ -51,14 +51,14 @@ The UI test passes the form to the host as JSON in `RADAR_E2E_TRACKING_FORM`. Wh
 |---|---|
 | `preset` | `continuous` is `presetContinuous`. `responsive` is `presetResponsive`. |
 | `script` | `keepTracking` tracks until the app ends. `stopAfterFirstTrack` calls `stopTracking` once, when a track has a response and the app monitors a region of the SDK's, and keeps publishing. |
-| `intervals` | `custom` sets the preset's moving interval, and its stopped interval when nonzero, to 10 s and its sync interval to 5 s (`responsive` keeps its stopped interval of 0, no updates while stopped), so a test waits seconds for a timer tick, not minutes. `preset` runs the SDK preset unchanged. |
+| `intervals` | `custom` sets the preset's moving interval, and its stopped interval when nonzero, to 10 s and its sync interval to 5 s (`responsive` keeps its stopped interval of 0, no updates while stopped), and its stop duration to 20 s (`stopDistance` stays 70 m), so a test waits seconds for a timer tick or a stop, not minutes. `preset` runs the SDK preset unchanged, with its 140 s stop duration. |
 
 Each published result carries:
 
 | Field | Value |
 |---|---|
 | `isTracking` | `Radar.isTracking()`. |
-| `tracks` | One `Track` for each track request the SDK logged since launch: whether the user ID matches, `foreground`, `source`, `latitude`, `longitude`, `accuracy` and `updatedAtMsDiff` (the location's age in milliseconds) from the request, and, from the response, `statusCode`, `events` (each event's type and, for a geofence event, its geofence's `externalId`), `stopped` (`user.stopped`) and `geofences` (the `externalId` of each of `user.geofences`). All four are nil until the response is logged, and the last three stay nil when it doesn't carry them. |
+| `tracks` | One `Track` for each track request the SDK logged since launch: whether the user ID matches, `foreground`, `source`, `latitude`, `longitude`, `accuracy`, `updatedAtMsDiff` (the location's age in milliseconds) and `requestStopped` (`stopped`: what the SDK sent) from the request, and, from the response, `statusCode`, `events` (each event's type and, for a geofence event, its geofence's `externalId`), `stopped` (`user.stopped`), `userUpdatedAtMs` (`user.updatedAt`, in milliseconds since 1970) and `geofences` (the `externalId` of each of `user.geofences`). All five are nil until the response is logged, and the last four stay nil when it doesn't carry them. |
 | `regions` | One `Region` for each region the app monitors: its `identifier`, and its center and radius, which are nil for a beacon region. |
 | `status` | The first `didFail(status:)` the delegate got, otherwise `SUCCESS`. |
 | `failure` | A broken precondition: remote tracking options, which replace the preset, or a fresh launch that couldn't start cleanly (the SDK config never arrived, or regions from an earlier run were still monitored). |
@@ -112,9 +112,19 @@ Each jump lands in the same geofences the previous crossing ended in, so a jump 
 
 A step comes when the host's `elapsed` has advanced by the step's length over the speed, so a host that stops publishing fails the walk. Each wait ends at a deadline, never a sleep, and waits for one more responded track after the events, so a duplicate entry or exit shows before the route moves on. A failed wait lists the geofence events seen so far and what the host showed.
 
-At the end, each of the three geofences has exactly one entry and one exit across all responded tracks, the entry first. Every track has status 200 and this run's user ID, every track that carried a geofence event was sent in the foreground, and no failure but `ERROR_LOCATION` was reported. Then the test reads the user from the server for up to 10 s, because the server can lag, until it is within 100 m of the last point and in none of the movement geofences.
+At the end, each of the three geofences has exactly one entry and one exit across all responded tracks, the entry first. Every track has status 200 and this run's user ID, every track that carried a geofence event was sent in the foreground, and no failure but `ERROR_LOCATION` was reported. Then the test reads the user from the server for up to 10 s, because the server can lag, until it is within 100 m of the last point and in none of the movement geofences. It doesn't read `stopped`: the device parks for 10 to 20 s at each hold, so whether the SDK has stopped by the end is a race.
 
 The events come only from the `/v1/track` responses the SDK logged, never from `GET /v1/events`. The test process reads the server only for the fixtures and the final user.
+
+`testForegroundStopInsideDwellStopGeofenceStopsAndDwellsOnce` starts like the route journey: the `dwell-stop` fixture precheck, the first track, and the Swift location manager check. Its route runs on the fixture's longitude. The device jumps to 150 m north of `dwell-stop`'s centre, 50 m outside, and walks to stop A, 60 m north of the centre and 40 m inside, where it holds still. The test waits, in order:
+
+1. For `user.entered_geofence` for `dwell-stop`, and a later track that lists it in `user.geofences`. A foreground track enters a geofence with stop detection on at once, so the entry doesn't wait for a stop.
+2. For `user.dwelled_in_geofence` for `dwell-stop`, and a later track that lists it.
+3. For a track within 25 m of A whose request `stopped` and response `user.stopped` are both true. The server copies the flag from the request, so the two agree only when the SDK sent it and the server stored it as sent. A track whose request params weren't logged never matches.
+
+Then the device jumps 120 m to stop B, 60 m south of the centre and still inside, in one step, so no fix lands partway and restarts the SDK's stop clock short of B. The test waits for a track within 25 m of B with `stopped` false in both request and response, since the SDK reports moving after a 120 m jump. It then waits for a later track within 25 m of B with `stopped` true, and for one more after that, so a duplicate event on the next response shows before the counts. Each stop wait allows `stopDuration`, two ticks and a margin, which is 55 s with the `custom` intervals. A and B are 120 m apart, so a track at one never counts for the other.
+
+At the end, across all responded tracks up to that last one, `dwell-stop` has exactly one entry and one dwell, the entry on an earlier track, and no exit. The dwell must come on the first track after the geofence's dwell threshold, 0.25 min or 15 s, on the server's own clock: each track's `userUpdatedAtMs`, the `user.updatedAt` the server answers with and measures dwell from. The first track whose `userUpdatedAtMs` is more than 15 s after the entry track's must be the one that carries the dwell, with no tolerance, so no earlier track may be past the threshold. The tracks pass the route journey's checks. Then the test reads the user from the server, as above, until it is within 100 m of B, stopped, in `dwell-stop`, and its `updatedAt` is no earlier than the `userUpdatedAtMs` of the first stopped track at B, so a replica that hasn't stored that track can't pass. The journey takes about two minutes with the `custom` intervals.
 
 ## Movement fixtures
 
@@ -127,7 +137,9 @@ The movement tests expect four geofences on the staging test project. Make them 
 | `overlap-b` | 40.76401 | 150 | none | off | 2,200 m |
 | `dwell-stop` | 40.75770 | 100 | 0.25 | on | 2,900 m |
 
-Each edge is more than 1.2 km from the fixture, so the 1,000 m nearby sync of the other tests never sees one. `overlap-a` and `overlap-b` overlap: their centres are 150 m apart. `dwell-stop` is for dwell and stop tests that don't exist yet.
+Each edge is more than 1.2 km from the fixture, so the 1,000 m nearby sync of the other tests never sees one. `overlap-a` and `overlap-b` overlap: their centres are 150 m apart. `dwell-stop`, with a dwell threshold and stop detection, is for `testForegroundStopInsideDwellStopGeofenceStopsAndDwellsOnce`.
+
+That test also needs **Dwelled in geofence** ticked under the project's geofence event types in the dashboard settings. The server drops every event type the project hasn't selected, and a project that never saved its selection gets only entry and exit, so without it no `user.dwelled_in_geofence` ever arrives.
 
 Before it moves the device, the movement precheck reads each geofence its journey uses and fails with `Staging fixtures missing:` when one is gone or edited. It fails a geofence that is disabled, and compares `dwellThreshold`, `stopDetection`, the radius, and the centre, which may differ by 1 m. A geofence that omits `enabled` counts as enabled.
 
@@ -243,4 +255,4 @@ To add a tracking journey, follow these steps:
 2. In `RadarTrackingPermissionUITests`, call `launch(_:request:answers:environment:)` with the form in `RADAR_E2E_TRACKING_FORM`, then `result(of:within:where:)` for each thing the test waits for.
 3. Wait on a condition with a deadline. To show something never happens, call `laterResult(of:after:seconds:)` with a window longer than one tracking interval, and assert on the snapshot it returns. The wait is on the host's `elapsed`, so a host that stopped publishing fails it. Never sleep.
 
-To add a movement journey, add a test to `RadarMovementUITests`. Check the fixtures first, then call `launchTracking(_:request:answers:)`, and move the device with its `jumpAndWalk(_:from:through:)` (or `walk(_:from:through:)` to walk the whole way) and `hold(_:form:for:)`. Add a geofence it needs to `RadarE2EConfiguration` and to the Movement fixtures table, and make it on the staging test project.
+To add a movement journey, add a test to `RadarMovementUITests`. Call `launchJourney(_:fixtures:on:)`, which checks the fixtures and waits for the first track, and move the device with its `jumpAndWalk(_:from:through:)` (or `walk(_:from:through:)` to walk the whole way) `hold(_:form:for:)` and `waitForTrack(_:after:near:stopped:within:)`. Add a geofence it needs to `RadarE2EConfiguration` and to the Movement fixtures table, and make it on the staging test project.

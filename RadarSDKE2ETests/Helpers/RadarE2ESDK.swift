@@ -307,9 +307,9 @@ extension RadarE2ESDK {
             RadarE2EResult.Track(
                 userIdMatches: exchange.request?.userId == userID, foreground: exchange.request?.foreground, source: exchange.request?.source,
                 latitude: exchange.request?.latitude, longitude: exchange.request?.longitude, accuracy: exchange.request?.accuracy,
-                updatedAtMsDiff: exchange.request?.updatedAtMsDiff, statusCode: exchange.statusCode,
+                updatedAtMsDiff: exchange.request?.updatedAtMsDiff, requestStopped: exchange.request?.stopped, statusCode: exchange.statusCode,
                 events: exchange.response?.events?.map { .init(type: $0.type, geofenceExternalId: $0.geofence?.externalId) },
-                stopped: exchange.response?.user?.stopped, geofences: exchange.response?.user?.geofences?.compactMap(\.externalId))
+                stopped: exchange.response?.user?.stopped, userUpdatedAtMs: exchange.response?.user?.updatedAtMs, geofences: exchange.response?.user?.geofences?.compactMap(\.externalId))
         }
         let isTracking = Radar.isTracking()
         let ranWithOtherOptions = isTracking && !Radar.getTrackingOptions().isEqual(requestedOptions)
@@ -334,6 +334,7 @@ extension RadarE2ESDK {
             }
             options.desiredMovingUpdateInterval = RadarE2ETrackingForm.customInterval
             options.desiredSyncInterval = RadarE2ETrackingForm.customSyncInterval
+            options.stopDuration = RadarE2ETrackingForm.customStopDuration
         }
         return options
     }
