@@ -168,7 +168,7 @@ final class TrackVerifiedCall: @unchecked Sendable {
             return (.errorPlugin, nil)
         }
 
-        var preparerOptions: [String: Any] = [:]
+        var preparerOptions: [String: Sendable] = [:]
         if let location {
             preparerOptions["location"] = location
         }

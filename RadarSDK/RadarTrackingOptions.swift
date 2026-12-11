@@ -15,7 +15,7 @@ import Foundation
 /// - SeeAlso: <https://radar.com/documentation/sdk/ios>
 @objc(RadarTrackingOptions)
 @objcMembers
-public class RadarTrackingOptions: NSObject, @unchecked Sendable {  // swiftlint:disable:this type_body_length
+public class RadarTrackingOptions: NSObject {  // swiftlint:disable:this type_body_length
     /// Determines the desired location update interval in seconds when stopped.
     /// Use `0` to shut down when stopped.
     ///
@@ -464,8 +464,8 @@ public class RadarTrackingOptions: NSObject, @unchecked Sendable {  // swiftlint
 
     // MARK: - Dictionary Serialization
 
-    public func dictionaryValue() -> [AnyHashable: Any] {
-        var dictionary: [AnyHashable: Any] = [
+    public func dictionaryValue() -> [String: Sendable] {
+        var dictionary: [String: Sendable] = [
             "desiredStoppedUpdateInterval": desiredStoppedUpdateInterval,
             "desiredMovingUpdateInterval": desiredMovingUpdateInterval,
             "desiredSyncInterval": desiredSyncInterval,

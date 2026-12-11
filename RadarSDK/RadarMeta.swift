@@ -7,8 +7,9 @@
 
 import Foundation
 
+// unchecked Sendable is correct because we parse trackingOptions and it is not mutable
 @objc(RadarMeta) @objcMembers
-final class RadarMeta: NSObject, Sendable {
+final class RadarMeta: NSObject, @unchecked Sendable {
     let trackingOptions: RadarTrackingOptions?
     let sdkConfiguration: RadarSdkConfiguration?
     

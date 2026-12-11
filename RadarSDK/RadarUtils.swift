@@ -386,6 +386,37 @@ class RadarUtils: NSObject {  // swiftlint:disable:this type_body_length
         }
     }
 
+    /// Returns a copy of `dict` that keeps only JSON values: strings, finite numbers, bools,
+    /// nested JSON objects, and arrays of those. Anything else (null, Date, Data, custom
+    /// objects, non-string keys) is dropped. Numbers and bools stay `NSNumber`, so readers can
+    /// keep casting with `as? Double` / `as? Int` / `as? Bool` as they would on the original.
+    static func jsonSendable(_ dict: [String: Any]?) -> [String: Sendable]? {
+        guard let dict else {
+            return nil
+        }
+        return dict.compactMapValues { jsonSendableValue($0) }
+    }
+
+    private static func jsonSendableValue(_ value: Any) -> Sendable? {
+        switch value {
+        case let string as String:
+            return string
+        case let number as NSNumber:
+            // Keep NSNumber (it's Sendable) rather than converting to Int/Double/Bool: a native
+            // Swift Int in an existential fails `as? Double`, while NSNumber bridges to any of them.
+            return number.doubleValue.isFinite ? number : nil  // reject NaN/±Inf
+        case let dict as [AnyHashable: Any]:
+            return dict.reduce(into: [String: Sendable]()) { result, pair in
+                guard let key = pair.key as? String, let sanitized = jsonSendableValue(pair.value) else { return }
+                result[key] = sanitized
+            }
+        case let array as [Any]:
+            return array.compactMap { jsonSendableValue($0) }
+        default:
+            return nil
+        }
+    }
+
     static func jsonData(_ dict: NSDictionary?) -> Data? {
         guard let dict = dict else { return nil }
         let jsonObject: Any = JSONSerialization.isValidJSONObject(dict) ? dict : (jsonSanitized(dict) ?? [:])
