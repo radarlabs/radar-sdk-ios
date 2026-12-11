@@ -412,6 +412,13 @@
 		A3227000000000000000003E /* RadarE2ETrackLog.swift in Sources */ = { isa = PBXBuildFile; fileRef = A3227000000000000000003B /* RadarE2ETrackLog.swift */; };
 		A3227000000000000000003F /* RadarE2ETrackLogTests.swift in Sources */ = { isa = PBXBuildFile; fileRef = A3227000000000000000003C /* RadarE2ETrackLogTests.swift */; };
 		A32270000000000000000040 /* RadarE2EConfiguration.swift in Sources */ = { isa = PBXBuildFile; fileRef = A32270000000000000000002 /* RadarE2EConfiguration.swift */; };
+		A32270000000000000000045 /* RadarE2EServer.swift in Sources */ = { isa = PBXBuildFile; fileRef = A32270000000000000000043 /* RadarE2EServer.swift */; };
+		A32270000000000000000046 /* RadarE2EServer.swift in Sources */ = { isa = PBXBuildFile; fileRef = A32270000000000000000043 /* RadarE2EServer.swift */; };
+		A32270000000000000000047 /* RadarE2EServerTests.swift in Sources */ = { isa = PBXBuildFile; fileRef = A32270000000000000000044 /* RadarE2EServerTests.swift */; };
+		A32270000000000000000048 /* RadarE2EConfiguration.swift in Sources */ = { isa = PBXBuildFile; fileRef = A32270000000000000000002 /* RadarE2EConfiguration.swift */; };
+		A32270000000000000000049 /* RadarE2EScenario.swift in Sources */ = { isa = PBXBuildFile; fileRef = A32270000000000000000031 /* RadarE2EScenario.swift */; };
+		A3227000000000000000004A /* RadarE2ETrackLog.swift in Sources */ = { isa = PBXBuildFile; fileRef = A3227000000000000000003B /* RadarE2ETrackLog.swift */; };
+		A3227000000000000000004C /* RadarMovementUITests.swift in Sources */ = { isa = PBXBuildFile; fileRef = A3227000000000000000004B /* RadarMovementUITests.swift */; };
 		A322700000000000000000E2 /* RadarE2EPermissionFlow.swift in Sources */ = { isa = PBXBuildFile; fileRef = A322700000000000000000E0 /* RadarE2EPermissionFlow.swift */; };
 		A322700000000000000000E3 /* RadarE2EPermissionFlow.swift in Sources */ = { isa = PBXBuildFile; fileRef = A322700000000000000000E0 /* RadarE2EPermissionFlow.swift */; };
 		A322700000000000000000E4 /* RadarE2EPermissionFlowTests.swift in Sources */ = { isa = PBXBuildFile; fileRef = A322700000000000000000E1 /* RadarE2EPermissionFlowTests.swift */; };
@@ -835,6 +842,9 @@
 		A32270000000000000000042 /* RadarTrackingPermissionUITests.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarTrackingPermissionUITests.swift; sourceTree = "<group>"; };
 		A3227000000000000000003B /* RadarE2ETrackLog.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarE2ETrackLog.swift; sourceTree = "<group>"; };
 		A3227000000000000000003C /* RadarE2ETrackLogTests.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarE2ETrackLogTests.swift; sourceTree = "<group>"; };
+		A32270000000000000000043 /* RadarE2EServer.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarE2EServer.swift; sourceTree = "<group>"; };
+		A32270000000000000000044 /* RadarE2EServerTests.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarE2EServerTests.swift; sourceTree = "<group>"; };
+		A3227000000000000000004B /* RadarMovementUITests.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarMovementUITests.swift; sourceTree = "<group>"; };
 		A322700000000000000000E0 /* RadarE2EPermissionFlow.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarE2EPermissionFlow.swift; sourceTree = "<group>"; };
 		A322700000000000000000E1 /* RadarE2EPermissionFlowTests.swift */ = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarE2EPermissionFlowTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -1114,6 +1124,7 @@
 				BABC4BA03005996B0035CBDB /* RadarOneShotBeaconManagerTests.swift */,
 				BA8D153A300E9BD100022EB3 /* RadarEventNotificationsTest.swift */,
 				A3227000000000000000003C /* RadarE2ETrackLogTests.swift */,
+				A32270000000000000000044 /* RadarE2EServerTests.swift */,
 				A322700000000000000000E1 /* RadarE2EPermissionFlowTests.swift */,
 				BA7794BD2FAD198B00E197CA /* RadarFileStorageTests.swift */,
 				F64FF0E22E4D2E1100DF3926 /* RadarInAppMessageTest.swift */,
@@ -1357,7 +1368,7 @@
 		A3227000000000000000000D /* RadarSDKE2ETests */ = { isa = PBXGroup; children = (A3227000000000000000002D /* Helpers */, A32270000000000000000033 /* Scenarios */, A3227000000000000000002E /* TestHost */, A3227000000000000000002F /* XCUITestWrapper */, ); path = RadarSDKE2ETests; sourceTree = "<group>"; };
 		A3227000000000000000002D /* Helpers */ = { isa = PBXGroup; children = (A32270000000000000000002 /* RadarE2EConfiguration.swift */, A32270000000000000000030 /* RadarE2ESDK.swift */, A3227000000000000000003B /* RadarE2ETrackLog.swift */, A322700000000000000000E0 /* RadarE2EPermissionFlow.swift */, ); path = Helpers; sourceTree = "<group>"; };
 		A3227000000000000000002E /* TestHost */ = { isa = PBXGroup; children = (A32270000000000000000001 /* RadarE2ETestHost.swift */, ); path = TestHost; sourceTree = "<group>"; };
-		A3227000000000000000002F /* XCUITestWrapper */ = { isa = PBXGroup; children = (A32270000000000000000032 /* RadarE2EPermissionUITestCase.swift */, A3227000000000000000001F /* RadarTrackOncePermissionUITests.swift */, A32270000000000000000042 /* RadarTrackingPermissionUITests.swift */, ); path = XCUITestWrapper; sourceTree = "<group>"; };
+		A3227000000000000000002F /* XCUITestWrapper */ = { isa = PBXGroup; children = (A32270000000000000000032 /* RadarE2EPermissionUITestCase.swift */, A32270000000000000000043 /* RadarE2EServer.swift */, A3227000000000000000004B /* RadarMovementUITests.swift */, A3227000000000000000001F /* RadarTrackOncePermissionUITests.swift */, A32270000000000000000042 /* RadarTrackingPermissionUITests.swift */, ); path = XCUITestWrapper; sourceTree = "<group>"; };
 		A32270000000000000000033 /* Scenarios */ = { isa = PBXGroup; children = (A32270000000000000000031 /* RadarE2EScenario.swift */, ); path = Scenarios; sourceTree = "<group>"; };
 /* End PBXGroup section */
 
@@ -1909,6 +1920,10 @@
 				BA8D153B300E9BDE00022EB3 /* RadarEventNotificationsTest.swift in Sources */,
 				A3227000000000000000003E /* RadarE2ETrackLog.swift in Sources */,
 				A3227000000000000000003F /* RadarE2ETrackLogTests.swift in Sources */,
+				A32270000000000000000046 /* RadarE2EServer.swift in Sources */,
+				A32270000000000000000047 /* RadarE2EServerTests.swift in Sources */,
+				A32270000000000000000048 /* RadarE2EConfiguration.swift in Sources */,
+				A32270000000000000000049 /* RadarE2EScenario.swift in Sources */,
 				A322700000000000000000E3 /* RadarE2EPermissionFlow.swift in Sources */,
 				A322700000000000000000E4 /* RadarE2EPermissionFlowTests.swift in Sources */,
 				BABC4B9F300597970035CBDB /* MockRadarPermissionsHelper.swift in Sources */,
@@ -1925,7 +1940,7 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		A32270000000000000000010 /* Sources */ = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A32270000000000000000005 /* RadarE2ETestHost.swift in Sources */, A32270000000000000000006 /* RadarE2EConfiguration.swift in Sources */, A32270000000000000000035 /* RadarE2ESDK.swift in Sources */, A32270000000000000000037 /* RadarE2EScenario.swift in Sources */, A3227000000000000000003D /* RadarE2ETrackLog.swift in Sources */, A322700000000000000000E2 /* RadarE2EPermissionFlow.swift in Sources */, ); runOnlyForDeploymentPostprocessing = 0; };
-		A32270000000000000000026 /* Sources */ = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A32270000000000000000021 /* RadarTrackOncePermissionUITests.swift in Sources */, A32270000000000000000041 /* RadarTrackingPermissionUITests.swift in Sources */, A3227000000000000000003A /* RadarE2EPermissionUITestCase.swift in Sources */, A32270000000000000000039 /* RadarE2EScenario.swift in Sources */, A32270000000000000000040 /* RadarE2EConfiguration.swift in Sources */, ); runOnlyForDeploymentPostprocessing = 0; };
+		A32270000000000000000026 /* Sources */ = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A32270000000000000000021 /* RadarTrackOncePermissionUITests.swift in Sources */, A32270000000000000000041 /* RadarTrackingPermissionUITests.swift in Sources */, A3227000000000000000003A /* RadarE2EPermissionUITestCase.swift in Sources */, A32270000000000000000039 /* RadarE2EScenario.swift in Sources */, A32270000000000000000040 /* RadarE2EConfiguration.swift in Sources */, A32270000000000000000045 /* RadarE2EServer.swift in Sources */, A3227000000000000000004A /* RadarE2ETrackLog.swift in Sources */, A3227000000000000000004C /* RadarMovementUITests.swift in Sources */, ); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */

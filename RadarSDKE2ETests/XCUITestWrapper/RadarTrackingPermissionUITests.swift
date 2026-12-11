@@ -2,8 +2,6 @@ import CoreLocation
 import XCTest
 
 private extension RadarE2EResult {
-    /// The tracks whose server response the host has logged.
-    var respondedTracks: [Track] { (tracks ?? []).filter { $0.statusCode != nil } }
     /// The regions the SDK's bubble geofence made.
     var bubbleRegions: [Region] { (regions ?? []).bubbles }
 
@@ -22,17 +20,10 @@ private extension [RadarE2EResult.Region] {
 }
 
 private extension RadarE2ETrackingForm {
-    /// Slack for the launch, the fix and the round trip.
-    static let margin: TimeInterval = 15
-
-    /// Counted from launch: the host clears old regions, then waits for the SDK config, and a failed fix (`ERROR_LOCATION` is allowed) costs a whole tick, so the first track can take two.
-    var firstTrackTimeout: TimeInterval { Self.regionsClearedWait + Self.configWait + 2 * updateInterval + Self.margin }
     /// Counted from launch, so it holds the first track's wait plus one more tick and the second round trip.
     var secondTrackTimeout: TimeInterval { firstTrackTimeout + updateInterval + Self.margin }
     /// The relaunched timer can lose a tick to a failed fix too, and the launch and the round trip add their own margin.
     var resumeTimeout: TimeInterval { 2 * updateInterval + 3 * Self.margin }
-    /// A fix taken before the move costs a tick and a failed fix another, so the track at the moved location can take three.
-    var trackAfterMoveTimeout: TimeInterval { 3 * updateInterval + Self.margin }
     /// More than one interval: a timer that still ran would send a track in it.
     var quietWindow: TimeInterval { updateInterval + Self.margin }
     /// More than three ticks: a timer that ran would still send two tracks after one failed fix, and one track is allowed from the SDK's location monitoring.
@@ -40,8 +31,6 @@ private extension RadarE2ETrackingForm {
 }
 
 final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
-    /// `RADAR_E2E_TRACKING_OPTIONS=preset` runs the SDK presets unchanged. Unset, empty or anything else runs the custom intervals.
-    private static let intervals: RadarE2ETrackingIntervals = ProcessInfo.processInfo.environment["RADAR_E2E_TRACKING_OPTIONS"] == "preset" ? .preset : .custom
     private static let continuousForm = RadarE2ETrackingForm(preset: .continuous, script: .keepTracking, intervals: intervals)
     private static let responsiveForm = RadarE2ETrackingForm(preset: .responsive, script: .keepTracking, intervals: intervals)
     /// A bubble that a later fix replaces is listed twice, or not at all, for a moment.
@@ -50,8 +39,6 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
     private static let stopSettleWindow: TimeInterval = 3
     /// How long a slow device may take to start tracking once the permission prompts close.
     private static let trackingStartTimeout: TimeInterval = 30
-    /// The host publishes about once a second.
-    private static let snapshotTimeout: TimeInterval = 5
     private nonisolated static let fixtureTolerance: CLLocationDistance = 100
     /// About 500 m north of the fixture.
     private nonisolated static let movedLocation = CLLocation(latitude: 40.78832, longitude: -73.97536)
@@ -63,34 +50,11 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
         }
     }
 
-    private func launchTracking(
-        _ form: RadarE2ETrackingForm, request: RadarE2EPermissionRequest, answers: [PromptAnswer]
-    ) throws -> XCUIApplication {
-        let formJSON = try XCTUnwrap(String(data: JSONEncoder().encode(form), encoding: .utf8))
-        return try launch(.startTracking, request: request, answers: answers, environment: [RadarE2EEnvironment.trackingForm: formJSON])
-    }
-
-    /// Waits for a result the host published `seconds` after `result`, by the host's own clock. A host that stopped publishing fails this wait.
-    private func laterResult(of host: XCUIApplication, after earlier: RadarE2EResult, seconds: TimeInterval) throws -> RadarE2EResult {
-        let target = try XCTUnwrap(earlier.elapsed, "The host published no elapsed time.") + seconds
-        return try XCTUnwrap(
-            try result(of: host, within: seconds + Self.snapshotTimeout) { ($0.elapsed ?? 0) >= target },
-            "The host published no result \(seconds) s later within \(seconds + Self.snapshotTimeout) s. \(describeLatestResult(of: host))")
-    }
-
     private func describe(_ tracks: [RadarE2EResult.Track]) -> String {
         func text(_ value: Double?) -> String { value.map { "\($0)" } ?? "missing" }
         return tracks.map {
             "\($0.source ?? "no source") at \(text($0.latitude)), \(text($0.longitude)), accuracy \(text($0.accuracy)) m, age \(text($0.updatedAtMsDiff)) ms"
         }.joined(separator: "; ")
-    }
-
-    /// A track the SDK rejected, even after a 200, reaches `didFail`, and remote tracking options set `failure`. Either one means the tracks prove nothing.
-    /// `ERROR_LOCATION` is allowed because it sends no track: a real device can fail one location request right after a test moves its spoofed location.
-    private func assertTrackedCleanly(_ result: RadarE2EResult, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertNotNil(result.failures, "The host reported no failures list.", file: file, line: line)
-        XCTAssertEqual((result.failures ?? []).filter { $0 != "ERROR_LOCATION" }, [], "The SDK reported a failure.", file: file, line: line)
-        XCTAssertNil(result.failure, file: file, line: line)
     }
 
     // @TestmoId:1784
