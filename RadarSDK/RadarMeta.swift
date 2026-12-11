@@ -12,15 +12,15 @@ import Foundation
 final class RadarMeta: NSObject, @unchecked Sendable {
     let trackingOptions: RadarTrackingOptions?
     let sdkConfiguration: RadarSdkConfiguration?
-    
+
     init(trackingOptions: RadarTrackingOptions?, sdkConfiguration: RadarSdkConfiguration?) {
         self.trackingOptions = trackingOptions
         self.sdkConfiguration = sdkConfiguration
     }
 
     static func from(dictionary dict: [String: Any]?) -> RadarMeta? {
-        var trackingOptions: RadarTrackingOptions? = nil
-        var sdkConfiguration: RadarSdkConfiguration? = nil
+        var trackingOptions: RadarTrackingOptions?
+        var sdkConfiguration: RadarSdkConfiguration?
         if let dict {
             if let trackingOptionsDict = dict["trackingOptions"] as? [String: Any] {
                 trackingOptions = RadarTrackingOptions(from: trackingOptionsDict)
