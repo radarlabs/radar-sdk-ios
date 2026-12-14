@@ -28,6 +28,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 @interface RadarPreparedFraudPayloadWrapper : NSObject
 - (NSURLRequest *_Nullable)prepareRequest:(NSURLRequest *)request error:(NSError *_Nullable *_Nullable)error;
+- (void)assertRequest:(NSURLRequest *)request completionHandler:(void (^)(NSURLRequest *request))completionHandler;
 @end
 
 typedef void (^_Nonnull RadarTrackAPICompletionHandler)(RadarStatus status,

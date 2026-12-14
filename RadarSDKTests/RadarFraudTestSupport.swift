@@ -88,15 +88,18 @@ final class MockCollectingFraudInstance: NSObject, @unchecked Sendable {
     let result: [String: Any]?
     private let missingSelectors: Set<String>
     private let compatibilityVersion: NSObject?
+    private let storedAppAttestKeyId: String?
 
     init(
         result: [String: Any]?,
         missingSelectors: Set<String> = [],
-        compatibilityVersion: NSObject? = NSNumber(value: 1)
+        compatibilityVersion: NSObject? = NSNumber(value: 1),
+        appAttestKeyId: String? = nil
     ) {
         self.result = result
         self.missingSelectors = missingSelectors
         self.compatibilityVersion = compatibilityVersion
+        self.storedAppAttestKeyId = appAttestKeyId
     }
 
     override func responds(to selector: Selector!) -> Bool {
@@ -137,21 +140,53 @@ final class MockCollectingFraudInstance: NSObject, @unchecked Sendable {
 
     @objc(clearSharing)
     func clearSharing() {}
+
+    @objc(appAttestKeyId)
+    func appAttestKeyId() -> String? {
+        storedAppAttestKeyId
+    }
 }
 
 final class MockPreparedFraudPayloadInstance: NSObject {
     let result: [String: Any]?
     private let resultForOptions: (([String: Any]) -> [String: Any]?)?
+    // Set to stand in for a fraud SDK whose prepared payloads can assert over the sealed body.
+    private let assertionForOptions: (([String: Any]) -> [String: Any])?
 
     private(set) var capturedOptions: [[String: Any]] = []
+    private(set) var capturedAssertOptions: [[String: Any]] = []
+    // Set to stand in for a fraud SDK that doesn't answer; the test can call the held completion later.
+    private let holdsAssertCompletion: Bool
+    private(set) var heldAssertCompletion: (([String: Any]) -> Void)?
 
     init(
         result: [String: Any]?,
-        resultForOptions: (([String: Any]) -> [String: Any]?)? = nil
+        resultForOptions: (([String: Any]) -> [String: Any]?)? = nil,
+        assertionForOptions: (([String: Any]) -> [String: Any])? = nil,
+        holdsAssertCompletion: Bool = false
     ) {
         self.result = result
         self.resultForOptions = resultForOptions
+        self.assertionForOptions = assertionForOptions
+        self.holdsAssertCompletion = holdsAssertCompletion
         super.init()
+    }
+
+    override func responds(to selector: Selector!) -> Bool {
+        if NSStringFromSelector(selector) == "assertWithOptions:completionHandler:" {
+            return assertionForOptions != nil
+        }
+        return super.responds(to: selector)
+    }
+
+    @objc(assertWithOptions:completionHandler:)
+    func assert(options: [String: Any], completionHandler: @escaping ([String: Any]) -> Void) {
+        capturedAssertOptions.append(options)
+        if holdsAssertCompletion {
+            heldAssertCompletion = completionHandler
+            return
+        }
+        completionHandler(assertionForOptions?(options) ?? [:])
     }
 
     @objc(sealWithOptions:)

@@ -63,6 +63,7 @@
                      completionHandler:(void (^)(RadarStatus status, CLLocation *_Nullable location, BOOL stopped))completionHandler;
 - (void)updateTrackingFromMeta:(RadarMeta *_Nullable)meta;
 - (void)getVerifiedConfigWithSecondaryHost:(BOOL)useSecondaryVerifiedHost
+                            appAttestKeyId:(NSString *_Nullable)appAttestKeyId
                                  traceSpan:(RadarTraceSpan *)traceSpan
                          completionHandler:(void (^)(RadarStatus status, RadarConfig *_Nullable config))completionHandler;
 - (void)searchBeaconsNear:(CLLocation *)location
@@ -199,11 +200,13 @@
 }
 
 - (void)getVerifiedConfigWithSecondaryHost:(BOOL)useSecondaryVerifiedHost
+                            appAttestKeyId:(NSString *_Nullable)appAttestKeyId
                                  traceSpan:(RadarTraceSpan *)traceSpan
                          completionHandler:(void (^)(RadarStatus, RadarConfig *_Nullable))completionHandler {
     [[RadarAPIClient sharedInstance] getConfigForUsage:@"verify"
                                               verified:YES
                               useSecondaryVerifiedHost:useSecondaryVerifiedHost
+                                        appAttestKeyId:appAttestKeyId
                                              traceSpan:traceSpan
                                      completionHandler:completionHandler];
 }

@@ -9,7 +9,8 @@ private final class TrackTestCallback: @unchecked Sendable {
     init(_ invoke: @escaping () -> Void) { self.invoke = invoke }
 }
 
-final class MainQueueAPIHelperMock: RadarAPIHelperMock {
+// Not final: RadarTrackVerifiedManagerTests subclasses it to answer /config per host.
+class MainQueueAPIHelperMock: RadarAPIHelperMock {
     /// Called with the URL of each request before the response. Use it to change SDK state while a request is in flight.
     var onRequest: ((String) -> Void)?
 
@@ -22,6 +23,7 @@ final class MainQueueAPIHelperMock: RadarAPIHelperMock {
         logPayload: Bool,
         extendedTimeout: Bool,
         prepareRequest: RadarAPIRequestPreparation?,
+        assertRequest: RadarAPIRequestAssertion?,
         preparationFailureHandler: ((Error) -> Void)?,
         trace: (any RadarAPIRequestTrace)?,
         completionHandler: RadarAPICompletionHandler?
@@ -34,6 +36,7 @@ final class MainQueueAPIHelperMock: RadarAPIHelperMock {
                 trace: trace, completionHandler: completionHandler)
             return
         }
+        // Only the sealed body reaches the mocked response, so App Attest headers aren't needed here.
         do {
             let headers = Self.headers(headers, tracedBy: trace)
             var request = URLRequest(url: try XCTUnwrap(URL(string: url)))
