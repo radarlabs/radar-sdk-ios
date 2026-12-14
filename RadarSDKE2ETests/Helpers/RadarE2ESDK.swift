@@ -4,6 +4,9 @@ import CoreLocation
 
 struct RadarE2EFailure: LocalizedError {
     let message: String
+    /// The SDK state a `trackOnce` run that never called back ended with. Nil for any other failure.
+    var useSwiftLocationManager: Bool?
+    var locationEvents: [String]?
 
     init(_ message: String) {
         self.message = message
@@ -24,6 +27,10 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
         let events: [RadarEvent]?
         let user: RadarUser?
         var trackExchanges: [RadarE2ETrackLog.Exchange] = []
+        /// The SDK config's `useSwiftLocationManagerV2` when the callback arrived.
+        var useSwiftLocationManager: Bool?
+        /// The location outcomes the SDK logged while `trackOnce` ran.
+        var locationEvents: [String] = []
 
         var trackRequestCount: Int { trackExchanges.count }
     }
@@ -32,6 +39,7 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
 
     private static let trackOnceTimeoutSeconds = 25
     private static let fixtureToleranceMeters: CLLocationDistance = 100
+    private static let trackingLocationEventCount = 10
     private var trackLog: RadarE2ETrackLog
     private let regionMonitor = CLLocationManager()
     private var failureStatuses: [RadarStatus] = []
@@ -89,6 +97,7 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
     /// Throws if the callback never arrives. A request or response the SDK did not log shows up in `trackExchanges`, not as a throw.
     func trackOnce(form: RadarE2ETrackOnceForm) async throws -> TrackOnceOutcome {
         let exchangesBefore = trackLog.exchanges.count
+        let locationEventsBefore = trackLog.locationEvents.count
         let (callbacks, callback) = AsyncStream<TrackOnceOutcome>.makeStream(bufferingPolicy: .bufferingNewest(1))
         // Not a sleeping Task: a cancelled `Task.sleep` throws CancellationError, and XCTest then reports that in place of the test's own failure.
         let timeout = DispatchWorkItem { callback.finish() }
@@ -109,10 +118,16 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
         }
         var iterator = callbacks.makeAsyncIterator()
         guard var outcome = await iterator.next() else {
-            throw RadarE2EFailure("trackOnce did not call back within \(Self.trackOnceTimeoutSeconds) seconds.")
+            await RadarLogger.shared.awaitPendingLogs()
+            var failure = RadarE2EFailure("trackOnce did not call back within \(Self.trackOnceTimeoutSeconds) seconds.")
+            failure.useSwiftLocationManager = RadarSettings.sdkConfiguration?.useSwiftLocationManagerV2
+            failure.locationEvents = Array(trackLog.locationEvents.dropFirst(locationEventsBefore))
+            throw failure
         }
+        outcome.useSwiftLocationManager = RadarSettings.sdkConfiguration?.useSwiftLocationManagerV2
         await RadarLogger.shared.awaitPendingLogs()
         outcome.trackExchanges = trackLog.exchanges(since: exchangesBefore)
+        outcome.locationEvents = Array(trackLog.locationEvents.dropFirst(locationEventsBefore))
         return outcome
     }
 
@@ -146,7 +161,8 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
                 }
                 return result(for: outcome, failure: failure)
             } catch {
-                return .failed(error.localizedDescription)
+                let failure = error as? RadarE2EFailure
+                return .failed(error.localizedDescription, useSwiftLocationManager: failure?.useSwiftLocationManager, locationEvents: failure?.locationEvents)
             }
         case .startTracking:
             return await track(trackingForm, resume: false, progress: progress)
@@ -221,7 +237,7 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
             foreground: outcome.user?.foreground,
             source: outcome.user.map { Radar.stringForLocationSource($0.source) },
             trackRequestCount: outcome.trackRequestCount,
-            failure: failure)
+            failure: failure, useSwiftLocationManager: outcome.useSwiftLocationManager, locationEvents: outcome.locationEvents)
     }
 
     private func isNearFixture(_ location: CLLocation) -> Bool {
@@ -300,7 +316,7 @@ extension RadarE2ESDK {
             failure: ranWithOtherOptions ? "Tracking used options other than the requested preset: the project returned remote tracking options." : nil,
             isTracking: isTracking, tracks: tracks, regions: monitoredRegions(),
             elapsed: ProcessInfo.processInfo.systemUptime - startedAt, useSwiftLocationManager: RadarSettings.sdkConfiguration?.useSwiftLocationManagerV2,
-            regionsAtStop: regionsAtStop, failures: failureStatuses.map(Radar.stringForStatus))
+            regionsAtStop: regionsAtStop, failures: failureStatuses.map(Radar.stringForStatus), locationEvents: Array(trackLog.locationEvents.suffix(Self.trackingLocationEventCount)))
     }
 
     private static func trackingOptions(for form: RadarE2ETrackingForm) -> RadarTrackingOptions {

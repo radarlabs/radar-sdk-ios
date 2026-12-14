@@ -6,6 +6,10 @@ final class RadarE2ETrackLogTests: XCTestCase {
         {"userId":"ios-e2e-1","foreground":true,"source":"FOREGROUND_LOCATION","location":{"type":"Point","coordinates":[-73.97536,40.78382]}}
         """
 
+    /// The Swift location manager logs with a leading eagle; the Objective-C one logs the bare message.
+    private static let locationLogPrefixes = ["🦅 ", ""]
+    private static let backgroundSuffix = " | backgroundTimeRemaining = 29.5"
+
     private func requestLine(_ path: String, method: String = "POST", host: String = host, params: String = "{}") -> String {
         "📍 Radar API request | method = \(method); url = \(host)\(path); headers = {\"Authorization\":\"test-header-value\"}; params = \(params) | backgroundTimeRemaining = 29.5"
     }
@@ -120,5 +124,69 @@ final class RadarE2ETrackLogTests: XCTestCase {
         log.record(requestLine("/v1/track"))
         log.record(requestLine("/v1/track/replay"))
         XCTAssertEqual(log.exchanges(since: 1).map(\.url), ["\(Self.host)/v1/track/replay"])
+    }
+
+    func testRecordKeepsHandledLocationSourceAsLocationEvent() {
+        for prefix in Self.locationLogPrefixes {
+            var log = makeLog()
+            log.record("\(prefix)Handling location | source = FOREGROUND_LOCATION; location = <+40.78382,-73.97536> +/- 5.00m\(Self.backgroundSuffix)")
+            XCTAssertEqual(log.locationEvents, ["handled FOREGROUND_LOCATION"], "prefix \"\(prefix)\"")
+        }
+    }
+
+    func testRecordKeepsHandledLocationSourceWhenNothingFollowsIt() {
+        var log = makeLog()
+        log.record("Handling location | source = BACKGROUND_LOCATION\(Self.backgroundSuffix)")
+        XCTAssertEqual(log.locationEvents, ["handled BACKGROUND_LOCATION"])
+    }
+
+    func testRecordKeepsLocationTimeoutAsLocationEvent() {
+        for prefix in Self.locationLogPrefixes {
+            var log = makeLog()
+            log.record("\(prefix)Location timeout\(Self.backgroundSuffix)")
+            XCTAssertEqual(log.locationEvents, ["timeout"], "prefix \"\(prefix)\"")
+        }
+    }
+
+    func testRecordKeepsLocationErrorDomainAndCodeAsLocationEvent() {
+        for prefix in Self.locationLogPrefixes {
+            var log = makeLog()
+            log.record("\(prefix)CLLocation manager error | error = Error Domain=kCLErrorDomain Code=1 \"(null)\"\(Self.backgroundSuffix)")
+            XCTAssertEqual(log.locationEvents, ["error kCLErrorDomain 1"], "prefix \"\(prefix)\"")
+        }
+    }
+
+    func testRecordKeepsLocationEventsInLogOrder() {
+        var log = makeLog()
+        log.record("🦅 Handling location | source = FOREGROUND_LOCATION; location = <+40.78382,-73.97536>\(Self.backgroundSuffix)")
+        log.record("🦅 Location timeout\(Self.backgroundSuffix)")
+        log.record("CLLocation manager error | error = Error Domain=kCLErrorDomain Code=0 \"(null)\"\(Self.backgroundSuffix)")
+        XCTAssertEqual(log.locationEvents, ["handled FOREGROUND_LOCATION", "timeout", "error kCLErrorDomain 0"])
+    }
+
+    func testRecordIgnoresUnrelatedLinesForLocationEvents() {
+        var log = makeLog()
+        log.record("🦅 Starting tracking\(Self.backgroundSuffix)")
+        log.record("Location timeout reached later\(Self.backgroundSuffix)")
+        log.record(requestLine("/v1/track", params: #"{"source":"Location timeout"}"#))
+        XCTAssertEqual(log.locationEvents, [])
+    }
+
+    func testRecordReplacesUnexpectedLocationSourceWithOther() {
+        var log = makeLog()
+        log.record("🦅 Handling location | source = https://api.example.com/v1?key=secret; location = <+40.78382,-73.97536>\(Self.backgroundSuffix)")
+        XCTAssertEqual(log.locationEvents, ["handled other"])
+    }
+
+    func testRecordReplacesUnexpectedErrorDomainWithOtherAndKeepsCode() {
+        var log = makeLog()
+        log.record("🦅 CLLocation manager error | error = Error Domain=https://api.example.com/v1?key=secret Code=1 \"(null)\"\(Self.backgroundSuffix)")
+        XCTAssertEqual(log.locationEvents, ["error other 1"])
+    }
+
+    func testRecordDropsNonNumericErrorCode() {
+        var log = makeLog()
+        log.record("🦅 CLLocation manager error | error = Error Domain=kCLErrorDomain Code=secret \"(null)\"\(Self.backgroundSuffix)")
+        XCTAssertEqual(log.locationEvents, ["error other"])
     }
 }

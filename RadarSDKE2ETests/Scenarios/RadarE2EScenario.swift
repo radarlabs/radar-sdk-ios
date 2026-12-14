@@ -107,12 +107,27 @@ struct RadarE2EResult: Codable {
     var regions: [Region]?
     /// Seconds since `startTracking` was called, or since the scenario started on `resumeTracking`, on a monotonic clock. A UI test waits for it to advance, so a host that stopped publishing can't pass a quiet window. Set for tracking scenarios.
     var elapsed: Double?
-    /// The SDK config's `useSwiftLocationManagerV2`, which tells which location manager the run exercised. Set for tracking scenarios.
+    /// The SDK config's `useSwiftLocationManagerV2`, which tells which location manager the run exercised. Set for every scenario that ran. `trackOnce` reads it when its callback arrives, or when it gives up waiting for one.
     var useSwiftLocationManager: Bool?
     /// The regions the host monitored when `stopAfterFirstTrack` called `stopTracking`. Nil until then.
     var regionsAtStop: [Region]?
     /// Every `didFail(status:)` the delegate got, in order. `status` is only the first. Set for tracking scenarios.
     var failures: [String]?
+    /// The SDK's location outcomes, in order: "handled <SOURCE>", "timeout", or "error <domain> <code>". `trackOnce` reports those since the call began, tracking scenarios the last 10.
+    var locationEvents: [String]?
+    /// The steps the host took to get its location permission, each with the seconds since launch, such as `0.3 s requested whenInUse`. The host app sets it on every result.
+    var permissionSteps: [String]?
+
+    /// The status of the result the host publishes while it waits for a permission answer, before the run starts.
+    static let waitingStatus = "WAITING"
+
+    /// Whether the host has yet to start the run, so this result carries only `permissionSteps` and `locationAuthorization`.
+    var isWaiting: Bool { status == Self.waitingStatus }
+
+    /// The result the host publishes while it waits for a permission answer.
+    static var waiting: RadarE2EResult {
+        RadarE2EResult(status: waitingStatus, userIdMatches: false, foreground: nil, source: nil, trackRequestCount: 0, failure: nil)
+    }
 
     /// One logged track exchange: the request the SDK sent and the status of its response.
     struct Track: Codable {
@@ -136,7 +151,9 @@ struct RadarE2EResult: Codable {
         let radius: Double?
     }
 
-    static func failed(_ message: String) -> RadarE2EResult {
-        RadarE2EResult(status: "FAILED", userIdMatches: false, foreground: nil, source: nil, trackRequestCount: 0, failure: message)
+    static func failed(_ message: String, useSwiftLocationManager: Bool? = nil, locationEvents: [String]? = nil) -> RadarE2EResult {
+        RadarE2EResult(
+            status: "FAILED", userIdMatches: false, foreground: nil, source: nil, trackRequestCount: 0, failure: message,
+            useSwiftLocationManager: useSwiftLocationManager, locationEvents: locationEvents)
     }
 }
