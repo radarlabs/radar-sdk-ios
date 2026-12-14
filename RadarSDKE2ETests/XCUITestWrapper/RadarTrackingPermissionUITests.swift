@@ -15,13 +15,6 @@ private extension RadarE2EResult {
     }
 }
 
-private extension RadarE2EResult.Track {
-    func distance(from location: CLLocation) -> CLLocationDistance {
-        guard let latitude, let longitude else { return .infinity }
-        return CLLocation(latitude: latitude, longitude: longitude).distance(from: location)
-    }
-}
-
 private extension [RadarE2EResult.Region] {
     var bubbles: [Element] { filter { $0.identifier.hasPrefix("radar_bubble_") } }
     /// Every region the SDK registers: its bubble, synced geofences and beacons.
@@ -82,7 +75,7 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
         let target = try XCTUnwrap(earlier.elapsed, "The host published no elapsed time.") + seconds
         return try XCTUnwrap(
             try result(of: host, within: seconds + Self.snapshotTimeout) { ($0.elapsed ?? 0) >= target },
-            "The host published no result \(seconds) s later within \(seconds + Self.snapshotTimeout) s.")
+            "The host published no result \(seconds) s later within \(seconds + Self.snapshotTimeout) s. \(describeLatestResult(of: host))")
     }
 
     private func describe(_ tracks: [RadarE2EResult.Track]) -> String {
@@ -108,7 +101,7 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
 
         let first = try XCTUnwrap(
             try result(of: host, within: form.firstTrackTimeout) { !$0.respondedTracks.isEmpty },
-            "No track got a response within \(form.firstTrackTimeout) s.")
+            "No track got a response within \(form.firstTrackTimeout) s. \(describeLatestResult(of: host))")
         // The host's clock starts at startTracking, so a track before one interval means startTracking sent one at once.
         XCTAssertGreaterThanOrEqual(
             try XCTUnwrap(first.elapsed), form.updateInterval, "A track got a response before the first \(form.updateInterval) s tick.")
@@ -116,7 +109,7 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
             try result(of: host, within: launched.addingTimeInterval(form.secondTrackTimeout).timeIntervalSinceNow) {
                 $0.respondedTracks.count >= 2
             },
-            "A second track did not get a response within \(form.secondTrackTimeout) s of launch.")
+            "A second track did not get a response within \(form.secondTrackTimeout) s of launch. \(describeLatestResult(of: host))")
         XCTAssertGreaterThanOrEqual(
             try XCTUnwrap(snapshot.elapsed), 2 * form.updateInterval, "Two tracks got responses sooner than two \(form.updateInterval) s ticks.")
 
@@ -143,7 +136,10 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
             try result(of: host, within: form.trackAfterMoveTimeout) {
                 $0.firstRespondedTrack(after: respondedBeforeMove, near: Self.movedLocation, within: Self.fixtureTolerance) != nil
             },
-            "No timer track within \(Self.fixtureTolerance) m of the moved location got a 200 response within \(form.trackAfterMoveTimeout) s of the move.")
+            """
+            No timer track within \(Self.fixtureTolerance) m of the moved location got a 200 response within \(form.trackAfterMoveTimeout) s of the move. \
+            \(describeLatestResult(of: host))
+            """)
 
         assertTrackedCleanly(afterMove)
         let track = try XCTUnwrap(
@@ -161,7 +157,10 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
 
         let stopped = try XCTUnwrap(
             try result(of: host, within: form.firstTrackTimeout) { $0.regionsAtStop != nil },
-            "stopTracking was not called within \(form.firstTrackTimeout) s: no track got a response while a region was monitored.")
+            """
+            stopTracking was not called within \(form.firstTrackTimeout) s: no track got a response while a region was monitored. \
+            \(describeLatestResult(of: host))
+            """)
         let regionsAtStop = try XCTUnwrap(stopped.regionsAtStop)
         XCTAssertEqual(stopped.respondedTracks.first?.statusCode, 200)
         XCTAssertFalse(regionsAtStop.bubbles.isEmpty, "No bubble geofence was monitored when stopTracking was called.")
@@ -190,13 +189,16 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
             try result(of: host, within: form.firstTrackTimeout) {
                 $0.respondedTracks.contains { $0.statusCode == 200 } && $0.bubbleRegions.count == 1
             },
-            "No track got a 200 response, with one bubble geofence set, within \(form.firstTrackTimeout) s.")
+            "No track got a 200 response, with one bubble geofence set, within \(form.firstTrackTimeout) s. \(describeLatestResult(of: host))")
 
         let settledAt = try XCTUnwrap(bubbled.elapsed, "The host published no elapsed time.") + Self.bubbleSettleWindow
         let settleTimeout = Self.bubbleSettleWindow + form.updateInterval + Self.snapshotTimeout
         let snapshot = try XCTUnwrap(
             try result(of: host, within: settleTimeout) { ($0.elapsed ?? 0) >= settledAt && $0.bubbleRegions.count == 1 },
-            "No snapshot with one bubble geofence came \(Self.bubbleSettleWindow) s after the first one, within \(settleTimeout) s.")
+            """
+            No snapshot with one bubble geofence came \(Self.bubbleSettleWindow) s after the first one, within \(settleTimeout) s. \
+            \(describeLatestResult(of: host))
+            """)
         let bubble = try XCTUnwrap(snapshot.bubbleRegions.first)
         XCTAssertEqual(bubble.radius, 100)
         let center = CLLocation(latitude: try XCTUnwrap(bubble.latitude), longitude: try XCTUnwrap(bubble.longitude))
@@ -217,7 +219,7 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
 
         let started = try XCTUnwrap(
             try result(of: host, within: Self.trackingStartTimeout) { $0.isTracking == true },
-            "Tracking did not start within \(Self.trackingStartTimeout) s.")
+            "Tracking did not start within \(Self.trackingStartTimeout) s. \(describeLatestResult(of: host))")
         let later = try laterResult(of: host, after: started, seconds: form.timerQuietWindow)
         XCTAssertLessThanOrEqual(later.trackRequestCount, 1, "More than one track was sent within \(form.timerQuietWindow) s, so a timer ran.")
         XCTAssertEqual(later.locationAuthorization, "authorizedWhenInUse")
@@ -230,13 +232,13 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
         let host = try launchTracking(form, request: .whenInUse, answers: [.allowWhileUsing])
         _ = try XCTUnwrap(
             try result(of: host, within: form.firstTrackTimeout) { !$0.respondedTracks.isEmpty },
-            "No track got a response within \(form.firstTrackTimeout) s.")
+            "No track got a response within \(form.firstTrackTimeout) s. \(describeLatestResult(of: host))")
 
         relaunch(host)
 
         let resumed = try XCTUnwrap(
             try result(of: host, within: form.resumeTimeout) { $0.isTracking == true && !$0.respondedTracks.isEmpty },
-            "The relaunched host did not track and get a response within \(form.resumeTimeout) s.")
+            "The relaunched host did not track and get a response within \(form.resumeTimeout) s. \(describeLatestResult(of: host))")
         assertTrackedCleanly(resumed)
         XCTAssertEqual(resumed.isTracking, true)
         for track in resumed.respondedTracks {
@@ -256,7 +258,7 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
 
         let failed = try XCTUnwrap(
             try result(of: host, within: Self.trackingStartTimeout) { $0.status == "ERROR_PERMISSIONS" && $0.isTracking == false },
-            "startTracking did not fail with ERROR_PERMISSIONS within \(Self.trackingStartTimeout) s.")
+            "startTracking did not fail with ERROR_PERMISSIONS within \(Self.trackingStartTimeout) s. \(describeLatestResult(of: host))")
 
         let later = try laterResult(of: host, after: failed, seconds: form.quietWindow)
         XCTAssertEqual(later.trackRequestCount, 0, "A track was sent within \(form.quietWindow) s without location permission.")

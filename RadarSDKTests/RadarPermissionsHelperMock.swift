@@ -6,23 +6,31 @@
 //
 
 import CoreLocation
+import Foundation
 
 @testable import RadarSDK
 
-/// Reports the mock values instead of the device's authorization status and accuracy.
-final class RadarPermissionsHelperMock: RadarPermissionsHelper {
+/// Reports the mock values instead of the device's authorization status and accuracy. Conforms to both
+/// protocols so it can replace the helper in Swift and in Objective-C (`RadarLocationManager`, `RadarAPIClient`).
+final class RadarPermissionsHelperMock: NSObject, RadarPermissionsHelping, RadarObjCPermissionsHelping,
+    @unchecked Sendable
+{
     var mockLocationAuthorizationStatus: CLAuthorizationStatus = .notDetermined
     var mockLocationAccuracyAuthorization: CLAccuracyAuthorization = .fullAccuracy
 
-    override func locationAuthorizationStatus() -> CLAuthorizationStatus {
+    func locationAuthorizationStatus() -> CLAuthorizationStatus {
         mockLocationAuthorizationStatus
     }
 
-    override func currentLocationAuthorizationStatus() -> CLAuthorizationStatus {
+    func currentLocationAuthorizationStatus() -> CLAuthorizationStatus {
         mockLocationAuthorizationStatus
     }
 
-    override func locationAccuracyAuthorization() -> CLAccuracyAuthorization {
+    func locationAccuracyAuthorization() -> CLAccuracyAuthorization {
         mockLocationAccuracyAuthorization
+    }
+
+    func isRangingAvailable() -> Bool {
+        CLLocationManager.isRangingAvailable()
     }
 }
