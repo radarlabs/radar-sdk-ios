@@ -1,4 +1,12 @@
+import CoreLocation
 import XCTest
+
+extension RadarE2EResult.Track {
+    func distance(from location: CLLocation) -> CLLocationDistance {
+        guard let latitude, let longitude else { return .infinity }
+        return CLLocation(latitude: latitude, longitude: longitude).distance(from: location)
+    }
+}
 
 /// Base class for UI tests that run a `RadarE2ETestHost` scenario behind the system location prompts.
 @MainActor
@@ -55,10 +63,42 @@ class RadarE2EPermissionUITestCase: XCTestCase {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         for answer in answers {
             let button = springboard.alerts.buttons[answer.rawValue]
-            XCTAssertTrue(button.waitForExistence(timeout: Self.promptTimeout), "The location prompt never offered \(answer).")
+            XCTAssertTrue(
+                button.waitForExistence(timeout: Self.promptTimeout),
+                "The location prompt never offered \(answer). \(describeScreen(of: host))")
             button.tap()
         }
         return host
+    }
+
+    /// The alerts springboard shows and the host's last result, for a failure message.
+    private func describeScreen(of host: XCUIApplication) -> String {
+        "Alerts on screen: \(describeAlerts(on: XCUIApplication(bundleIdentifier: "com.apple.springboard"))). \(describeLatestResult(of: host))"
+    }
+
+    private func describeAlerts(on springboard: XCUIApplication) -> String {
+        let alerts = springboard.alerts.allElementsBoundByIndex.map { alert in
+            "\"\(alert.label)\" with buttons \(alert.buttons.allElementsBoundByIndex.map(\.label))"
+        }
+        return alerts.isEmpty ? "none" : alerts.joined(separator: "; ")
+    }
+
+    /// Describes what the host's result label shows now, for a failure message. It reads the label once, so call it only after a wait has failed.
+    /// It names no user ID, key or URL: only the label text, the result's state, the host's permission steps, each track's source, status and distance from the fixture, and the SDK's location outcomes.
+    func describeLatestResult(of host: XCUIApplication) -> String {
+        let label = host.staticTexts["radar-e2e-result"]
+        guard label.exists else { return "The host showed no result label." }
+        guard let result = Self.decodedResult(of: label) else { return "The host's label read \"\(label.label)\" and had published no result." }
+        func text<T>(_ value: T?) -> String { value.map { "\($0)" } ?? "missing" }
+        let tracks = (result.tracks ?? []).map { track in
+            let metres = track.distance(from: RadarE2EConfiguration.location)
+            return "\(track.source ?? "no source") \(track.statusCode.map(String.init) ?? "no response") \(metres.isFinite ? "\(Int(metres.rounded())) m" : "no location")"
+        }
+        return """
+            The host's label read "\(label.label)": status \(result.status); failures \(text(result.failures)); locationAuthorization \(text(result.locationAuthorization)); \
+            isTracking \(text(result.isTracking)); elapsed \(text(result.elapsed)) s; useSwiftLocationManager \(text(result.useSwiftLocationManager)); \
+            tracks \(tracks); locationEvents \(text(result.locationEvents)); permissionSteps \(text(result.permissionSteps)).
+            """
     }
 
     /// Terminates the host and launches it again with `resumeTracking`. It neither resets the permission nor sets the device location.
@@ -82,11 +122,11 @@ class RadarE2EPermissionUITestCase: XCTestCase {
     /// Waits for the result of the host's `trackOnce` run. Call it after `launch` or `relaunch` returns, so it can't read an earlier run's result.
     func trackOnceResult(of host: XCUIApplication) throws -> RadarE2EResult {
         let reported = try result(of: host, within: Self.resultTimeout) { _ in true }
-        return try XCTUnwrap(reported, "The host did not report a result.")
+        return try XCTUnwrap(reported, "The host did not report a result. \(describeScreen(of: host))")
     }
 
     /// Polls the host's result until `condition` holds, and returns the snapshot that first met it. Returns nil when `timeout` passes first.
-    /// A scenario that finishes publishes one result, so the first one decoded is the final one. A tracking scenario publishes about once a second.
+    /// It skips the waiting result the host publishes before its run starts. A scenario that finishes publishes one result after that, so the first one decoded is the final one. A tracking scenario publishes about once a second.
     /// Throws when the host publishes a failure before the condition holds, because it can then never hold.
     /// Wait for something that happens, never for something that doesn't: a host that stopped publishing would pass that wait.
     func result(
@@ -97,7 +137,7 @@ class RadarE2EPermissionUITestCase: XCTestCase {
         let matched = FirstMatch()
         let matches = XCTNSPredicateExpectation(
             predicate: NSPredicate { element, _ in
-                guard let result = Self.decodedResult(of: element), condition(result) || result.failure != nil else { return false }
+                guard let result = Self.decodedResult(of: element), !result.isWaiting, condition(result) || result.failure != nil else { return false }
                 matched.keep(result)
                 return true
             }, object: label)
