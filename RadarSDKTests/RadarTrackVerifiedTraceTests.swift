@@ -227,7 +227,7 @@ final class RadarTrackVerifiedTraceTests: XCTestCase {
 
     /// `fraudSDKAvailable: false` makes payload preparation fail as it does without a compatible fraud SDK.
     private func makeVerificationManager(
-        result: [String: Any]?, fraudSDKAvailable: Bool = true, permissions: RadarPermissionsHelper? = nil
+        result: [String: Any]?, fraudSDKAvailable: Bool = true, permissions: RadarPermissionsHelperMock? = nil
     ) throws -> ObjCVerificationManager {
         let fraudSDK = fraudSDKAvailable ? try XCTUnwrap(RadarSDKFraud(instance: makeCollectedFraudInstance(result: result))) : nil
         let manager = try XCTUnwrap(ObjCVerificationManager.makeFresh())
