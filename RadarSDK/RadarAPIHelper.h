@@ -24,7 +24,8 @@ typedef NSURLRequest *_Nullable (^RadarAPIRequestPreparation)(NSURLRequest *requ
 // The W3C traceparent header to send, or nil when the trace's session isn't sampled.
 @property (nonatomic, readonly, copy, nullable) NSString *traceparent;
 
-// Called when the request starts on the API queue. queueNanos is the time since the request was enqueued.
+// Called when the request starts. queueNanos is the time since the request was made, including any wait in the track
+// queue.
 - (void)requestStartedWithURL:(NSString *)url headers:(NSDictionary *_Nullable)headers queueNanos:(uint64_t)queueNanos;
 
 - (void)setResendCount:(NSInteger)count;
@@ -42,7 +43,6 @@ typedef NSURLRequest *_Nullable (^RadarAPIRequestPreparation)(NSURLRequest *requ
                       url:(NSString *)url
                   headers:(NSDictionary *_Nullable)headers
                    params:(NSDictionary *_Nullable)params
-                    sleep:(BOOL)sleep
                logPayload:(BOOL)logPayload
           extendedTimeout:(BOOL)extendedTimeout
         completionHandler:(RadarAPICompletionHandler _Nullable)completionHandler;
@@ -53,7 +53,6 @@ typedef NSURLRequest *_Nullable (^RadarAPIRequestPreparation)(NSURLRequest *requ
                       url:(NSString *)url
                   headers:(NSDictionary *_Nullable)headers
                    params:(NSDictionary *_Nullable)params
-                    sleep:(BOOL)sleep
                logPayload:(BOOL)logPayload
           extendedTimeout:(BOOL)extendedTimeout
            prepareRequest:(RadarAPIRequestPreparation _Nullable)prepareRequest
@@ -72,7 +71,6 @@ preparationFailureHandler:(void (^_Nullable)(NSError *error))preparationFailureH
                       url:(NSString *)url
                   headers:(NSDictionary *_Nullable)headers
                    params:(NSDictionary *_Nullable)params
-                    sleep:(BOOL)sleep
                logPayload:(BOOL)logPayload
           extendedTimeout:(BOOL)extendedTimeout
            prepareRequest:(RadarAPIRequestPreparation _Nullable)prepareRequest

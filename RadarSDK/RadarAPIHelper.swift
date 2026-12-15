@@ -16,7 +16,6 @@ extension URLSession: RadarURLSessionProtocol {}
 final class RadarAPIHelper: NSObject, Sendable {
     let session: RadarURLSessionProtocol
     let extendedSession: RadarURLSessionProtocol
-    let queue = makeQueue()
 
     // The shared client may exist before the app sets its timeout.
     private let timeoutInterval: @Sendable () -> TimeInterval
@@ -41,8 +40,6 @@ final class RadarAPIHelper: NSObject, Sendable {
         session = standardSession ?? Self.makeSession(.ephemeral, timeout: timeout)
         extendedSession = Self.makeSession(.default, timeout: timeout * 2.5)
     }
-
-    deinit { queue.finish() }
 
     private static func makeSession(_ configuration: URLSessionConfiguration, timeout: TimeInterval) -> URLSession {
         configuration.timeoutIntervalForRequest = timeout
