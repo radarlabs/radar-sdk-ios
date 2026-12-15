@@ -5,9 +5,6 @@
 //  Copyright © 2025 Radar Labs, Inc. All rights reserved.
 //
 
-// Swift and Objective-C used to handle retries in two places. One shared helper
-// keeps both paths in sync so each prepares the request again before a retry.
-
 import Foundation
 
 protocol RadarURLSessionProtocol: Sendable {

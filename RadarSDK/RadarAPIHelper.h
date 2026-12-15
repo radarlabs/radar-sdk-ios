@@ -5,9 +5,6 @@
 //  Copyright © 2019 Radar Labs, Inc. All rights reserved.
 //
 
-// RadarAPIHelper is internal, so Swift leaves it out of RadarSDK-Swift.h.
-// The Objective-C client still needs these declarations to call the Swift helper.
-
 #import <Foundation/Foundation.h>
 
 #import "Radar.h"
@@ -66,6 +63,7 @@ preparationFailureHandler:(void (^_Nullable)(NSError *error))preparationFailureH
 
 @end
 
+// Internal Swift types are absent from the generated Objective-C header.
 @interface RadarAPIHelper : NSObject <RadarAPIRequesting>
 
 - (instancetype)initWithStandardSession:(NSURLSession *)session;

@@ -1,7 +1,3 @@
-// The Objective-C client still needs callbacks while Swift callers use async/await.
-// Keeping the callback code here lets us preserve the gap between track requests
-// without making other Swift callers wait in the same queue.
-
 import Foundation
 
 // The Objective-C client and its test doubles both supply spans.

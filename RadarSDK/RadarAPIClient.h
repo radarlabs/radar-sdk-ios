@@ -5,9 +5,6 @@
 //  Copyright © 2019 Radar Labs, Inc. All rights reserved.
 //
 
-// Tests can't subclass the new Swift helper because it's final. The client uses
-// RadarAPIRequesting so tests can supply a mock without making real network calls.
-
 #import <Foundation/Foundation.h>
 
 #import "Radar.h"
