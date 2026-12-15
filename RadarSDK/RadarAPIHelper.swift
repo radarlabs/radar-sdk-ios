@@ -57,7 +57,8 @@ final class RadarAPIHelper: NSObject, Sendable {
 
     func retryingRequest(
         for request: URLRequest,
-        prepareRequest: ((URLRequest) throws -> URLRequest)? = nil
+        prepareRequest: ((URLRequest) throws -> URLRequest)? = nil,
+        trace: RequestTrace? = nil
     ) async throws -> (Data, URLResponse) {
         let timeout = timeoutInterval()
         // Set after `prepareRequest`, so a prepared request can't drop the timeout.
@@ -67,7 +68,10 @@ final class RadarAPIHelper: NSObject, Sendable {
             return attempt
         }
 
-        return try await Self.send(try requestForAttempt(), session: session, retry: requestForAttempt)
+        return try await Self.send(try requestForAttempt(), session: session) {
+            trace?.setResendCount(1)
+            return try requestForAttempt()
+        }
     }
 
     static func send(
@@ -93,7 +97,8 @@ final class RadarAPIHelper: NSObject, Sendable {
         query: [URLQueryItem] = [],
         headers: [String: String] = [:],
         body: [String: Any?] = [:],
-        prepareRequest: ((URLRequest) throws -> URLRequest)? = nil
+        prepareRequest: ((URLRequest) throws -> URLRequest)? = nil,
+        trace: RequestTrace? = nil
     ) async throws -> (Data, HTTPURLResponse) {
         return try await request(
             method: method,
@@ -101,18 +106,21 @@ final class RadarAPIHelper: NSObject, Sendable {
             query: query,
             headers: headers,
             body: try Self.jsonBody(body, method: method),
-            prepareRequest: prepareRequest
+            prepareRequest: prepareRequest,
+            trace: trace
         )
     }
 
-    /// Sends `body` as is, for callers that encode it themselves.
+    /// Sends `body` as is, for callers that encode it themselves. `trace` is the request's client span: the request
+    /// sends its traceparent, and the span ends before this returns or throws.
     func request(
         method: String,
         url: String,
         query: [URLQueryItem] = [],
         headers: [String: String] = [:],
         body: Data?,
-        prepareRequest: ((URLRequest) throws -> URLRequest)? = nil
+        prepareRequest: ((URLRequest) throws -> URLRequest)? = nil,
+        trace: RequestTrace? = nil
     ) async throws -> (Data, HTTPURLResponse) {
         guard var urlComponents = URLComponents(string: url) else {
             throw URLError(.badURL)
@@ -134,6 +142,11 @@ final class RadarAPIHelper: NSObject, Sendable {
         }
 
         request.httpBody = body
+        if let traceparent = trace?.traceparent {
+            request.setValue(traceparent, forHTTPHeaderField: "traceparent")
+        }
+        // Async requests don't wait in a queue.
+        trace?.requestStarted(url: url.absoluteString, headers: request.allHTTPHeaderFields, queueNanos: 0)
 
         let startTime = Date()
         let data: Data
@@ -141,9 +154,12 @@ final class RadarAPIHelper: NSObject, Sendable {
         do {
             (data, response) = try await retryingRequest(
                 for: request,
-                prepareRequest: prepareRequest
+                prepareRequest: prepareRequest,
+                trace: trace
             )
         } catch {
+            // URLSession fails with URLError. Any other error comes from prepareRequest, as in the callback path.
+            if error is URLError { trace?.end(networkError: error as NSError) } else { trace?.end(status: .errorBadRequest) }
             let elapsedMs = Int(Date().timeIntervalSince(startTime) * 1000)
             RadarLogger.shared.log(
                 level: .error,
@@ -154,7 +170,12 @@ final class RadarAPIHelper: NSObject, Sendable {
         }
 
         guard let httpResponse = response as? HTTPURLResponse else {
+            trace?.end(status: .errorUnknown)
             throw URLError(.badServerResponse)
+        }
+        if let trace {
+            let body = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+            trace.end(status: body.map { Self.status(httpResponse.statusCode, body: $0) } ?? .errorServer)
         }
 
         return (data, httpResponse)
@@ -198,7 +219,8 @@ final class RadarAPIHelper: NSObject, Sendable {
         query: [URLQueryItem] = [],
         headers: [String: String] = [:],
         body: [String: Any?] = [:],
-        prepareRequest: ((URLRequest) throws -> URLRequest)? = nil
+        prepareRequest: ((URLRequest) throws -> URLRequest)? = nil,
+        trace: RequestTrace? = nil
     ) async throws -> (Data, HTTPURLResponse) {
         return try await radarRequest(
             host: host,
@@ -207,7 +229,8 @@ final class RadarAPIHelper: NSObject, Sendable {
             query: query,
             headers: headers,
             body: try Self.jsonBody(body, method: method),
-            prepareRequest: prepareRequest
+            prepareRequest: prepareRequest,
+            trace: trace
         )
     }
 
@@ -222,7 +245,8 @@ final class RadarAPIHelper: NSObject, Sendable {
         // nil uses the current key. Trace uploads pass the key that selected the batch, so a key change
         // before the upload can't send one project's spans under another project's key.
         publishableKey: String? = nil,
-        prepareRequest: ((URLRequest) throws -> URLRequest)? = nil
+        prepareRequest: ((URLRequest) throws -> URLRequest)? = nil,
+        trace: RequestTrace? = nil
     ) async throws -> (Data, HTTPURLResponse) {
         let hostUrl =
             switch host {
@@ -243,7 +267,8 @@ final class RadarAPIHelper: NSObject, Sendable {
             query: query,
             headers: headers,
             body: body,
-            prepareRequest: prepareRequest
+            prepareRequest: prepareRequest,
+            trace: trace
         )
 
         return (data, response)

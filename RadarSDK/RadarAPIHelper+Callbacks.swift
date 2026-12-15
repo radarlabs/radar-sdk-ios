@@ -146,7 +146,7 @@ extension RadarAPIHelper {
                 guard let code = (response as? HTTPURLResponse)?.statusCode else { return finish(.errorUnknown) }
                 let replays = (params?["replays"] as? [Any]).map { "; replays = \($0.count)" } ?? ""
                 RadarLogger.shared.debug("📍 Radar API response | method = \(method); url = \(url); statusCode = \(code); latency = \(latency)\(replays); res = \(RadarUtils.dictionaryToJson(body))")
-                finish(Self.status(code, body: body), body: body)
+                finish(RadarAPIHelper.status(code, body: body), body: body)
             } catch {
                 finish(.errorServer, error: error as NSError)
             }
@@ -157,21 +157,23 @@ extension RadarAPIHelper {
             Task { @MainActor in completion?(status, body, error) }
         }
 
-        private static func status(_ code: Int, body: [String: Any]) -> RadarStatus {
-            if code == 400, let meta = body["meta"] as? [String: Any], meta["errorType"] as? String == "unsupported_sdk_version" {
-                return .errorUnsupportedSDKVersion
-            }
-            return switch code {
-            case 200..<400: .success
-            case 400: .errorBadRequest
-            case 401: .errorUnauthorized
-            case 402: .errorPaymentRequired
-            case 403: .errorForbidden
-            case 404: .errorNotFound
-            case 429: .errorRateLimit
-            case 500..<600: .errorServer
-            default: .errorUnknown
-            }
+    }
+
+    // Both the callback path and traced async requests report a response this way.
+    static func status(_ code: Int, body: [String: Any]) -> RadarStatus {
+        if code == 400, let meta = body["meta"] as? [String: Any], meta["errorType"] as? String == "unsupported_sdk_version" {
+            return .errorUnsupportedSDKVersion
+        }
+        return switch code {
+        case 200..<400: .success
+        case 400: .errorBadRequest
+        case 401: .errorUnauthorized
+        case 402: .errorPaymentRequired
+        case 403: .errorForbidden
+        case 404: .errorNotFound
+        case 429: .errorRateLimit
+        case 500..<600: .errorServer
+        default: .errorUnknown
         }
     }
 }

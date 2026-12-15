@@ -284,4 +284,44 @@ struct RadarNetworkTimeoutTests {
         let timeouts = await session.recordedRequests().map(\.timeoutInterval)
         #expect(timeouts == [30, 30, 45])
     }
+
+    @Test func tracedRequestSendsTheTraceparentAndRecordsTheResend() async throws {
+        let session = RetryTestSession(failures: [.networkConnectionLost], responseData: Data("{}".utf8))
+        let helper = RadarAPIHelper(session: session)
+        let trace = RecordingTrace()
+
+        _ = try await helper.request(method: "GET", url: "https://api.radar.io/v1/config", trace: trace)
+
+        #expect(trace.events == ["started", "resend 1", "end SUCCESS"])
+        let requests = await session.recordedRequests()
+        #expect(requests.count == 2)
+        #expect(requests.allSatisfy { $0.value(forHTTPHeaderField: "traceparent") == trace.traceparent })
+    }
+
+    @Test func tracedRequestEndsTheTraceWithTheNetworkError() async throws {
+        let helper = RadarAPIHelper(session: RetryTestSession(failures: [.timedOut]))
+        let trace = RecordingTrace()
+
+        await #expect(throws: URLError.self) {
+            try await helper.request(method: "GET", url: "https://api.radar.io/v1/config", trace: trace)
+        }
+
+        #expect(trace.events == ["started", "network error"])
+    }
+}
+
+/// Records what `RadarAPIHelper` does with a request's trace.
+private final class RecordingTrace: NSObject, RequestTrace, @unchecked Sendable {
+    let traceparent: String? = "00-0123456789abcdef0123456789abcdef-0123456789abcdef-01"
+    private let lock = NSLock()
+    private var recorded: [String] = []
+
+    var events: [String] { lock.withLock { recorded } }
+
+    private func record(_ event: String) { lock.withLock { recorded.append(event) } }
+
+    func requestStarted(url: String, headers: [AnyHashable: Any]?, queueNanos: UInt64) { record("started") }
+    func setResendCount(_ count: Int) { record("resend \(count)") }
+    func end(networkError: NSError) { record("network error") }
+    func end(status: RadarStatus) { record("end \(Radar.stringForStatus(status))") }
 }
