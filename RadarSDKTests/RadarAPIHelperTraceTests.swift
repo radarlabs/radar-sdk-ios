@@ -6,7 +6,6 @@
 //
 
 import Foundation
-// Not `@testable`, for the same reason as RadarAPIHelperMock: this tests the Objective-C `RadarAPIHelper`.
 import RadarSDK
 import XCTest
 
@@ -102,10 +101,59 @@ final class RadarAPIHelperTraceTests: XCTestCase {
         super.setUp()
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [TraceStubURLProtocol.self]
-        helper = RadarAPIHelper()
-        // The helper creates its sessions in init and has no injection point; replace the standard one.
-        helper.setValue(URLSession(configuration: configuration), forKey: "standardSession")
+        helper = RadarAPIHelper(standardSession: URLSession(configuration: configuration))
         path = "/v1/trace-test/\(UUID().uuidString)"
+    }
+
+    func test_trackWaitsForCooldownAndUpdatesReplayAgesAtDispatch() throws {
+        let finished = expectation(description: "Both tracks complete")
+        finished.expectedFulfillmentCount = 2
+        let location = Int(Date().timeIntervalSince1970 * 1000)
+        var lastBody: Data?
+        for _ in 0..<2 {
+            TraceStubURLProtocol.enqueue(.response(statusCode: 200, body: Data("{}".utf8)), path: path)
+            helper.request(
+                withMethod: "POST", url: url, headers: nil,
+                params: ["locationMs": location, "updatedAtMsDiff": 0, "replays": [["locationMs": location - 100]]],
+                sleep: true, logPayload: false, extendedTimeout: false,
+                prepareRequest: { request, _ in
+                    lastBody = request.httpBody
+                    return request
+                }, preparationFailureHandler: nil,
+                completionHandler: { status, _, _ in
+                    XCTAssertTrue(Thread.isMainThread)
+                    XCTAssertEqual(status, .success)
+                    finished.fulfill()
+                })
+        }
+        wait(for: [finished], timeout: 5)
+        let requests = TraceStubURLProtocol.requests(path: path)
+        XCTAssertEqual(requests.count, 2)
+        let body = try XCTUnwrap(lastBody)
+        let params = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        let age = try XCTUnwrap(params["updatedAtMsDiff"] as? Int)
+        XCTAssertGreaterThanOrEqual(age, 950)
+        XCTAssertEqual((params["replays"] as? [[String: Int]])?.first?["updatedAtMsDiff"], age + 100)
+    }
+
+    func test_httpStatusMappingPreservesResponseBody() {
+        let cases: [(Int, RadarStatus)] = [
+            (302, .success), (400, .errorBadRequest), (401, .errorUnauthorized), (402, .errorPaymentRequired),
+            (403, .errorForbidden), (404, .errorNotFound), (409, .errorUnknown), (429, .errorRateLimit), (503, .errorServer),
+        ]
+        for (code, expected) in cases {
+            TraceStubURLProtocol.enqueue(.response(statusCode: code, body: Data(#"{"key":1}"#.utf8)), path: path)
+            let finished = expectation(description: "HTTP \(code)")
+            helper.request(
+                withMethod: "GET", url: url, headers: nil, params: nil, sleep: false, logPayload: false, extendedTimeout: false
+            ) { status, body, error in
+                XCTAssertEqual(status, expected)
+                XCTAssertEqual(body?["key"] as? Int, 1)
+                XCTAssertNil(error)
+                finished.fulfill()
+            }
+            wait(for: [finished], timeout: 5)
+        }
     }
 
     func test_sendsTraceparent_andEndsTraceBeforeCompletion() throws {

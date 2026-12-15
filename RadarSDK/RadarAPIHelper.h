@@ -36,7 +36,7 @@ typedef NSURLRequest *_Nullable (^RadarAPIRequestPreparation)(NSURLRequest *requ
 
 @end
 
-@interface RadarAPIHelper : NSObject
+@protocol RadarAPIRequesting <NSObject>
 
 - (void)requestWithMethod:(NSString *)method
                       url:(NSString *)url
@@ -45,17 +45,6 @@ typedef NSURLRequest *_Nullable (^RadarAPIRequestPreparation)(NSURLRequest *requ
                     sleep:(BOOL)sleep
                logPayload:(BOOL)logPayload
           extendedTimeout:(BOOL)extendedTimeout
-        completionHandler:(RadarAPICompletionHandler _Nullable)completionHandler;
-
-- (void)requestWithMethod:(NSString *)method
-                      url:(NSString *)url
-                  headers:(NSDictionary *_Nullable)headers
-                   params:(NSDictionary *_Nullable)params
-                    sleep:(BOOL)sleep
-               logPayload:(BOOL)logPayload
-          extendedTimeout:(BOOL)extendedTimeout
-           prepareRequest:(RadarAPIRequestPreparation _Nullable)prepareRequest
-preparationFailureHandler:(void (^_Nullable)(NSError *error))preparationFailureHandler
         completionHandler:(RadarAPICompletionHandler _Nullable)completionHandler;
 
 // Every other overload calls this one. trace is the request's client span: it sends trace's traceparent, and ends trace
@@ -70,6 +59,24 @@ preparationFailureHandler:(void (^_Nullable)(NSError *error))preparationFailureH
            prepareRequest:(RadarAPIRequestPreparation _Nullable)prepareRequest
 preparationFailureHandler:(void (^_Nullable)(NSError *error))preparationFailureHandler
                     trace:(id<RadarAPIRequestTrace> _Nullable)trace
+        completionHandler:(RadarAPICompletionHandler _Nullable)completionHandler;
+
+@end
+
+// Internal Swift types are absent from the generated Objective-C header.
+@interface RadarAPIHelper : NSObject <RadarAPIRequesting>
+
+- (instancetype)initWithStandardSession:(NSURLSession *)session;
+
+- (void)requestWithMethod:(NSString *)method
+                      url:(NSString *)url
+                  headers:(NSDictionary *_Nullable)headers
+                   params:(NSDictionary *_Nullable)params
+                    sleep:(BOOL)sleep
+               logPayload:(BOOL)logPayload
+          extendedTimeout:(BOOL)extendedTimeout
+           prepareRequest:(RadarAPIRequestPreparation _Nullable)prepareRequest
+preparationFailureHandler:(void (^_Nullable)(NSError *error))preparationFailureHandler
         completionHandler:(RadarAPICompletionHandler _Nullable)completionHandler;
 
 @end

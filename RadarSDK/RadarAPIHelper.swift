@@ -1,5 +1,5 @@
 //
-//  RadarApiHelper.swift
+//  RadarAPIHelper.swift
 //  RadarSDK
 //
 //  Copyright © 2025 Radar Labs, Inc. All rights reserved.
@@ -12,27 +12,42 @@ protocol RadarURLSessionProtocol: Sendable {
 }
 extension URLSession: RadarURLSessionProtocol {}
 
-final class RadarAPIHelper: Sendable {
-
+@objc(RadarAPIHelper)
+final class RadarAPIHelper: NSObject, Sendable {
     let session: RadarURLSessionProtocol
-    // Read for each request, because `RadarAPIClient.shared` can exist before `Radar.initialize`
-    // stores the options.
+    let extendedSession: RadarURLSessionProtocol
+    let queue = makeQueue()
+
+    // The shared client may exist before the app sets its timeout.
     private let timeoutInterval: @Sendable () -> TimeInterval
 
     init(
         session: RadarURLSessionProtocol? = nil,
         timeoutInterval: @escaping @Sendable () -> TimeInterval = { RadarSettings.networkTimeoutInterval }
     ) {
-        if let session {
-            self.session = session
-        } else {
-            // Each request sets its own timeout, so the session allows the largest one.
-            let config = URLSessionConfiguration.default
-            config.timeoutIntervalForRequest = RadarInitializeOptions.maxNetworkTimeoutInterval
-            config.timeoutIntervalForResource = RadarInitializeOptions.maxNetworkTimeoutInterval
-            self.session = URLSession(configuration: config)
-        }
+        self.session = session ?? Self.makeSession(.default, timeout: RadarInitializeOptions.maxNetworkTimeoutInterval)
         self.timeoutInterval = timeoutInterval
+        extendedSession = self.session
+    }
+
+    private override convenience init() {
+        self.init(standardSession: nil)
+    }
+
+    @objc(initWithStandardSession:)
+    private init(standardSession: URLSession?) {
+        let timeout = RadarSettings.networkTimeoutInterval
+        timeoutInterval = { timeout }
+        session = standardSession ?? Self.makeSession(.ephemeral, timeout: timeout)
+        extendedSession = Self.makeSession(.default, timeout: timeout * 2.5)
+    }
+
+    deinit { queue.finish() }
+
+    private static func makeSession(_ configuration: URLSessionConfiguration, timeout: TimeInterval) -> URLSession {
+        configuration.timeoutIntervalForRequest = timeout
+        configuration.timeoutIntervalForResource = timeout
+        return URLSession(configuration: configuration)
     }
 
     func retryingRequest(
@@ -47,8 +62,12 @@ final class RadarAPIHelper: Sendable {
             return attempt
         }
 
-        // Prepare outside the `do`, so a preparation error is never retried.
-        let firstRequest = try requestForAttempt()
+        return try await Self.send(try requestForAttempt(), session: session, retry: requestForAttempt)
+    }
+
+    static func send(
+        _ firstRequest: URLRequest, session: RadarURLSessionProtocol, retry: () throws -> URLRequest
+    ) async throws -> (Data, URLResponse) {
         do {
             return try await session.data(for: firstRequest)
         } catch {
@@ -58,7 +77,8 @@ final class RadarAPIHelper: Sendable {
                 throw error
             }
 
-            return try await session.data(for: try requestForAttempt())
+            let retryRequest = try retry()
+            return try await session.data(for: retryRequest)
         }
     }
 
