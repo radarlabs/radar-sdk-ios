@@ -72,6 +72,7 @@ typedef void (^_Nonnull RadarSyncLogsAPICompletionHandler)(RadarStatus status);
 @interface RadarAPIClient : NSObject
 
 @property (nonnull, strong, nonatomic) id<RadarAPIRequesting> apiHelper;
+@property (nonnull, strong, nonatomic) id<RadarAPIRequesting> replayApiHelper;
 // Where requests read location permissions. Tests replace it, so building a request never waits on locationd.
 @property (nonnull, strong, nonatomic) id<RadarPermissionsHelping> permissionsHelper;
 

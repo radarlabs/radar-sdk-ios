@@ -15,7 +15,6 @@ extension URLSession: RadarURLSessionProtocol {}
 @objc(RadarAPIHelper)
 final class RadarAPIHelper: NSObject, Sendable {
     let session: RadarURLSessionProtocol
-    let extendedSession: RadarURLSessionProtocol
 
     // The shared client may exist before the app sets its timeout.
     private let timeoutInterval: @Sendable () -> TimeInterval
@@ -26,7 +25,6 @@ final class RadarAPIHelper: NSObject, Sendable {
     ) {
         self.session = session ?? Self.makeSession(.default, timeout: RadarInitializeOptions.maxNetworkTimeoutInterval)
         self.timeoutInterval = timeoutInterval
-        extendedSession = self.session
     }
 
     private override convenience init() {
@@ -34,11 +32,21 @@ final class RadarAPIHelper: NSObject, Sendable {
     }
 
     @objc(initWithStandardSession:)
-    private init(standardSession: URLSession?) {
+    private convenience init(standardSession: URLSession?) {
         let timeout = RadarSettings.networkTimeoutInterval
+        self.init(session: standardSession ?? Self.makeSession(.ephemeral, timeout: timeout), timeout: timeout)
+    }
+
+    // Track replay uploads many locations in one request, so it gets its own helper with a longer timeout.
+    @objc(extendedTimeoutHelper)
+    static func extendedTimeout() -> RadarAPIHelper {
+        let timeout = RadarSettings.networkTimeoutInterval * 2.5
+        return RadarAPIHelper(session: makeSession(.default, timeout: timeout), timeout: timeout)
+    }
+
+    private init(session: URLSession, timeout: TimeInterval) {
+        self.session = session
         timeoutInterval = { timeout }
-        session = standardSession ?? Self.makeSession(.ephemeral, timeout: timeout)
-        extendedSession = Self.makeSession(.default, timeout: timeout * 2.5)
     }
 
     private static func makeSession(_ configuration: URLSessionConfiguration, timeout: TimeInterval) -> URLSession {

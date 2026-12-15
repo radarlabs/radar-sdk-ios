@@ -31,7 +31,6 @@ class RadarAPIHelperMock: NSObject, RadarAPIRequesting {
         headers: [AnyHashable: Any]?,
         params: [AnyHashable: Any]?,
         logPayload: Bool,
-        extendedTimeout: Bool,
         completionHandler: RadarAPICompletionHandler?
     ) {
         lastMethod = method
@@ -51,7 +50,6 @@ class RadarAPIHelperMock: NSObject, RadarAPIRequesting {
         headers: [AnyHashable: Any]?,
         params: [AnyHashable: Any]?,
         logPayload: Bool,
-        extendedTimeout: Bool,
         prepareRequest: RadarAPIRequestPreparation?,
         preparationFailureHandler: ((Error) -> Void)?,
         trace: (any RadarAPIRequestTrace)?,
@@ -62,14 +60,14 @@ class RadarAPIHelperMock: NSObject, RadarAPIRequesting {
         guard prepareRequest == nil else {
             RadarAPIHelper().request(
                 withMethod: method, url: url, headers: headers, params: params, logPayload: logPayload,
-                extendedTimeout: extendedTimeout, prepareRequest: prepareRequest,
+                prepareRequest: prepareRequest,
                 preparationFailureHandler: preparationFailureHandler, trace: trace, completionHandler: completionHandler)
             return
         }
         lastTrace = trace
         request(
             withMethod: method, url: url, headers: Self.headers(headers, tracedBy: trace), params: params,
-            logPayload: logPayload, extendedTimeout: extendedTimeout
+            logPayload: logPayload
         ) { status, response, error in
             trace?.end(with: status)
             completionHandler?(status, response, error)

@@ -44,7 +44,6 @@ typedef NSURLRequest *_Nullable (^RadarAPIRequestPreparation)(NSURLRequest *requ
                   headers:(NSDictionary *_Nullable)headers
                    params:(NSDictionary *_Nullable)params
                logPayload:(BOOL)logPayload
-          extendedTimeout:(BOOL)extendedTimeout
         completionHandler:(RadarAPICompletionHandler _Nullable)completionHandler;
 
 // Every other overload calls this one. trace is the request's client span: it sends trace's traceparent, and ends trace
@@ -54,7 +53,6 @@ typedef NSURLRequest *_Nullable (^RadarAPIRequestPreparation)(NSURLRequest *requ
                   headers:(NSDictionary *_Nullable)headers
                    params:(NSDictionary *_Nullable)params
                logPayload:(BOOL)logPayload
-          extendedTimeout:(BOOL)extendedTimeout
            prepareRequest:(RadarAPIRequestPreparation _Nullable)prepareRequest
 preparationFailureHandler:(void (^_Nullable)(NSError *error))preparationFailureHandler
                     trace:(id<RadarAPIRequestTrace> _Nullable)trace
@@ -67,12 +65,14 @@ preparationFailureHandler:(void (^_Nullable)(NSError *error))preparationFailureH
 
 - (instancetype)initWithStandardSession:(NSURLSession *)session;
 
+// A helper with a longer timeout, for track replay, which uploads many locations in one request.
++ (instancetype)extendedTimeoutHelper;
+
 - (void)requestWithMethod:(NSString *)method
                       url:(NSString *)url
                   headers:(NSDictionary *_Nullable)headers
                    params:(NSDictionary *_Nullable)params
                logPayload:(BOOL)logPayload
-          extendedTimeout:(BOOL)extendedTimeout
            prepareRequest:(RadarAPIRequestPreparation _Nullable)prepareRequest
 preparationFailureHandler:(void (^_Nullable)(NSError *error))preparationFailureHandler
         completionHandler:(RadarAPICompletionHandler _Nullable)completionHandler;

@@ -69,6 +69,7 @@ struct RadarSDKTestFixture {
         RadarSettings.logLevel = .debug
 
         RadarAPIClient.sharedInstance().apiHelper = apiHelperMock
+        RadarAPIClient.sharedInstance().replayApiHelper = apiHelperMock
         let locationManager = RadarLocationManager.sharedInstance()
         locationManager.locationManager = locationManagerMock
         locationManager.lowPowerLocationManager = locationManagerMock

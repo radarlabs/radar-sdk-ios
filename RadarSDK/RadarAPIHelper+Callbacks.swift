@@ -17,38 +17,38 @@ extension RadarAPIHelper {
     typealias Preparation = (URLRequest, NSErrorPointer) -> URLRequest?
     typealias Completion = (RadarStatus, [AnyHashable: Any]?, NSError?) -> Void
 
-    @objc(requestWithMethod:url:headers:params:logPayload:extendedTimeout:completionHandler:)
+    @objc(requestWithMethod:url:headers:params:logPayload:completionHandler:)
     func request(  // swiftlint:disable:this function_parameter_count
         withMethod method: String, url: String, headers: [AnyHashable: Any]?, params: [AnyHashable: Any]?,
-        logPayload: Bool, extendedTimeout: Bool, completionHandler: Completion?
+        logPayload: Bool, completionHandler: Completion?
     ) {
         request(
             withMethod: method, url: url, headers: headers, params: params, logPayload: logPayload,
-            extendedTimeout: extendedTimeout, prepareRequest: nil, preparationFailureHandler: nil, trace: nil,
+            prepareRequest: nil, preparationFailureHandler: nil, trace: nil,
             completionHandler: completionHandler)
     }
 
-    @objc(requestWithMethod:url:headers:params:logPayload:extendedTimeout:prepareRequest:preparationFailureHandler:completionHandler:)
+    @objc(requestWithMethod:url:headers:params:logPayload:prepareRequest:preparationFailureHandler:completionHandler:)
     func request(  // swiftlint:disable:this function_parameter_count
         withMethod method: String, url: String, headers: [AnyHashable: Any]?, params: [AnyHashable: Any]?,
-        logPayload: Bool, extendedTimeout: Bool, prepareRequest: Preparation?,
+        logPayload: Bool, prepareRequest: Preparation?,
         preparationFailureHandler: ((NSError) -> Void)?, completionHandler: Completion?
     ) {
         request(
             withMethod: method, url: url, headers: headers, params: params, logPayload: logPayload,
-            extendedTimeout: extendedTimeout, prepareRequest: prepareRequest, preparationFailureHandler: preparationFailureHandler,
+            prepareRequest: prepareRequest, preparationFailureHandler: preparationFailureHandler,
             trace: nil, completionHandler: completionHandler)
     }
 
-    @objc(requestWithMethod:url:headers:params:logPayload:extendedTimeout:prepareRequest:preparationFailureHandler:trace:completionHandler:)
+    @objc(requestWithMethod:url:headers:params:logPayload:prepareRequest:preparationFailureHandler:trace:completionHandler:)
     func request(  // swiftlint:disable:this function_parameter_count
         withMethod method: String, url: String, headers: [AnyHashable: Any]?, params: [AnyHashable: Any]?,
-        logPayload: Bool, extendedTimeout: Bool, prepareRequest: Preparation?,
+        logPayload: Bool, prepareRequest: Preparation?,
         preparationFailureHandler: ((NSError) -> Void)?, trace: RequestTrace?, completionHandler: Completion?
     ) {
         let job = CallbackRequest(
             method: method, url: url, headers: headers, params: params, logPayload: logPayload,
-            session: extendedTimeout ? extendedSession : session, prepare: prepareRequest,
+            session: session, prepare: prepareRequest,
             preparationFailure: preparationFailureHandler, trace: trace, completion: completionHandler)
         // Build and send the request off the caller's thread, which is usually main.
         Task { await job.start() }

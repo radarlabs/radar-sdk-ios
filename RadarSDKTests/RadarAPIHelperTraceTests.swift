@@ -114,7 +114,7 @@ final class RadarAPIHelperTraceTests: XCTestCase {
         helper.request(
             withMethod: "POST", url: url, headers: nil,
             params: ["locationMs": location, "updatedAtMsDiff": 0, "replays": [["locationMs": location - 100]]],
-            logPayload: false, extendedTimeout: false,
+            logPayload: false,
             prepareRequest: { request, _ in
                 sentBody = request.httpBody
                 return request
@@ -141,7 +141,7 @@ final class RadarAPIHelperTraceTests: XCTestCase {
             TraceStubURLProtocol.enqueue(.response(statusCode: code, body: Data(#"{"key":1}"#.utf8)), path: path)
             let finished = expectation(description: "HTTP \(code)")
             helper.request(
-                withMethod: "GET", url: url, headers: nil, params: nil, logPayload: false, extendedTimeout: false
+                withMethod: "GET", url: url, headers: nil, params: nil, logPayload: false
             ) { status, body, error in
                 XCTAssertEqual(status, expected)
                 XCTAssertEqual(body?["key"] as? Int, 1)
@@ -264,7 +264,7 @@ final class RadarAPIHelperTraceTests: XCTestCase {
 
         helper.request(
             withMethod: "POST", url: url, headers: nil, params: ["key": "value"], logPayload: false,
-            extendedTimeout: false,
+
             prepareRequest: { _, error in
                 error?.pointee = NSError(domain: "test", code: 1)
                 return nil
@@ -291,7 +291,7 @@ final class RadarAPIHelperTraceTests: XCTestCase {
             finished.fulfill()
         }
         helper.request(
-            withMethod: "GET", url: url, headers: nil, params: nil, logPayload: false, extendedTimeout: false,
+            withMethod: "GET", url: url, headers: nil, params: nil, logPayload: false,
             completionHandler: completion)
         wait(for: [finished], timeout: 5)
     }
@@ -302,7 +302,7 @@ final class RadarAPIHelperTraceTests: XCTestCase {
         var result: RadarStatus = .errorUnknown
         helper.request(
             withMethod: "GET", url: url, headers: headers, params: nil, logPayload: false,
-            extendedTimeout: false, prepareRequest: nil, preparationFailureHandler: nil, trace: trace
+            prepareRequest: nil, preparationFailureHandler: nil, trace: trace
         ) { status, _, _ in
             trace.record("completion")
             result = status
