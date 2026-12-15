@@ -9,18 +9,18 @@
 import Foundation
 
 @objc(RadarTrackVerifiedRequestPreparer)
-final class RadarTrackVerifiedRequestPreparer: NSObject, @unchecked Sendable {
+final class RadarTrackVerifiedRequestPreparer: NSObject, Sendable {
     private let fraudSDK: RadarSDKFraud?
-    private let options: [String: Any]
+    private let options: [String: Sendable]
 
-    init(fraudSDK: RadarSDKFraud?, options: [String: Any]) {
+    init(fraudSDK: RadarSDKFraud?, options: [String: Sendable]) {
         self.fraudSDK = fraudSDK
         self.options = options
         super.init()
     }
 
     @objc(initWithOptions:)
-    convenience init(options: [String: Any]) {
+    convenience init(options: [String: Sendable]) {
         self.init(
             fraudSDK: RadarSDKFraud.shared,
             options: options

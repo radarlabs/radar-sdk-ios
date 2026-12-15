@@ -212,7 +212,8 @@ internal class RadarSettings: NSObject {  // swiftlint:disable:this type_body_le
     public static var sdkConfiguration: RadarSdkConfiguration? {
         get {
             let options = RadarUserDefaults.dictionary(forKey: .sdkConfiguration)
-            return RadarSdkConfiguration(dict: options)
+            let jsonOptions = RadarUtils.jsonSendable(options)
+            return RadarSdkConfiguration(dict: jsonOptions)
         }
         set {
             RadarUserDefaults.set(newValue?.dictionaryValue(), forKey: .sdkConfiguration)
