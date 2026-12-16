@@ -159,7 +159,6 @@ extension RadarAPIHelper {
 
     }
 
-    // Both the callback path and traced async requests report a response this way.
     static func status(_ code: Int, body: [String: Any]) -> RadarStatus {
         if code == 400, let meta = body["meta"] as? [String: Any], meta["errorType"] as? String == "unsupported_sdk_version" {
             return .errorUnsupportedSDKVersion
