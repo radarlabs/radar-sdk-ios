@@ -253,7 +253,6 @@ private final class TimeoutBox: @unchecked Sendable {
 @Suite
 struct RadarNetworkTimeoutTests {
 
-    // Same results as `RadarAPIHelperStandardNetworkTimeoutInterval` in RadarAPIHelper.m.
     @Test(
         "Values that aren't valid fall back to the default, and others are clamped to 1...300",
         arguments: [

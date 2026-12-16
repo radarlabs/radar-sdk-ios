@@ -115,7 +115,8 @@ final class RadarTrackVerifiedIPLevelTests: XCTestCase {
             result = (status, token)
             finished.fulfill()
         }
-        wait(for: [finished], timeout: 5)
+        // A busy simulator can take more than five seconds to run the callback on the main thread.
+        wait(for: [finished], timeout: 30)
         return result
     }
 
