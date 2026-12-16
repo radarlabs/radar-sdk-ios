@@ -320,6 +320,7 @@ extension RadarAPIHelperTests {
         try await check(204, Data(), .success)
         try await check(200, Data([0xff]), .success)
         try await check(401, Data(), .errorUnauthorized)
+        try await check(422, Data(), .errorUnknown)
         try await check(400, Data(), .errorBadRequest)
         try await check(400, Data(#"{"meta":{"errorType":"unsupported_sdk_version"}}"#.utf8), .errorUnsupportedSDKVersion)
     }

@@ -175,15 +175,8 @@ final class RadarAPIHelper: NSObject, Sendable {
             trace?.end(status: .errorUnknown)
             throw URLError(.badServerResponse)
         }
-        trace?.end(status: Self.status(httpResponse.statusCode, data: data))
+        trace?.end(status: Self.responseError(httpResponse.statusCode, data: data)?.status ?? .success)
         return (data, httpResponse)
-    }
-
-    private static func status(_ code: Int, data: Data) -> RadarStatus {
-        // Only a 400 response needs a body to tell an unsupported SDK from other bad requests.
-        guard code == 400 else { return status(code, body: [:]) }
-        let body = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
-        return status(code, body: body ?? [:])
     }
 
     /// Adds the standard Radar headers. `publishableKey` overrides the current key, for callers that must
@@ -307,5 +300,34 @@ final class RadarAPIHelper: NSObject, Sendable {
     static func networkErrorMessage(host: String?, error: Error, elapsedMs: Int) -> String {
         let nsError = error as NSError
         return "Network error | host = \(host ?? "unknown"); errorDomain = \(nsError.domain); errorCode = \(nsError.code); errorDescription = \(nsError.localizedDescription); elapsedMs = \(elapsedMs)"
+    }
+}
+
+extension RadarAPIHelper {
+    static func responseError(_ code: Int, data: Data) -> RadarError? {
+        // Only a 400 response needs a body to tell an unsupported SDK from other bad requests.
+        guard code == 400 else { return responseError(code, body: [:]) }
+        let body = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        return responseError(code, body: body ?? [:])
+    }
+
+    static func responseError(_ code: Int, body: [String: Any]) -> RadarError? {
+        if code == 400, let meta = body["meta"] as? [String: Any], meta["errorType"] as? String == "unsupported_sdk_version" {
+            return RadarError(
+                status: .errorUnsupportedSDKVersion,
+                message: meta["message"] as? String ?? "Unsupported SDK version"
+            )
+        }
+        return switch code {
+        case 200..<400: nil
+        case 400: RadarError(status: .errorBadRequest, message: "Bad request")
+        case 401: RadarError(status: .errorUnauthorized, message: "Unauthorized")
+        case 402: RadarError(status: .errorPaymentRequired, message: "Payment required")
+        case 403: RadarError(status: .errorForbidden, message: "Forbidden")
+        case 404: RadarError(status: .errorNotFound, message: "Not found")
+        case 429: RadarError(status: .errorRateLimit, message: "Ratelimited")
+        case 500..<600: RadarError(status: .errorServer, message: "Server error")
+        default: RadarError(status: .errorUnknown)
+        }
     }
 }
