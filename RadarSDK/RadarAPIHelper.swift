@@ -105,7 +105,7 @@ final class RadarAPIHelper: NSObject, Sendable {
             url: url,
             query: query,
             headers: headers,
-            body: try Self.jsonBody(body, method: method),
+            body: try Self.jsonBody(body, method: method, trace: trace),
             prepareRequest: prepareRequest,
             trace: trace
         )
@@ -123,6 +123,7 @@ final class RadarAPIHelper: NSObject, Sendable {
         trace: RequestTrace? = nil
     ) async throws -> (Data, HTTPURLResponse) {
         guard var urlComponents = URLComponents(string: url) else {
+            trace?.end(status: .errorBadRequest)
             throw URLError(.badURL)
         }
         if !query.isEmpty {
@@ -131,6 +132,7 @@ final class RadarAPIHelper: NSObject, Sendable {
             urlComponents.percentEncodedQuery = urlComponents.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
         }
         guard let url = urlComponents.url else {
+            trace?.end(status: .errorBadRequest)
             throw URLError(.badURL)
         }
 
@@ -173,18 +175,22 @@ final class RadarAPIHelper: NSObject, Sendable {
             trace?.end(status: .errorUnknown)
             throw URLError(.badServerResponse)
         }
-        if let trace {
-            let body = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
-            trace.end(status: body.map { Self.status(httpResponse.statusCode, body: $0) } ?? .errorServer)
-        }
-
+        trace?.end(status: Self.status(httpResponse.statusCode, data: data))
         return (data, httpResponse)
+    }
+
+    private static func status(_ code: Int, data: Data) -> RadarStatus {
+        // Only a 400 response needs a body to tell an unsupported SDK from other bad requests.
+        guard code == 400 else { return status(code, body: [:]) }
+        let body = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        return status(code, body: body ?? [:])
     }
 
     /// Adds the standard Radar headers. `publishableKey` overrides the current key, for callers that must
     /// authenticate with the key they read earlier (e.g. traces).
-    func addRadarHeaders(_ headers: [String: String], publishableKey: String? = nil) async throws -> [String: String] {
+    func addRadarHeaders(_ headers: [String: String], publishableKey: String? = nil, trace: RequestTrace? = nil) async throws -> [String: String] {
         guard let publishableKey = publishableKey ?? RadarSettings.publishableKey else {
+            trace?.end(status: .errorPublishableKey)
             throw RadarError(status: .errorPublishableKey)
         }
 
@@ -228,7 +234,7 @@ final class RadarAPIHelper: NSObject, Sendable {
             url: url,
             query: query,
             headers: headers,
-            body: try Self.jsonBody(body, method: method),
+            body: try Self.jsonBody(body, method: method, trace: trace),
             prepareRequest: prepareRequest,
             trace: trace
         )
@@ -258,10 +264,10 @@ final class RadarAPIHelper: NSObject, Sendable {
                 RadarSettings.defaultVerifiedHostSecondary
             }
 
-        let headers = try await addRadarHeaders(headers, publishableKey: publishableKey)
+        let headers = try await addRadarHeaders(headers, publishableKey: publishableKey, trace: trace)
         let url = "\(hostUrl)/v1/\(url)"
 
-        let (data, response) = try await request(
+        return try await request(
             method: method,
             url: url,
             query: query,
@@ -270,8 +276,6 @@ final class RadarAPIHelper: NSObject, Sendable {
             prepareRequest: prepareRequest,
             trace: trace
         )
-
-        return (data, response)
     }
 
     func radarRequest(method: String, url: String, query: [URLQueryItem] = [], headers: [String: String] = [:], body: [String: Any?] = [:]) async throws -> (Data, HTTPURLResponse) {
@@ -288,9 +292,16 @@ final class RadarAPIHelper: NSObject, Sendable {
     }
 
     /// JSON for a non-empty body on a method that takes one, otherwise nil.
-    private static func jsonBody(_ body: [String: Any?], method: String) throws -> Data? {
+    private static func jsonBody(_ body: [String: Any?], method: String, trace: RequestTrace?) throws -> Data? {
         guard !body.isEmpty, method == "POST" || method == "PUT" || method == "PATCH" else { return nil }
-        return try JSONSerialization.data(withJSONObject: body, options: [])
+        do {
+            // Invalid values can raise an Objective-C exception that Swift cannot catch.
+            guard JSONSerialization.isValidJSONObject(body) else { throw RadarError(status: .errorBadRequest) }
+            return try JSONSerialization.data(withJSONObject: body, options: [])
+        } catch {
+            trace?.end(status: .errorBadRequest)
+            throw error
+        }
     }
 
     static func networkErrorMessage(host: String?, error: Error, elapsedMs: Int) -> String {

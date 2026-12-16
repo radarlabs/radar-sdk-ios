@@ -12,10 +12,12 @@ import Testing
 
 actor RetryTestSession: RadarURLSessionProtocol {
     private let failures: [URLError.Code]
+    private let statusCode: Int
     private let responseData: Data
     private var requests: [URLRequest] = []
 
-    init(failures: [URLError.Code], responseData: Data = Data()) {
+    init(failures: [URLError.Code], responseData: Data = Data(), statusCode: Int = 200) {
+        self.statusCode = statusCode
         self.failures = failures
         self.responseData = responseData
     }
@@ -30,7 +32,7 @@ actor RetryTestSession: RadarURLSessionProtocol {
 
         let response = HTTPURLResponse(
             url: request.url!,
-            statusCode: 200,
+            statusCode: statusCode,
             httpVersion: nil,
             headerFields: nil
         )!
@@ -284,6 +286,43 @@ struct RadarNetworkTimeoutTests {
         let timeouts = await session.recordedRequests().map(\.timeoutInterval)
         #expect(timeouts == [30, 30, 45])
     }
+}
+
+extension RadarAPIHelperTests {
+    @Test func tracedRequestEndsOnceForInvalidURL() async {
+        let helper = RadarAPIHelper(session: RetryTestSession(failures: []))
+        let trace = RecordingTrace()
+
+        await #expect(throws: URLError.self) {
+            try await helper.request(method: "GET", url: "https://[", trace: trace)
+        }
+        #expect(trace.events == ["end ERROR_BAD_REQUEST"])
+    }
+
+    @Test func tracedRequestEndsOnceForInvalidJSON() async {
+        let helper = RadarAPIHelper(session: RetryTestSession(failures: []))
+        let trace = RecordingTrace()
+
+        await #expect(throws: RadarError.self) {
+            try await helper.request(method: "POST", url: "https://api.radar.io", body: ["value": Double.nan], trace: trace)
+        }
+        #expect(trace.events == ["end ERROR_BAD_REQUEST"])
+    }
+
+    @Test func tracedRequestUsesHTTPStatusForAnyBody() async throws {
+        func check(_ code: Int, _ body: Data, _ expected: RadarStatus) async throws {
+            let session = RetryTestSession(failures: [], responseData: body, statusCode: code)
+            let trace = RecordingTrace()
+            _ = try await RadarAPIHelper(session: session).request(method: "GET", url: "https://api.radar.io", trace: trace)
+            #expect(trace.events == ["started", "end \(Radar.stringForStatus(expected))"])
+        }
+
+        try await check(204, Data(), .success)
+        try await check(200, Data([0xff]), .success)
+        try await check(401, Data(), .errorUnauthorized)
+        try await check(400, Data(), .errorBadRequest)
+        try await check(400, Data(#"{"meta":{"errorType":"unsupported_sdk_version"}}"#.utf8), .errorUnsupportedSDKVersion)
+    }
 
     @Test func tracedRequestSendsTheTraceparentAndRecordsTheResend() async throws {
         let session = RetryTestSession(failures: [.networkConnectionLost], responseData: Data("{}".utf8))
@@ -310,8 +349,25 @@ struct RadarNetworkTimeoutTests {
     }
 }
 
+extension RadarSerializedTests {
+    @Suite struct RadarRequestTraceTests {
+        @Test func missingKeyEndsTraceOnce() async {
+            let key = RadarSettings.publishableKey
+            defer { RadarSettings.publishableKey = key }
+            RadarSettings.publishableKey = nil
+            let helper = RadarAPIHelper(session: RetryTestSession(failures: []))
+            let trace = RecordingTrace()
+
+            await #expect(throws: RadarError.self) {
+                try await helper.radarRequest(host: .defaultHost, method: "GET", url: "config", trace: trace)
+            }
+            #expect(trace.events == ["end ERROR_PUBLISHABLE_KEY"])
+        }
+    }
+}
+
 /// Records what `RadarAPIHelper` does with a request's trace.
-private final class RecordingTrace: NSObject, RequestTrace, @unchecked Sendable {
+final class RecordingTrace: NSObject, RequestTrace, @unchecked Sendable {
     let traceparent: String? = "00-0123456789abcdef0123456789abcdef-0123456789abcdef-01"
     private let lock = NSLock()
     private var recorded: [String] = []
@@ -320,7 +376,13 @@ private final class RecordingTrace: NSObject, RequestTrace, @unchecked Sendable 
 
     private func record(_ event: String) { lock.withLock { recorded.append(event) } }
 
-    func requestStarted(url: String, headers: [AnyHashable: Any]?, queueNanos: UInt64) { record("started") }
+    private var waitNanos: UInt64 = 0
+    var queueNanos: UInt64 { lock.withLock { waitNanos } }
+
+    func requestStarted(url: String, headers: [AnyHashable: Any]?, queueNanos: UInt64) {
+        lock.withLock { waitNanos = queueNanos }
+        record("started")
+    }
     func setResendCount(_ count: Int) { record("resend \(count)") }
     func end(networkError: NSError) { record("network error") }
     func end(status: RadarStatus) { record("end \(Radar.stringForStatus(status))") }

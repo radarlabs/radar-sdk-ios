@@ -25,10 +25,10 @@ final class RadarTrackQueue: NSObject, Sendable {
         jobs = continuation
         Task {
             for await job in stream {
-                let waitNanos = DispatchTime.now().uptimeNanoseconds - job.enqueued
                 await withCheckedContinuation { (finished: CheckedContinuation<Void, Never>) in
                     // The client calls its helper on the main actor, as it does for every other request.
                     Task { @MainActor in
+                        let waitNanos = DispatchTime.now().uptimeNanoseconds - job.enqueued
                         job.work(job.trace.map { QueuedTrace($0, waitNanos: waitNanos) }) { finished.resume() }
                     }
                 }

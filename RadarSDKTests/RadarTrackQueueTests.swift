@@ -11,6 +11,21 @@ import Testing
 @testable import RadarSDK
 
 @Suite struct RadarTrackQueueTests {
+    @Test @MainActor func includesTheWaitForTheMainActor() async {
+        let queue = RadarTrackQueue(cooldownNanos: 0)
+        let trace = RecordingTrace()
+        await withCheckedContinuation { (finished: CheckedContinuation<Void, Never>) in
+            queue.enqueue(trace: trace) { queued, done in
+                queued?.requestStarted(url: "https://api.radar.io", headers: nil, queueNanos: 0)
+                done()
+                finished.resume()
+            }
+            // Keep the main actor busy so the track has to wait for it.
+            Thread.sleep(forTimeInterval: 0.05)
+        }
+        #expect(trace.queueNanos >= 50_000_000)
+    }
+
     @Test func startsEachTrackAfterThePreviousTrackAndItsCooldown() async {
         let cooldown: UInt64 = 200_000_000
         let queue = RadarTrackQueue(cooldownNanos: cooldown)
