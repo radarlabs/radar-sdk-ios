@@ -11,8 +11,8 @@ import Foundation
 // OpenTelemetry semantic convention names where they exist; those are marked below. `radar.*` names have no semconv
 // equivalent.
 extension RadarTraceSpan {
-    /// Called when the request starts on the API queue. `queueNanos` is the time since the request was enqueued,
-    /// including any wait for an earlier track request and its post-request sleep.
+    /// Called when the request starts. `queueNanos` is the time since the request was made, including any wait in
+    /// the track queue for an earlier track and its cooldown.
     @objc(requestStartedWithURL:headers:queueNanos:)
     func requestStarted(url: String, headers: [AnyHashable: Any]?, queueNanos: UInt64) {
         recording { span in

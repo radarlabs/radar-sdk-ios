@@ -18,9 +18,7 @@ final class MainQueueAPIHelperMock: RadarAPIHelperMock {
         url: String,
         headers: [AnyHashable: Any]?,
         params: [AnyHashable: Any]?,
-        sleep: Bool,
         logPayload: Bool,
-        extendedTimeout: Bool,
         prepareRequest: RadarAPIRequestPreparation?,
         preparationFailureHandler: ((Error) -> Void)?,
         trace: (any RadarAPIRequestTrace)?,
@@ -29,8 +27,8 @@ final class MainQueueAPIHelperMock: RadarAPIHelperMock {
         onRequest?(url)
         guard prepareRequest != nil else {
             super.request(
-                withMethod: method, url: url, headers: headers, params: params, sleep: sleep, logPayload: logPayload,
-                extendedTimeout: extendedTimeout, prepareRequest: nil, preparationFailureHandler: preparationFailureHandler,
+                withMethod: method, url: url, headers: headers, params: params, logPayload: logPayload,
+                prepareRequest: nil, preparationFailureHandler: preparationFailureHandler,
                 trace: trace, completionHandler: completionHandler)
             return
         }
@@ -53,7 +51,7 @@ final class MainQueueAPIHelperMock: RadarAPIHelperMock {
             }
             self.request(
                 withMethod: method, url: url, headers: headers, params: preparedParams,
-                sleep: sleep, logPayload: logPayload, extendedTimeout: extendedTimeout
+                logPayload: logPayload
             ) { status, response, error in
                 trace?.end(with: status)
                 completionHandler?(status, response, error)
@@ -72,15 +70,13 @@ final class MainQueueAPIHelperMock: RadarAPIHelperMock {
         url: String,
         headers: [AnyHashable: Any]?,
         params: [AnyHashable: Any]?,
-        sleep: Bool,
         logPayload: Bool,
-        extendedTimeout: Bool,
         completionHandler: RadarAPICompletionHandler?
     ) {
         // Match the real helper's main-thread callback contract after async encryption.
         super.request(
             withMethod: method, url: url, headers: headers, params: params,
-            sleep: sleep, logPayload: logPayload, extendedTimeout: extendedTimeout
+            logPayload: logPayload
         ) { status, response, error in
             let callback = TrackTestCallback { completionHandler?(status, response, error) }
             DispatchQueue.main.async { callback.invoke() }

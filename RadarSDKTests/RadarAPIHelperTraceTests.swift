@@ -105,34 +105,30 @@ final class RadarAPIHelperTraceTests: XCTestCase {
         path = "/v1/trace-test/\(UUID().uuidString)"
     }
 
-    func test_trackWaitsForCooldownAndUpdatesReplayAgesAtDispatch() throws {
-        let finished = expectation(description: "Both tracks complete")
-        finished.expectedFulfillmentCount = 2
-        let location = Int(Date().timeIntervalSince1970 * 1000)
-        var lastBody: Data?
-        for _ in 0..<2 {
-            TraceStubURLProtocol.enqueue(.response(statusCode: 200, body: Data("{}".utf8)), path: path)
-            helper.request(
-                withMethod: "POST", url: url, headers: nil,
-                params: ["locationMs": location, "updatedAtMsDiff": 0, "replays": [["locationMs": location - 100]]],
-                sleep: true, logPayload: false, extendedTimeout: false,
-                prepareRequest: { request, _ in
-                    lastBody = request.httpBody
-                    return request
-                }, preparationFailureHandler: nil,
-                completionHandler: { status, _, _ in
-                    XCTAssertTrue(Thread.isMainThread)
-                    XCTAssertEqual(status, .success)
-                    finished.fulfill()
-                })
-        }
+    func test_updatesLocationAndReplayAgesWhenTheRequestIsSent() throws {
+        TraceStubURLProtocol.enqueue(.response(statusCode: 200, body: Data("{}".utf8)), path: path)
+        let finished = expectation(description: "Track completes")
+        // The location is a second old when the client hands the request to the helper.
+        let location = Int(Date().timeIntervalSince1970 * 1000) - 1000
+        var sentBody: Data?
+        helper.request(
+            withMethod: "POST", url: url, headers: nil,
+            params: ["locationMs": location, "updatedAtMsDiff": 0, "replays": [["locationMs": location - 100]]],
+            logPayload: false,
+            prepareRequest: { request, _ in
+                sentBody = request.httpBody
+                return request
+            }, preparationFailureHandler: nil,
+            completionHandler: { status, _, _ in
+                XCTAssertTrue(Thread.isMainThread)
+                XCTAssertEqual(status, .success)
+                finished.fulfill()
+            })
         wait(for: [finished], timeout: 5)
-        let requests = TraceStubURLProtocol.requests(path: path)
-        XCTAssertEqual(requests.count, 2)
-        let body = try XCTUnwrap(lastBody)
+        let body = try XCTUnwrap(sentBody)
         let params = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
         let age = try XCTUnwrap(params["updatedAtMsDiff"] as? Int)
-        XCTAssertGreaterThanOrEqual(age, 950)
+        XCTAssertGreaterThanOrEqual(age, 1000)
         XCTAssertEqual((params["replays"] as? [[String: Int]])?.first?["updatedAtMsDiff"], age + 100)
     }
 
@@ -145,7 +141,7 @@ final class RadarAPIHelperTraceTests: XCTestCase {
             TraceStubURLProtocol.enqueue(.response(statusCode: code, body: Data(#"{"key":1}"#.utf8)), path: path)
             let finished = expectation(description: "HTTP \(code)")
             helper.request(
-                withMethod: "GET", url: url, headers: nil, params: nil, sleep: false, logPayload: false, extendedTimeout: false
+                withMethod: "GET", url: url, headers: nil, params: nil, logPayload: false
             ) { status, body, error in
                 XCTAssertEqual(status, expected)
                 XCTAssertEqual(body?["key"] as? Int, 1)
@@ -267,8 +263,8 @@ final class RadarAPIHelperTraceTests: XCTestCase {
         let failed = expectation(description: "Preparation failure handler")
 
         helper.request(
-            withMethod: "POST", url: url, headers: nil, params: ["key": "value"], sleep: false, logPayload: false,
-            extendedTimeout: false,
+            withMethod: "POST", url: url, headers: nil, params: ["key": "value"], logPayload: false,
+
             prepareRequest: { _, error in
                 error?.pointee = NSError(domain: "test", code: 1)
                 return nil
@@ -295,7 +291,7 @@ final class RadarAPIHelperTraceTests: XCTestCase {
             finished.fulfill()
         }
         helper.request(
-            withMethod: "GET", url: url, headers: nil, params: nil, sleep: false, logPayload: false, extendedTimeout: false,
+            withMethod: "GET", url: url, headers: nil, params: nil, logPayload: false,
             completionHandler: completion)
         wait(for: [finished], timeout: 5)
     }
@@ -305,8 +301,8 @@ final class RadarAPIHelperTraceTests: XCTestCase {
         let finished = expectation(description: "Completion")
         var result: RadarStatus = .errorUnknown
         helper.request(
-            withMethod: "GET", url: url, headers: headers, params: nil, sleep: false, logPayload: false,
-            extendedTimeout: false, prepareRequest: nil, preparationFailureHandler: nil, trace: trace
+            withMethod: "GET", url: url, headers: headers, params: nil, logPayload: false,
+            prepareRequest: nil, preparationFailureHandler: nil, trace: trace
         ) { status, _, _ in
             trace.record("completion")
             result = status

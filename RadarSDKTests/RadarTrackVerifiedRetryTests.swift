@@ -64,7 +64,7 @@ extension RadarVerifiedHostOverrideTests {
             finished.assertForOverFulfill = true
             helper.request(
                 withMethod: "POST", url: "https://example.test/v1/track",
-                headers: nil, params: [:], sleep: false, logPayload: false, extendedTimeout: false,
+                headers: nil, params: [:], logPayload: false,
                 prepareRequest: { _, error in
                     if suppliesError { error?.pointee = originalError }
                     return nil

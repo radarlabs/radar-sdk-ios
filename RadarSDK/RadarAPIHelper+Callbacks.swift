@@ -17,66 +17,52 @@ extension RadarAPIHelper {
     typealias Preparation = (URLRequest, NSErrorPointer) -> URLRequest?
     typealias Completion = (RadarStatus, [AnyHashable: Any]?, NSError?) -> Void
 
-    @objc(requestWithMethod:url:headers:params:sleep:logPayload:extendedTimeout:completionHandler:)
+    @objc(requestWithMethod:url:headers:params:logPayload:completionHandler:)
     func request(  // swiftlint:disable:this function_parameter_count
         withMethod method: String, url: String, headers: [AnyHashable: Any]?, params: [AnyHashable: Any]?,
-        sleep: Bool, logPayload: Bool, extendedTimeout: Bool, completionHandler: Completion?
+        logPayload: Bool, completionHandler: Completion?
     ) {
         request(
-            withMethod: method, url: url, headers: headers, params: params, sleep: sleep, logPayload: logPayload,
-            extendedTimeout: extendedTimeout, prepareRequest: nil, preparationFailureHandler: nil, trace: nil,
+            withMethod: method, url: url, headers: headers, params: params, logPayload: logPayload,
+            prepareRequest: nil, preparationFailureHandler: nil, trace: nil,
             completionHandler: completionHandler)
     }
 
-    @objc(requestWithMethod:url:headers:params:sleep:logPayload:extendedTimeout:prepareRequest:preparationFailureHandler:completionHandler:)
+    @objc(requestWithMethod:url:headers:params:logPayload:prepareRequest:preparationFailureHandler:completionHandler:)
     func request(  // swiftlint:disable:this function_parameter_count
         withMethod method: String, url: String, headers: [AnyHashable: Any]?, params: [AnyHashable: Any]?,
-        sleep: Bool, logPayload: Bool, extendedTimeout: Bool, prepareRequest: Preparation?,
+        logPayload: Bool, prepareRequest: Preparation?,
         preparationFailureHandler: ((NSError) -> Void)?, completionHandler: Completion?
     ) {
         request(
-            withMethod: method, url: url, headers: headers, params: params, sleep: sleep, logPayload: logPayload,
-            extendedTimeout: extendedTimeout, prepareRequest: prepareRequest, preparationFailureHandler: preparationFailureHandler,
+            withMethod: method, url: url, headers: headers, params: params, logPayload: logPayload,
+            prepareRequest: prepareRequest, preparationFailureHandler: preparationFailureHandler,
             trace: nil, completionHandler: completionHandler)
     }
 
-    @objc(requestWithMethod:url:headers:params:sleep:logPayload:extendedTimeout:prepareRequest:preparationFailureHandler:trace:completionHandler:)
+    @objc(requestWithMethod:url:headers:params:logPayload:prepareRequest:preparationFailureHandler:trace:completionHandler:)
     func request(  // swiftlint:disable:this function_parameter_count
         withMethod method: String, url: String, headers: [AnyHashable: Any]?, params: [AnyHashable: Any]?,
-        sleep: Bool, logPayload: Bool, extendedTimeout: Bool, prepareRequest: Preparation?,
+        logPayload: Bool, prepareRequest: Preparation?,
         preparationFailureHandler: ((NSError) -> Void)?, trace: RequestTrace?, completionHandler: Completion?
     ) {
-        queue.yield(
-            CallbackRequest(
-                method: method, url: url, headers: headers, params: params, sleep: sleep, logPayload: logPayload,
-                session: extendedTimeout ? extendedSession : session, prepare: prepareRequest,
-                preparationFailure: preparationFailureHandler, trace: trace, completion: completionHandler))
-    }
-
-    static func makeQueue() -> AsyncStream<CallbackRequest>.Continuation {
-        let (stream, continuation) = AsyncStream<CallbackRequest>.makeStream()
-        Task {
-            var lastTrack: Task<Void, Never>?
-            for await job in stream {
-                // Only tracks need a gap. Other requests can run while a track is in flight.
-                if job.sleep { await lastTrack?.value }
-                let task = job.start()
-                if job.sleep { lastTrack = task }
-            }
-        }
-        return continuation
+        let job = CallbackRequest(
+            method: method, url: url, headers: headers, params: params, logPayload: logPayload,
+            session: session, prepare: prepareRequest,
+            preparationFailure: preparationFailureHandler, trace: trace, completion: completionHandler)
+        // Build and send the request off the caller's thread, which is usually main.
+        Task { await job.start() }
     }
 
     private struct PreparationFailed: Error {}
 
-    // The queue owns each request until it hands it to one task. Only the main actor calls the client back.
+    // One task owns each request. Only the main actor calls the client back.
     struct CallbackRequest: @unchecked Sendable {
         let enqueued = DispatchTime.now().uptimeNanoseconds
         let method: String
         let url: String
         let headers: [AnyHashable: Any]?
         let params: [AnyHashable: Any]?
-        let sleep: Bool
         let logPayload: Bool
         let session: RadarURLSessionProtocol
         let prepare: Preparation?
@@ -84,14 +70,14 @@ extension RadarAPIHelper {
         let trace: RequestTrace?
         let completion: Completion?
 
-        func start() -> Task<Void, Never>? {
+        func start() async {
             trace?.requestStarted(url: url, headers: headers, queueNanos: DispatchTime.now().uptimeNanoseconds - enqueued)
             let payload = logPayload ? "; params = \(RadarUtils.dictionaryToJson(params as? [String: Any]))" : ""
             let headerJSON = RadarUtils.dictionaryToJson(headers as? [String: Any])
             RadarLogger.shared.debug("📍 Radar API request | method = \(method); url = \(url); headers = \(headerJSON)\(payload)")
             guard let target = URL(string: url), let fields = (headers ?? [:]) as? [String: String] else {
                 finish(.errorBadRequest, error: URLError(.badURL) as NSError)
-                return nil
+                return
             }
             var request = URLRequest(url: target)
             request.httpMethod = method
@@ -99,28 +85,25 @@ extension RadarAPIHelper {
             if let parent = trace?.traceparent { request.setValue(parent, forHTTPHeaderField: "traceparent") }
             if let params { request.httpBody = Self.body(params) }
             let start = Date()
-            guard let first = prepared(request) else { return nil }
+            guard let first = prepared(request) else { return }
             let original = request
-            return Task {
-                do {
-                    let (data, response) = try await RadarAPIHelper.send(first, session: session) {
-                        RadarLogger.shared.debug("📍 Radar API retrying after lost connection | url = \(url)")
-                        trace?.setResendCount(1)
-                        guard let retry = prepared(original) else { throw PreparationFailed() }
-                        return retry
-                    }
-                    receive(data, response: response, latency: -start.timeIntervalSinceNow)
-                } catch is PreparationFailed {
-                    return
-                } catch {
-                    trace?.end(networkError: error as NSError)
-                    let message = RadarAPIHelper.networkErrorMessage(host: target.host, error: error, elapsedMs: Int(-start.timeIntervalSinceNow * 1000))
-                    Task { @MainActor in
-                        RadarLogger.shared.log(level: .error, message: message, type: .sdkError)
-                        completion?(.errorNetwork, nil, error as NSError)
-                    }
+            do {
+                let (data, response) = try await RadarAPIHelper.send(first, session: session) {
+                    RadarLogger.shared.debug("📍 Radar API retrying after lost connection | url = \(url)")
+                    trace?.setResendCount(1)
+                    guard let retry = prepared(original) else { throw PreparationFailed() }
+                    return retry
                 }
-                if sleep { try? await Task.sleep(nanoseconds: 1_000_000_000) }
+                receive(data, response: response, latency: -start.timeIntervalSinceNow)
+            } catch is PreparationFailed {
+                return
+            } catch {
+                trace?.end(networkError: error as NSError)
+                let message = RadarAPIHelper.networkErrorMessage(host: target.host, error: error, elapsedMs: Int(-start.timeIntervalSinceNow * 1000))
+                Task { @MainActor in
+                    RadarLogger.shared.log(level: .error, message: message, type: .sdkError)
+                    completion?(.errorNetwork, nil, error as NSError)
+                }
             }
         }
 
@@ -138,7 +121,7 @@ extension RadarAPIHelper {
 
         private static func body(_ params: [AnyHashable: Any]) -> Data? {
             var body = params
-            // Time spent in the queue counts toward the age of each location.
+            // Time spent in the track queue counts toward the age of each location.
             let now = Int64(Date().timeIntervalSince1970 * 1000)
             if body["updatedAtMsDiff"] != nil, let location = body["locationMs"] as? NSNumber {
                 body["updatedAtMsDiff"] = now - location.int64Value
@@ -163,7 +146,7 @@ extension RadarAPIHelper {
                 guard let code = (response as? HTTPURLResponse)?.statusCode else { return finish(.errorUnknown) }
                 let replays = (params?["replays"] as? [Any]).map { "; replays = \($0.count)" } ?? ""
                 RadarLogger.shared.debug("📍 Radar API response | method = \(method); url = \(url); statusCode = \(code); latency = \(latency)\(replays); res = \(RadarUtils.dictionaryToJson(body))")
-                finish(Self.status(code, body: body), body: body)
+                finish(RadarAPIHelper.responseError(code, body: body)?.status ?? .success, body: body)
             } catch {
                 finish(.errorServer, error: error as NSError)
             }
@@ -174,21 +157,5 @@ extension RadarAPIHelper {
             Task { @MainActor in completion?(status, body, error) }
         }
 
-        private static func status(_ code: Int, body: [String: Any]) -> RadarStatus {
-            if code == 400, let meta = body["meta"] as? [String: Any], meta["errorType"] as? String == "unsupported_sdk_version" {
-                return .errorUnsupportedSDKVersion
-            }
-            return switch code {
-            case 200..<400: .success
-            case 400: .errorBadRequest
-            case 401: .errorUnauthorized
-            case 402: .errorPaymentRequired
-            case 403: .errorForbidden
-            case 404: .errorNotFound
-            case 429: .errorRateLimit
-            case 500..<600: .errorServer
-            default: .errorUnknown
-            }
-        }
     }
 }
