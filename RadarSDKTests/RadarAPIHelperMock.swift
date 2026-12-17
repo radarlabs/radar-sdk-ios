@@ -6,6 +6,7 @@
 //
 
 import Foundation
+
 @testable import RadarSDK
 
 /// Returns canned responses instead of making network requests, and records the last request.
