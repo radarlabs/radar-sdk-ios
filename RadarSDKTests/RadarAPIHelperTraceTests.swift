@@ -6,11 +6,12 @@
 //
 
 import Foundation
-import RadarSDK
 import XCTest
 
+@testable import RadarSDK
+
 /// Records what `RadarAPIHelper` does with a request's trace.
-private final class FakeRequestTrace: NSObject, RadarAPIRequestTrace, @unchecked Sendable {
+private final class FakeRequestTrace: NSObject, RequestTrace, @unchecked Sendable {
     let traceparent: String?
     private let lock = NSLock()
     private var recorded: [String] = []
@@ -30,7 +31,7 @@ private final class FakeRequestTrace: NSObject, RadarAPIRequestTrace, @unchecked
         lock.withLock { recorded.append(event) }
     }
 
-    func requestStarted(withURL url: String, headers: [AnyHashable: Any]?, queueNanos: UInt64) {
+    func requestStarted(url: String, headers: [AnyHashable: Any]?, queueNanos: UInt64) {
         startedURL = url
         startedHeaders = headers
         record("started")
@@ -40,12 +41,12 @@ private final class FakeRequestTrace: NSObject, RadarAPIRequestTrace, @unchecked
         record("resend \(count)")
     }
 
-    func end(withNetworkError error: Error) {
-        networkError = error as NSError
+    func end(networkError error: NSError) {
+        networkError = error
         record("network error")
     }
 
-    func end(with status: RadarStatus) {
+    func end(status: RadarStatus) {
         record("end \(Radar.stringForStatus(status))")
     }
 }
@@ -286,7 +287,7 @@ final class RadarAPIHelperTraceTests: XCTestCase {
         TraceStubURLProtocol.enqueue(.response(statusCode: 200, body: Data("{}".utf8)), path: path)
         let finished = expectation(description: "Completion")
 
-        let completion: RadarAPICompletionHandler = { status, _, _ in
+        let completion: RadarAPIHelper.Completion = { status, _, _ in
             XCTAssertEqual(status, .success)
             finished.fulfill()
         }

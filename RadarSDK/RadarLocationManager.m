@@ -8,7 +8,6 @@
 #import <UserNotifications/UserNotifications.h>
 
 #import "CLLocation+Radar.h"
-#import "RadarAPIClient.h"
 #import "RadarAPIClient+Internal.h"
 #import "RadarSdkConfiguration.h"
 #import "Radar+Internal.h"

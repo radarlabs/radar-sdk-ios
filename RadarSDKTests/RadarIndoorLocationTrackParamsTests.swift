@@ -36,7 +36,7 @@ final class RadarIndoorLocationTrackParamsTests: XCTestCase {
         apiHelperMock = RadarAPIHelperMock()
         apiHelperMock.mockStatus = .success
         apiHelperMock.mockResponse = ["meta": ["config": [:]]]
-        RadarAPIClient.sharedInstance().apiHelper = apiHelperMock
+        RadarAPIClient.shared.apiHelper = apiHelperMock
 
         // `Radar.getTrackingOptions()` returns `remoteTrackingOptions ?? trackingOptions`; clear
         // any remote options so the local options set per-test are the ones that take effect.
@@ -60,7 +60,7 @@ final class RadarIndoorLocationTrackParamsTests: XCTestCase {
     private func track(indoorLocation: CLLocation?) -> [AnyHashable: Any] {
         let exp = expectation(description: "track completes")
         let location = CLLocation(latitude: deviceLatitude, longitude: deviceLongitude)
-        RadarAPIClient.sharedInstance().track(
+        RadarAPIClient.shared.track(
             with: location,
             stopped: false,
             foreground: true,

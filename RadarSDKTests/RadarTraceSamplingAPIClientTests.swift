@@ -20,12 +20,12 @@ final class RadarTraceSamplingAPIClientTests: XCTestCase {
 
     override func setUp() {
         super.setUp()
-        let originalAPIHelper = RadarAPIClient.sharedInstance().apiHelper
+        let originalAPIHelper = RadarAPIClient.shared.apiHelper
         let originalKey = RadarSettings.publishableKey
         let originalSession = RadarUserDefaults.double(forKey: .sessionId)
         let originalAnonymous = RadarSettings.anonymousTrackingEnabled
         restoreState = {
-            RadarAPIClient.sharedInstance().apiHelper = originalAPIHelper
+            RadarAPIClient.shared.apiHelper = originalAPIHelper
             RadarSettings.publishableKey = originalKey
             RadarUserDefaults.set(originalSession, forKey: .sessionId)
             RadarSettings.anonymousTrackingEnabled = originalAnonymous
@@ -38,7 +38,7 @@ final class RadarTraceSamplingAPIClientTests: XCTestCase {
         sessionId = RadarSettings.sessionId
 
         apiHelperMock = RadarAPIHelperMock()
-        RadarAPIClient.sharedInstance().apiHelper = apiHelperMock
+        RadarAPIClient.shared.apiHelper = apiHelperMock
     }
 
     override func tearDown() {
@@ -104,11 +104,11 @@ final class RadarTraceSamplingAPIClientTests: XCTestCase {
 
     func test_getConfig_appliesTheDecisionToTheSessionSentWithTheRequest() {
         let helper = HoldingAPIHelper()
-        RadarAPIClient.sharedInstance().apiHelper = helper
+        RadarAPIClient.shared.apiHelper = helper
         let requestSession = sessionId
 
         let exp = expectation(description: "getConfig completes")
-        RadarAPIClient.sharedInstance().getConfigForUsage("test", verified: false) { _, _ in
+        RadarAPIClient.shared.getConfigForUsage("test", verified: false) { _, _ in
             exp.fulfill()
         }
         // The session changes while the request is in flight.
@@ -147,7 +147,7 @@ final class RadarTraceSamplingAPIClientTests: XCTestCase {
 
     private func getConfig() {
         let exp = expectation(description: "getConfig completes")
-        RadarAPIClient.sharedInstance().getConfigForUsage("test", verified: false) { _, _ in
+        RadarAPIClient.shared.getConfigForUsage("test", verified: false) { _, _ in
             exp.fulfill()
         }
         wait(for: [exp], timeout: 1)
@@ -155,7 +155,7 @@ final class RadarTraceSamplingAPIClientTests: XCTestCase {
 
     private func track() {
         let exp = expectation(description: "track completes")
-        RadarAPIClient.sharedInstance().track(
+        RadarAPIClient.shared.track(
             with: CLLocation(latitude: 40.0, longitude: -73.0),
             stopped: false,
             foreground: true,
@@ -172,7 +172,7 @@ final class RadarTraceSamplingAPIClientTests: XCTestCase {
 
 /// Holds a request's completion until the test calls `complete`, so the test can act while the request is in flight.
 private final class HoldingAPIHelper: RadarAPIHelperMock {
-    private var completion: RadarAPICompletionHandler?
+    private var completion: RadarAPIHelper.Completion?
 
     override func request(
         withMethod method: String,
@@ -180,7 +180,7 @@ private final class HoldingAPIHelper: RadarAPIHelperMock {
         headers: [AnyHashable: Any]?,
         params: [AnyHashable: Any]?,
         logPayload: Bool,
-        completionHandler: RadarAPICompletionHandler?
+        completionHandler: RadarAPIHelper.Completion?
     ) {
         completion = completionHandler
     }

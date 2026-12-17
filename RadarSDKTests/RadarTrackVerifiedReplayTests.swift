@@ -79,7 +79,7 @@ extension RadarVerifiedHostOverrideTests {
     }
 
     private func assertReplayBehavior(preparationFails: Bool) throws {
-        let client = RadarAPIClient.sharedInstance()
+        let client = RadarAPIClient.shared
         let state = TrackVerifiedTestState.install()
         defer { state.restore() }
 

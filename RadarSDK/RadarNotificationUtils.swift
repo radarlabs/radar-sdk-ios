@@ -32,7 +32,7 @@ import Foundation
     }
 
     /// Returns delivered notifications (registered minus still-pending).
-    /// Called from RadarAPIClient.m before each track request.
+    /// Called from `RadarAPIClient` before each track request.
     @objc public static func getNotificationDiff(completionHandler: @Sendable @escaping ([[String: Any]], [Any]) -> Void) {
         guard NSClassFromString("XCTestCase") == nil else {
             completionHandler([], [])

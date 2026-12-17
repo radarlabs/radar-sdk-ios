@@ -31,8 +31,9 @@ final class RadarAPIHelper: NSObject, Sendable {
         self.init(standardSession: nil)
     }
 
+    // The client's callback requests use this session.
     @objc(initWithStandardSession:)
-    private convenience init(standardSession: URLSession?) {
+    convenience init(standardSession: URLSession?) {
         let timeout = RadarSettings.networkTimeoutInterval
         self.init(session: standardSession ?? Self.makeSession(.ephemeral, timeout: timeout), timeout: timeout)
     }

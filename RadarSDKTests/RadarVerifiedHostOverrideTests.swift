@@ -25,7 +25,7 @@ final class RadarVerifiedHostOverrideTests: XCTestCase {
         apiHelperMock = RadarAPIHelperMock()
         apiHelperMock.mockStatus = .success
         apiHelperMock.mockResponse = ["meta": ["config": [:]]]
-        RadarAPIClient.sharedInstance().apiHelper = apiHelperMock
+        RadarAPIClient.shared.apiHelper = apiHelperMock
     }
 
     override func tearDown() {
@@ -39,7 +39,7 @@ final class RadarVerifiedHostOverrideTests: XCTestCase {
 
     func test_getConfig_verified_noOverride_usesPrimaryHost() {
         let exp = expectation(description: "getConfig completes")
-        RadarAPIClient.sharedInstance().getConfigForUsage("verify", verified: true) { _, _ in
+        RadarAPIClient.shared.getConfigForUsage("verify", verified: true) { _, _ in
             exp.fulfill()
         }
         wait(for: [exp], timeout: 1)
@@ -50,7 +50,7 @@ final class RadarVerifiedHostOverrideTests: XCTestCase {
 
     func test_getConfig_verified_withOverride_usesSecondaryHost() {
         let exp = expectation(description: "getConfig completes")
-        RadarAPIClient.sharedInstance().getConfigForUsage(
+        RadarAPIClient.shared.getConfigForUsage(
             "verify",
             verified: true,
             useSecondaryVerifiedHost: true
@@ -65,7 +65,7 @@ final class RadarVerifiedHostOverrideTests: XCTestCase {
 
     func test_getConfig_nonVerified_ignoresOverride() {
         let exp = expectation(description: "getConfig completes")
-        RadarAPIClient.sharedInstance().getConfigForUsage(
+        RadarAPIClient.shared.getConfigForUsage(
             "verify",
             verified: false,
             useSecondaryVerifiedHost: true
@@ -84,7 +84,7 @@ final class RadarVerifiedHostOverrideTests: XCTestCase {
     func test_track_verified_withOverride_usesSecondaryHost() {
         let exp = expectation(description: "track completes")
         let location = CLLocation(latitude: 40.0, longitude: -73.0)
-        RadarAPIClient.sharedInstance().track(
+        RadarAPIClient.shared.track(
             with: location,
             stopped: false,
             foreground: true,
@@ -106,7 +106,7 @@ final class RadarVerifiedHostOverrideTests: XCTestCase {
     func test_track_verified_noOverride_usesPrimaryHost() {
         let exp = expectation(description: "track completes")
         let location = CLLocation(latitude: 40.0, longitude: -73.0)
-        RadarAPIClient.sharedInstance().track(
+        RadarAPIClient.shared.track(
             with: location,
             stopped: false,
             foreground: true,
@@ -127,7 +127,7 @@ final class RadarVerifiedHostOverrideTests: XCTestCase {
     func test_track_nonVerified_ignoresOverride() {
         let exp = expectation(description: "track completes")
         let location = CLLocation(latitude: 40.0, longitude: -73.0)
-        RadarAPIClient.sharedInstance().track(
+        RadarAPIClient.shared.track(
             with: location,
             stopped: false,
             foreground: true,
@@ -145,8 +145,8 @@ final class RadarVerifiedHostOverrideTests: XCTestCase {
         XCTAssertTrue(url.hasPrefix(RadarSettings.DefaultHost), "expected standard host for non-verified track, got \(url)")
     }
 
-    private func verifiedContext(secondary: Bool) -> RadarVerifiedTrackContext {
-        let context = RadarVerifiedTrackContext()
+    private func verifiedContext(secondary: Bool) -> RadarVerifiedContext {
+        let context = RadarVerifiedContext()
         context.useSecondaryVerifiedHost = secondary
         return context
     }

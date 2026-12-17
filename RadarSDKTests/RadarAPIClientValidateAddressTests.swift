@@ -10,8 +10,6 @@ import Testing
 
 @testable import RadarSDK
 
-// The test target also sees the Objective-C RadarAPIClient through its bridging header.
-typealias APIClient = RadarSDK.RadarAPIClient
 typealias ValidateAddressRequest = RadarSDK.RadarValidateAddressRequest
 
 /// Records the requests the mock session receives.
@@ -39,11 +37,11 @@ extension RadarSerializedTests {
 
         private let session = MockURLSession()
         private let requestLog = RequestLog()
-        private let apiClient: APIClient
+        private let apiClient: RadarAPIClient
 
         init() {
             Radar.initialize(publishableKey: RadarSDKTestResources.publishableKey)
-            apiClient = APIClient(apiHelper: RadarAPIHelper(session: session))
+            apiClient = RadarAPIClient(apiHelper: RadarAPIHelper(session: session))
         }
 
         private func respond(_ response: [String: Any], statusCode: Int = 200) {
@@ -165,7 +163,7 @@ extension RadarSerializedTests {
         func responseWithoutVerificationStatus_throws() async {
             respond(["address": Self.baseFields])
 
-            await #expect(throws: APIClient.APIError.self) {
+            await #expect(throws: RadarAPIClient.APIError.self) {
                 _ = try await apiClient.validateAddress(Self.request(.label("20 Jay St")))
             }
         }

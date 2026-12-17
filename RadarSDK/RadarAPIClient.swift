@@ -8,7 +8,59 @@
 import CoreLocation
 import Foundation
 
-public final class RadarAPIClient: Sendable {
+// The completion handlers of the callback requests. `RadarAPIClient+Internal.h` declares the same types for
+// Objective-C callers.
+typealias RadarTrackAPICompletionHandler = (
+    _ status: RadarStatus,
+    _ res: [AnyHashable: Any]?,
+    _ events: [RadarEvent]?,
+    _ user: RadarUser?,
+    _ nearbyGeofences: [RadarGeofence]?,
+    _ config: RadarConfig?,
+    _ token: RadarVerifiedLocationToken?
+) -> Void
+typealias RadarFlushReplaysAPICompletionHandler = (_ status: RadarStatus, _ res: [AnyHashable: Any]?) -> Void
+typealias RadarTripAPICompletionHandler = (_ status: RadarStatus, _ trip: RadarTrip?, _ events: [RadarEvent]?) -> Void
+typealias RadarTripLegAPICompletionHandler = (
+    _ status: RadarStatus, _ trip: RadarTrip?, _ leg: RadarTripLeg?, _ events: [RadarEvent]?
+) -> Void
+typealias RadarContextAPICompletionHandler = (
+    _ status: RadarStatus, _ res: [AnyHashable: Any]?, _ context: RadarContext?
+) -> Void
+typealias RadarSearchPlacesAPICompletionHandler = (
+    _ status: RadarStatus, _ res: [AnyHashable: Any]?, _ places: [RadarPlace]?
+) -> Void
+typealias RadarSearchGeofencesAPICompletionHandler = (
+    _ status: RadarStatus, _ res: [AnyHashable: Any]?, _ geofences: [RadarGeofence]?
+) -> Void
+typealias RadarSearchBeaconsAPICompletionHandler = (
+    _ status: RadarStatus, _ res: [AnyHashable: Any]?, _ beacons: [RadarBeacon]?, _ beaconUUIDs: [String]?
+) -> Void
+typealias RadarGeocodeAPICompletionHandler = (
+    _ status: RadarStatus, _ res: [AnyHashable: Any]?, _ addresses: [RadarAddress]?
+) -> Void
+typealias RadarIPGeocodeAPICompletionHandler = (
+    _ status: RadarStatus, _ res: [AnyHashable: Any]?, _ address: RadarAddress?, _ proxy: Bool, _ error: Error?
+) -> Void
+typealias RadarDistanceAPICompletionHandler = (
+    _ status: RadarStatus, _ res: [AnyHashable: Any]?, _ routes: RadarRoutes?
+) -> Void
+typealias RadarMatrixAPICompletionHandler = (
+    _ status: RadarStatus, _ res: [AnyHashable: Any]?, _ matrix: RadarRouteMatrix?
+) -> Void
+typealias RadarConfigAPICompletionHandler = (_ status: RadarStatus, _ config: RadarConfig?) -> Void
+typealias RadarSendEventAPICompletionHandler = (
+    _ status: RadarStatus, _ res: [AnyHashable: Any]?, _ event: RadarEvent?
+) -> Void
+
+// Objective-C callers see this class through `RadarAPIClient+Internal.h`. Keep the two in sync.
+/// Sends the SDK's requests to the Radar API.
+///
+/// The callback requests keep the behavior of the Objective-C client they replace: they complete synchronously when
+/// they fail before sending, and otherwise on the main thread, where `apiHelper` calls back. The `async` requests send
+/// through `asyncAPIHelper`.
+@objc(RadarAPIClient)
+final class RadarAPIClient: NSObject, @unchecked Sendable {
 
     struct APIError: Error {
         let data: Data
@@ -16,33 +68,131 @@ public final class RadarAPIClient: Sendable {
         let message: String
     }
 
-    public static let shared = RadarAPIClient()
+    @objc(sharedInstance)
+    static let shared = RadarAPIClient()
 
-    let apiHelper: RadarAPIHelper
+    // Sends the callback requests. Tests replace it with a mock.
+    var apiHelper: APIRequesting
+    // Track replay uploads many locations in one request, so it gets a helper with a longer timeout.
+    var replayApiHelper: APIRequesting = RadarAPIHelper.extendedTimeout()
+    // Where requests read location permissions. Tests replace it, so building a request never waits on locationd.
+    var permissionsHelper: RadarPermissionsHelping = RadarPermissionsHelperSwift()
+    // Tests replace it with a queue that has no cooldown.
+    var trackQueue = RadarTrackQueue()
+    let asyncAPIHelper: RadarAPIHelper
 
+    /// `apiHelper` sends both the callback and the `async` requests. Without it, each kind keeps the session it used
+    /// before the migration to Swift.
     init(apiHelper: RadarAPIHelper? = nil) {
-        if let apiHelper {
-            self.apiHelper = apiHelper
-        } else {
-            self.apiHelper = RadarAPIHelper()
-        }
+        asyncAPIHelper = apiHelper ?? RadarAPIHelper()
+        self.apiHelper = apiHelper ?? RadarAPIHelper(standardSession: nil)
+        super.init()
     }
 
-    private func assertResponseCode(_ code: Int, data: Data) throws {
+    /// The Objective-C classes the client uses. `+[RadarSwiftBridge load]` sets it before `main`.
+    static var objc: RadarAPIClientObjCProtocol? { RadarSwift.apiClientObjC }
+
+    static func headers(publishableKey: String) -> [String: String] {
+        let appInfoJSON = RadarUtils.escapeNonAsciiCharacters(RadarUtils.dictionaryToJson(RadarUtils.appInfo))
+        var headers = [
+            "Authorization": publishableKey,
+            "Content-Type": "application/json",
+            "X-Radar-Config": "true",
+            "X-Radar-Device-Make": RadarUtils.deviceMake,
+            "X-Radar-Device-Model": RadarUtils.deviceModel,
+            // The OS version.
+            "X-Radar-Device-OS": objc?.deviceOS() ?? RadarUtils.deviceOSVersion,
+            "X-Radar-Device-Type": RadarUtils.deviceType,
+            "X-Radar-SDK-Version": RadarUtils.sdkVersion,
+            "X-Radar-Network-Type": RadarUtils.networkType.rawValue,
+            "X-Radar-App-Info": appInfoJSON,
+        ]
+        headers["X-Radar-Mobile-Origin"] = Bundle.main.bundleIdentifier
+        if RadarSettings.xPlatform {
+            headers["X-Radar-X-Platform-SDK-Type"] = RadarSettings.xPlatformSDKType
+            headers["X-Radar-X-Platform-SDK-Version"] = RadarSettings.xPlatformSDKVersion
+        } else {
+            headers["X-Radar-X-Platform-SDK-Type"] = RadarUtils.nativeXPlatformSDKType
+        }
+        headers["X-Radar-Product"] = RadarSettings.product
+        return headers
+    }
+
+    /// Percent-encodes `url` with the characters a query allows, as the Objective-C client did for most requests.
+    static func encodedURL(_ url: String) -> String {
+        url.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? url
+    }
+
+    /// `value` as Objective-C's `%@` formats it, so query strings stay the same: a nil value is "(null)".
+    static func formatted(_ value: Any?) -> String {
+        value.map { "\($0)" } ?? "(null)"
+    }
+
+    /// Applies `tracingEnabled` from `meta.<settingsKey>` in a successful response. `sessionId` must be the session
+    /// sent with the request, not the current one. A missing or non-boolean value means not sampled. When `traceSpan`
+    /// is set, a sampled decision's flush waits until it ends, so the upload includes the request's trace.
+    func applySamplingDecision(
+        sessionId: String,
+        response res: [AnyHashable: Any],
+        settingsKey: String,
+        traceSpan: RadarTraceSpan?
+    ) {
+        let meta = res["meta"] as? [AnyHashable: Any]
+        let settings = meta?[settingsKey] as? [AnyHashable: Any]
+        let sampled = (settings?["tracingEnabled"] as? NSNumber)?.boolValue ?? false
+        RadarTraceManager.shared.onSamplingDecision(sessionId: sessionId, sampled: sampled, flushAfter: traceSpan)
+    }
+
+    func assertResponseCode(_ code: Int, data: Data) throws {
         if let error = RadarAPIHelper.responseError(code, data: data) {
             throw error
         }
     }
 
+    // MARK: - Assets, logs, and traces
+
     func getAsset(url: String) async throws -> Data {
         let (data, _) =
             if url.starts(with: "http") {
-                try await apiHelper.request(method: "GET", url: url)
+                try await asyncAPIHelper.request(method: "GET", url: url)
             } else {
-                try await apiHelper.radarRequest(method: "GET", url: "assets/\(url)")
+                try await asyncAPIHelper.radarRequest(method: "GET", url: "assets/\(url)")
             }
         return data
     }
+
+    func sendLogs(logs: [RadarLog]) async throws {
+        let body: [String: Any?] = [
+            "id": RadarSettings.id ?? "",
+            "installId": RadarSettings.installId,
+            "deviceId": await RadarUtils.deviceId,
+            "sessionId": RadarSettings.sessionId,
+            "logs": logs.map(\.dict),
+        ]
+
+        let (_, response) = try await asyncAPIHelper.radarRequest(method: "POST", url: "logs", body: body)
+
+        if response.statusCode >= 200 && response.statusCode < 300 {
+            return
+        } else {
+            throw RadarError(status: .errorServer, message: "Failed to send logs")
+        }
+    }
+
+    /// Uploads an OTLP/JSON trace batch to `/v1/traces`, authenticated with `publishableKey` so the key that selected
+    /// the batch also uploads it. Returns the raw response; `RadarTraceManager` decides what to do with the batch.
+    /// Throws on network errors.
+    func postTraces(body: Data, publishableKey: String) async throws -> (Data, HTTPURLResponse) {
+        return try await asyncAPIHelper.radarRequest(
+            host: .defaultHost,
+            method: "POST",
+            url: "traces",
+            body: body,
+            publishableKey: publishableKey
+        )
+    }
+
+    // MARK: - Geofence sync and reveal risk
 
     func fetchSyncRegion(latitude: Double, longitude: Double) async throws -> SyncRegionResponse {
         var body: [String: Any?] = [
@@ -54,7 +204,7 @@ public final class RadarAPIClient: Sendable {
             body["userId"] = userId
         }
 
-        let (data, _) = try await apiHelper.radarRequest(
+        let (data, _) = try await asyncAPIHelper.radarRequest(
             method: "POST",
             url: "sync/region",
             body: body
@@ -108,37 +258,6 @@ public final class RadarAPIClient: Sendable {
         )
     }
 
-    func sendLogs(logs: [RadarLog]) async throws {
-        let body: [String: Any?] = [
-            "id": RadarSettings.id ?? "",
-            "installId": RadarSettings.installId,
-            "deviceId": await RadarUtils.deviceId,
-            "sessionId": RadarSettings.sessionId,
-            "logs": logs.map(\.dict),
-        ]
-
-        let (_, response) = try await apiHelper.radarRequest(method: "POST", url: "logs", body: body)
-
-        if response.statusCode >= 200 && response.statusCode < 300 {
-            return
-        } else {
-            throw RadarError(status: .errorServer, message: "Failed to send logs")
-        }
-    }
-
-    /// Uploads an OTLP/JSON trace batch to `/v1/traces`, authenticated with `publishableKey` so the key that selected
-    /// the batch also uploads it. Returns the raw response; `RadarTraceManager` decides what to do with the batch.
-    /// Throws on network errors.
-    func postTraces(body: Data, publishableKey: String) async throws -> (Data, HTTPURLResponse) {
-        return try await apiHelper.radarRequest(
-            host: .defaultHost,
-            method: "POST",
-            url: "traces",
-            body: body,
-            publishableKey: publishableKey
-        )
-    }
-
     func revealRisk(
         preparedPayload: RadarPreparedFraudPayload,
         useSecondaryVerifiedHost: Bool
@@ -168,7 +287,7 @@ public final class RadarAPIClient: Sendable {
             "xPlatformSDKVersion": RadarSettings.xPlatform ? RadarSettings.xPlatformSDKVersion : nil,
         ]
 
-        let (data, response) = try await apiHelper.radarRequest(
+        let (data, response) = try await asyncAPIHelper.radarRequest(
             host: useSecondaryVerifiedHost ? .verifiedSecondaryHost : .verifiedHost,
             method: "POST",
             url: "reveal/risk",
@@ -185,190 +304,4 @@ public final class RadarAPIClient: Sendable {
         }
         return result
     }
-
-    func getConfig(usage: String?, host: RadarAPIHelper.RadarHost) async throws -> RadarConfig? {
-        let params: [URLQueryItem] = [
-            "installId": RadarSettings.installId,
-            "sessionId": RadarSettings.sessionId,
-            "id": RadarSettings.id,
-            "locationAuthorization": RadarUtils.locationAuthorization,
-            "locationAccuracyAuthorization": RadarUtils.locationAccuracyAuthorization,
-            "notificationAuthorization": String(RadarState.shared.notificationPermissionGranted),
-            "usage": usage,
-            "verified": String(host == .verifiedHost || host == .verifiedSecondaryHost),
-            "clientSdkConfiguration": RadarUtils.dictionaryToJson(RadarSettings.clientSdkConfiguration),
-        ].compactMap { key, value in
-            value != nil ? URLQueryItem(name: key, value: value) : nil
-        }
-
-        let (data, response) = try await apiHelper.radarRequest(host: host, method: "GET", url: "config")
-
-        try assertResponseCode(response.statusCode, data: data)
-
-        let json = try JSONSerialization.jsonObject(with: data, options: []) as? [String: Any]
-        return RadarConfig.from(dictionary: json)
-    }
-
-    // Swift port of -[RadarAPIClient searchBeaconsNear:radius:limit:completionHandler:] in
-    // RadarAPIClient.m, used by RadarNearbyBeaconSearch. The Objective-C version is still used by
-    // trackVerified, trackOnce, and background tracking. Keep the request and the beaconUUIDs side
-    // effect in sync with it until those callers move to Swift, then delete the Objective-C version.
-    struct SearchBeaconsResponse {
-        let beacons: [RadarBeaconSwift]
-        let uuids: [String]
-    }
-
-    func searchBeacons(near location: CLLocation, radius: Int, limit: Int) async throws -> SearchBeaconsResponse {
-        let query = [
-            URLQueryItem(
-                name: "near",
-                value: String(format: "%.06f,%.06f", location.coordinate.latitude, location.coordinate.longitude)
-            ),
-            URLQueryItem(name: "radius", value: "\(radius)"),
-            URLQueryItem(name: "limit", value: "\(min(limit, 100))"),
-            // Only iBeacons. CoreLocation can only range iBeacons, and Eddystone and Radar UWB
-            // beacons have no uuid/major/minor, so they can't be decoded as RadarBeaconSwift. The
-            // server filters by type before applying `limit`, so the limit counts only iBeacons.
-            URLQueryItem(name: "type", value: "ibeacon"),
-        ]
-
-        let (data, response) = try await apiHelper.radarRequest(method: "GET", url: "search/beacons", query: query)
-
-        try assertResponseCode(response.statusCode, data: data)
-
-        guard let res = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            throw APIError(data: data, response: response, message: "Failed to parse search beacons response")
-        }
-
-        // Decode each beacon on its own, so one that can't be decoded doesn't drop the rest.
-        let beacons = (res["beacons"] as? [[String: Any]] ?? []).compactMap { dict -> RadarBeaconSwift? in
-            guard let jsonData = try? JSONSerialization.data(withJSONObject: dict) else { return nil }
-            return try? JSONDecoder().decode(RadarBeaconSwift.self, from: jsonData)
-        }
-
-        var uuids: [String] = []
-        if let meta = res["meta"] as? [String: Any],
-            let settings = meta["settings"] as? [String: Any],
-            let beaconSettings = settings["beacons"] as? [String: Any]
-        {
-            uuids = (beaconSettings["uuids"] as? [String] ?? []).filter { !$0.isEmpty }
-            RadarSettings.beaconUUIDs = uuids
-        }
-
-        return SearchBeaconsResponse(beacons: beacons, uuids: uuids)
-    }
-
-    // TODO: implement rest of RadarAPIClient
-}
-
-extension RadarAPIClient {
-    func validateAddress(_ request: RadarValidateAddressRequest) async throws -> RadarValidateAddressResponse {
-        var fields = [
-            ("countryCode", request.countryCode),
-            ("stateCode", request.stateCode),
-            ("city", request.city),
-            ("postalCode", request.postalCode),
-        ]
-        switch request.line {
-        case let .streetAndNumber(street, number):
-            fields += [("street", street), ("number", number)]
-        case let .label(label):
-            fields.append(("addressLabel", label))
-        }
-
-        if let (name, _) = fields.first(where: { $0.1.isEmpty }) {
-            throw RadarError(status: .errorBadRequest, message: "validateAddress() requires \(name)")
-        }
-
-        var query = fields.map { URLQueryItem(name: $0.0, value: $0.1) }
-        if let unit = request.unit, !unit.isEmpty {
-            query.append(URLQueryItem(name: "unit", value: unit))
-        }
-
-        let (data, response) = try await apiHelper.radarRequest(method: "GET", url: "addresses/validate", query: query)
-
-        try assertResponseCode(response.statusCode, data: data)
-
-        guard let res = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-            let addressObj = res["address"],
-            let address = RadarAddress(from: addressObj),
-            let result = res["result"] as? [String: Any],
-            let verificationStatus = result["verificationStatus"] as? String
-        else {
-            throw APIError(data: data, response: response, message: "Failed to parse validate address response")
-        }
-
-        return RadarValidateAddressResponse(
-            address: address,
-            verificationStatus: RadarAddress.addressVerificationStatus(for: verificationStatus)
-        )
-    }
-}
-
-extension RadarAPIClient {
-    /// Returns nil when the project doesn't enrich addresses, which the API answers with 204 and no body.
-    func selectAutocompleteResult(_ resultId: String) async throws -> RadarAutocompleteEnrichedAddress? {
-        guard !resultId.isEmpty else {
-            throw RadarError(status: .errorBadRequest, message: "selectAddress() requires an address with a resultId")
-        }
-
-        let (data, response) = try await apiHelper.radarRequest(
-            method: "POST", url: "search/autocomplete/select", body: ["resultId": resultId])
-
-        try assertResponseCode(response.statusCode, data: data)
-
-        guard !data.isEmpty else {
-            return nil
-        }
-        let res = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-        return RadarAutocompleteEnrichedAddress(object: res?["address"])
-    }
-}
-
-/// The fields `/v1/addresses/validate` takes. The API accepts a street and number or an address label, but not both.
-struct RadarValidateAddressRequest {
-    enum Line {
-        case streetAndNumber(street: String, number: String)
-        case label(String)
-    }
-
-    let line: Line
-    let unit: String?
-    let city: String
-    let stateCode: String
-    let postalCode: String
-    let countryCode: String
-
-    init(line: Line, unit: String?, city: String, stateCode: String, postalCode: String, countryCode: String) {
-        self.line = line
-        self.unit = unit
-        self.city = city
-        self.stateCode = stateCode
-        self.postalCode = postalCode
-        self.countryCode = countryCode
-    }
-
-    /// Uses the address's street and number when both are set, and its label otherwise. Addresses from search and
-    /// geocoding have all three.
-    init(address: RadarAddress) {
-        let line: Line
-        if let street = address.street, let number = address.number, !street.isEmpty, !number.isEmpty {
-            line = .streetAndNumber(street: street, number: number)
-        } else {
-            line = .label(address.addressLabel ?? "")
-        }
-        self.init(
-            line: line,
-            unit: address.unit,
-            city: address.city ?? "",
-            stateCode: address.stateCode ?? "",
-            postalCode: address.postalCode ?? "",
-            countryCode: address.countryCode ?? ""
-        )
-    }
-}
-
-struct RadarValidateAddressResponse: @unchecked Sendable {
-    let address: RadarAddress
-    let verificationStatus: RadarAddressVerificationStatus
 }

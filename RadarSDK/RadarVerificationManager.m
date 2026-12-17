@@ -12,7 +12,6 @@
 #import "RadarVerificationManager.h"
 
 #import "Radar+Internal.h"
-#import "RadarAPIClient.h"
 #import "RadarAPIClient+Internal.h"
 #import "RadarSdkConfiguration.h"
 #import "RadarNearbyBeaconSearch+Internal.h"

@@ -78,7 +78,7 @@ extension RadarSerializedTests {
         }
 
         private func select(resultId: String) async -> (RadarStatus, RadarAutocompleteEnrichedAddress?) {
-            let apiClient = APIClient(apiHelper: RadarAPIHelper(session: urlSession))
+            let apiClient = RadarAPIClient(apiHelper: RadarAPIHelper(session: urlSession))
             return await awaitCompletion { resume in
                 RadarAutocompleteSession.select(resultId: resultId, apiClient: apiClient) { status, address in
                     #expect(Thread.isMainThread)

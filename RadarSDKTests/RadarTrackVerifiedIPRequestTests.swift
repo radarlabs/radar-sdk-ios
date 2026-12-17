@@ -83,7 +83,7 @@ final class RadarTrackVerifiedIPRequestTests: XCTestCase {
 
         helper = MainQueueAPIHelperMock()
         helper.mockStatus = .success
-        RadarAPIClient.sharedInstance().apiHelper = helper
+        RadarAPIClient.shared.apiHelper = helper
 
         delegate = IPTrackDelegate()
         holder.delegate = delegate

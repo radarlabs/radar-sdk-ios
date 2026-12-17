@@ -21,7 +21,6 @@
 #import "RadarLogger.h"
 #import "RadarUtils.h"
 #import "RadarDelegateHolder.h"
-#import "RadarAPIClient.h"
 #import "RadarIndoors.h"
 #import "RadarLocationManager.h"
 
@@ -43,6 +42,57 @@
     // Runs before `main`, so the factory is in place before any Swift model parses and is never
     // written again. The bridge itself is still installed by `Radar.initialize`.
     RadarSwift.modelFactory = [[RadarSwiftBridge alloc] init];
+    RadarSwift.apiClientObjC = [[RadarSwiftBridge alloc] init];
+}
+
+#pragma mark - RadarAPIClientObjCProtocol
+
+- (NSArray<RadarGeofence *> * _Nullable)geofencesFromObject:(id _Nullable)object {
+    return [RadarGeofence geofencesFromObject:object];
+}
+
+- (NSArray<RadarPlace *> * _Nullable)placesFromObject:(id _Nullable)object {
+    return [RadarPlace placesFromObject:object];
+}
+
+- (NSArray<RadarBeacon *> * _Nullable)beaconsFromObject:(id _Nullable)object {
+    return [RadarBeacon beaconsFromObject:object];
+}
+
+- (NSString * _Nullable)deviceId {
+    return [RadarUtilsDeprecated deviceId];
+}
+
+- (NSString *)deviceOS {
+    return [RadarUtilsDeprecated deviceOS];
+}
+
+- (float)batteryLevel {
+    return [[UIDevice currentDevice] batteryLevel];
+}
+
+- (void)flushLogs {
+    [Radar flushLogs];
+}
+
+- (void)restartPreviousTrackingOptions {
+    [[RadarLocationManager sharedInstance] restartPreviousTrackingOptions];
+}
+
+- (void)delegateDidReceiveEvents:(NSArray<RadarEvent *> *)events user:(RadarUser * _Nullable)user {
+    [[RadarDelegateHolder sharedInstance] didReceiveEvents:events user:user];
+}
+
+- (void)delegateDidFailWithStatus:(RadarStatus)status {
+    [[RadarDelegateHolder sharedInstance] didFailWithStatus:status];
+}
+
+- (void)delegateDidUpdateToken:(RadarVerifiedLocationToken * _Nullable)token {
+    [[RadarDelegateHolder sharedInstance] didUpdateToken:token];
+}
+
+- (void)delegateDidUpdateLocation:(CLLocation *)location user:(RadarUser *)user {
+    [[RadarDelegateHolder sharedInstance] didUpdateLocation:location user:user];
 }
 
 - (void)flushReplays {

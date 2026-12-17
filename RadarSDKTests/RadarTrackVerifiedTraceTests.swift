@@ -28,7 +28,7 @@ private final class FailoverAPIHelperMock: RadarAPIHelperMock {
         headers: [AnyHashable: Any]?,
         params: [AnyHashable: Any]?,
         logPayload: Bool,
-        completionHandler: RadarAPICompletionHandler?
+        completionHandler: RadarAPIHelper.Completion?
     ) {
         let primary = url.hasPrefix("\(RadarSettings.verifiedHost)/v1/config")
         let status: RadarStatus = primary ? .errorServer : .errorUnauthorized
@@ -71,7 +71,7 @@ final class RadarTrackVerifiedTraceTests: XCTestCase {
         helper.mockResponse = ["meta": ["config": [:]], "nonce": "trace-test-nonce"]
         let trackURL = "\(RadarSettings.verifiedHost)/v1/track"
         helper.setMockStatus(.errorServer, forMethod: trackURL)
-        RadarAPIClient.sharedInstance().apiHelper = helper
+        RadarAPIClient.shared.apiHelper = helper
         let manager = try makeVerificationManager(result: ["payload": MockFraudEnvelope.payload])
 
         let status = await trackVerified(manager)
@@ -105,7 +105,7 @@ final class RadarTrackVerifiedTraceTests: XCTestCase {
 
     @MainActor
     func test_trackVerified_failoverTracesBothConfigRequests() async throws {
-        RadarAPIClient.sharedInstance().apiHelper = FailoverAPIHelperMock()
+        RadarAPIClient.shared.apiHelper = FailoverAPIHelperMock()
         let manager = try makeVerificationManager(result: ["payload": MockFraudEnvelope.payload])
 
         let status = await trackVerified(manager)
@@ -126,7 +126,7 @@ final class RadarTrackVerifiedTraceTests: XCTestCase {
     @MainActor
     func test_trackVerified_failoverIgnoresSavedAutoFailoverOption() async throws {
         RadarUserDefaults.set(["trackVerifiedAutoFailover": false], forKey: .initializeOptions)
-        RadarAPIClient.sharedInstance().apiHelper = FailoverAPIHelperMock()
+        RadarAPIClient.shared.apiHelper = FailoverAPIHelperMock()
         let manager = try makeVerificationManager(result: ["payload": MockFraudEnvelope.payload])
 
         _ = await trackVerified(manager)
@@ -143,7 +143,7 @@ final class RadarTrackVerifiedTraceTests: XCTestCase {
         let helper = MainQueueAPIHelperMock()
         helper.mockStatus = .success
         helper.mockResponse = ["meta": ["config": [:]]]
-        RadarAPIClient.sharedInstance().apiHelper = helper
+        RadarAPIClient.shared.apiHelper = helper
         // Collection succeeds, and sealing the request body fails.
         let manager = try makeVerificationManager(result: ["error": "encryption failed"])
 
@@ -162,7 +162,7 @@ final class RadarTrackVerifiedTraceTests: XCTestCase {
         let helper = MainQueueAPIHelperMock()
         helper.mockStatus = .success
         helper.mockResponse = ["meta": ["config": [:]]]
-        RadarAPIClient.sharedInstance().apiHelper = helper
+        RadarAPIClient.shared.apiHelper = helper
         let manager = try makeVerificationManager(result: nil, fraudSDKAvailable: false)
 
         let status = await trackVerified(manager)
@@ -212,7 +212,7 @@ final class RadarTrackVerifiedTraceTests: XCTestCase {
         helper.mockStatus = .success
         helper.mockResponse = ["meta": ["config": [:]], "nonce": "trace-test-nonce"]
         helper.setMockStatus(.errorServer, forMethod: "\(RadarSettings.verifiedHost)/v1/track")
-        RadarAPIClient.sharedInstance().apiHelper = helper
+        RadarAPIClient.shared.apiHelper = helper
         let permissions = RadarPermissionsHelperMock()
         permissions.mockLocationAuthorizationStatus = permission
         let manager = try makeVerificationManager(result: ["payload": MockFraudEnvelope.payload], permissions: permissions)

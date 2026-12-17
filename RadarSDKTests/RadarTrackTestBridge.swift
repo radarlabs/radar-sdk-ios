@@ -27,9 +27,9 @@ enum RadarTrackTestBridge {
         completion: @escaping RadarTrackAPICompletionHandler
     ) {
         let callback = TrackCompletion(completion)
-        let client = RadarAPIClient.sharedInstance()
-        let context = RadarVerifiedTrackContext()
-        context.preparedFraudPayload = payload as? RadarPreparedFraudPayloadWrapper
+        let client = RadarAPIClient.shared
+        let context = RadarVerifiedContext()
+        context.preparedFraudPayload = payload as? RadarPreparedFraudPayload
         context.reason = reason
         context.useSecondaryVerifiedHost = secondary
         guard let location else {
