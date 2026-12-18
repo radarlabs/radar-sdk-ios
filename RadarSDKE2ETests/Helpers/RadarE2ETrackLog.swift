@@ -10,6 +10,18 @@ struct RadarE2ETrackRequest: Decodable {
     let accuracy: Double?
     /// How old the location was when the SDK sent it, in milliseconds.
     let updatedAtMsDiff: Double?
+    /// What the SDK reported about whether the device had stopped.
+    let stopped: Bool?
+}
+
+/// A timestamp as the server writes it: ISO 8601 text with fractional seconds, such as `2026-01-02T03:04:05.678Z`.
+enum RadarE2EServerTimestamp {
+    /// Milliseconds since 1970, or nil when `text` is missing or isn't one.
+    static func milliseconds(_ text: String?) -> Int? {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return text.flatMap(formatter.date(from:)).map { Int(($0.timeIntervalSince1970 * 1000).rounded()) }
+    }
 }
 
 /// A GeoJSON point, as the server returns a user's location.
@@ -40,7 +52,12 @@ struct RadarE2ETrackResponse: Decodable {
         let source: String?
         let location: RadarE2EGeoJSONPoint?
         let stopped: Bool?
+        /// When the server dated the user's location: the timestamp it measures dwell from. ISO 8601 text.
+        let updatedAt: String?
         let geofences: [Geofence]?
+
+        /// `updatedAt` in milliseconds since 1970. Nil when it is missing or isn't a timestamp.
+        var updatedAtMs: Int? { RadarE2EServerTimestamp.milliseconds(updatedAt) }
     }
 
     let meta: Meta?

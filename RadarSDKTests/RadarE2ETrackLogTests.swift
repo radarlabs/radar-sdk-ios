@@ -76,6 +76,14 @@ final class RadarE2ETrackLogTests: XCTestCase {
         XCTAssertNil(log.exchanges.first?.request?.updatedAtMsDiff)
     }
 
+    func testRecordDecodesRequestStoppedAndLeavesItEmptyWhenParamsHaveNone() {
+        var log = makeLog()
+        log.record(requestLine("/v1/track", params: #"{"userId":"ios-e2e-1","stopped":true}"#))
+        log.record(requestLine("/v1/track", params: #"{"userId":"ios-e2e-1","stopped":false}"#))
+        log.record(requestLine("/v1/track", params: #"{"userId":"ios-e2e-1"}"#))
+        XCTAssertEqual(log.exchanges.map { $0.request?.stopped }, [true, false, nil])
+    }
+
     func testRecordPairsResponseWithItsRequest() {
         var log = makeLog()
         log.record(requestLine("/v1/track"))
@@ -129,6 +137,23 @@ final class RadarE2ETrackLogTests: XCTestCase {
         log.record(responseLine("/v1/track", res: #"{"user":{"userId":"ios-e2e-1","stopped":true}}"#))
         log.record(responseLine("/v1/track", res: #"{"user":{"userId":"ios-e2e-1","stopped":false}}"#))
         XCTAssertEqual(log.exchanges.map { $0.response?.user?.stopped }, [true, false])
+    }
+
+    func testRecordDecodesResponseUserUpdatedAtAsMilliseconds() {
+        var log = makeLog()
+        log.record(requestLine("/v1/track"))
+        log.record(responseLine("/v1/track", res: #"{"user":{"userId":"ios-e2e-1","updatedAt":"2026-01-02T03:04:05.678Z"}}"#))
+        XCTAssertEqual(log.exchanges.first?.response?.user?.updatedAtMs, 1_767_323_045_678)
+    }
+
+    func testRecordLeavesResponseUserUpdatedAtEmptyWhenMissingOrNotATimestamp() {
+        var log = makeLog()
+        log.record(requestLine("/v1/track"))
+        log.record(requestLine("/v1/track"))
+        log.record(responseLine("/v1/track", res: #"{"user":{"userId":"ios-e2e-1"}}"#))
+        log.record(responseLine("/v1/track", res: #"{"user":{"userId":"ios-e2e-1","updatedAt":"yesterday"}}"#))
+        XCTAssertEqual(log.exchanges.map { $0.response?.user?.userId }, ["ios-e2e-1", "ios-e2e-1"])
+        XCTAssertEqual(log.exchanges.map { $0.response?.user?.updatedAtMs }, [nil, nil])
     }
 
     func testRecordDecodesResponseUserGeofenceExternalIds() {
