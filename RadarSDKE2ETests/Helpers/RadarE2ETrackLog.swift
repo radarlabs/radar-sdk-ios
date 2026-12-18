@@ -24,15 +24,28 @@ struct RadarE2ETrackResponse: Decodable {
         let code: Int?
     }
 
+    /// A geofence in `events` or in `user.geofences`.
+    struct Geofence: Decodable {
+        let externalId: String?
+    }
+
+    struct Event: Decodable {
+        let type: String?
+        let geofence: Geofence?
+    }
+
     struct User: Decodable {
         let userId: String?
         let foreground: Bool?
         let source: String?
         let location: RadarE2EGeoJSONPoint?
+        let stopped: Bool?
+        let geofences: [Geofence]?
     }
 
     let meta: Meta?
     let user: User?
+    let events: [Event]?
 }
 
 /// Collects the track requests and responses the SDK writes to its debug log, and how its location requests ended.

@@ -129,7 +129,13 @@ struct RadarE2EResult: Codable {
         RadarE2EResult(status: waitingStatus, userIdMatches: false, foreground: nil, source: nil, trackRequestCount: 0, failure: nil)
     }
 
-    /// One logged track exchange: the request the SDK sent and the status of its response.
+    /// An event in a track response. A geofence event names its geofence.
+    struct Event: Codable {
+        let type: String?
+        let geofenceExternalId: String?
+    }
+
+    /// One logged track exchange: the request the SDK sent and what its response said.
     struct Track: Codable {
         let userIdMatches: Bool
         let foreground: Bool?
@@ -141,6 +147,12 @@ struct RadarE2EResult: Codable {
         let updatedAtMsDiff: Double?
         /// Nil until the SDK logs the response.
         let statusCode: Int?
+        /// The response's events. Nil until the SDK logs a response that carries them.
+        let events: [Event]?
+        /// The response's `user.stopped`. Nil until the SDK logs a response that carries it.
+        let stopped: Bool?
+        /// The external IDs of the response's `user.geofences`. Nil until the SDK logs a response that carries them.
+        let geofences: [String]?
     }
 
     /// One region the app monitors. The center and radius are nil for a region that isn't circular, such as a beacon region.

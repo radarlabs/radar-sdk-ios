@@ -1,6 +1,38 @@
 import CoreLocation
 import Foundation
 
+/// A geofence the movement tests expect on the staging test project. It is made by hand: see "Movement fixtures" in the README.
+struct RadarE2EGeofenceSpec {
+    let externalId: String
+    /// Its longitude is the fixture location's.
+    let latitude: Double
+    /// Metres.
+    let radius: Double
+    /// Minutes. Nil means the geofence has none.
+    let dwellThreshold: Double?
+    let stopDetection: Bool
+
+    var center: CLLocation { CLLocation(latitude: latitude, longitude: RadarE2EConfiguration.location.coordinate.longitude) }
+
+    /// The two points of a short walk south across this geofence's north edge: `margin` metres outside it, then `margin` metres inside. `margin` must be less than the radius.
+    func entryCrossing(margin: CLLocationDistance) -> [CLLocation] {
+        [center.south(by: -(radius + margin)), center.south(by: -(radius - margin))]
+    }
+
+    /// The two points of a short walk south across this geofence's south edge: `margin` metres inside it, then `margin` metres outside. `margin` must be less than the radius.
+    func exitCrossing(margin: CLLocationDistance) -> [CLLocation] {
+        [center.south(by: radius - margin), center.south(by: radius + margin)]
+    }
+}
+
+extension CLLocation {
+    /// A location `meters` south of this one, on the same longitude. A negative distance goes north.
+    func south(by meters: CLLocationDistance) -> CLLocation {
+        let metersPerDegree = distance(from: CLLocation(latitude: coordinate.latitude - 1, longitude: coordinate.longitude))
+        return CLLocation(latitude: coordinate.latitude - meters / metersPerDegree, longitude: coordinate.longitude)
+    }
+}
+
 struct RadarE2EConfiguration {
     let baseURL: URL
     let publishableKey: String
@@ -46,4 +78,13 @@ struct RadarE2EConfiguration {
             }
         }
     }
+}
+
+/// The movement geofences. All sit south of the fixture on its longitude, more than 1.2 km away, so the SDK's 1,000 m nearby sync never sees them from the fixture.
+extension RadarE2EConfiguration {
+    static let movementTag = "e2e-movement"
+    static let entryExit = RadarE2EGeofenceSpec(externalId: "entry-exit", latitude: 40.77211, radius: 100, dwellThreshold: nil, stopDetection: false)
+    static let overlapA = RadarE2EGeofenceSpec(externalId: "overlap-a", latitude: 40.76536, radius: 150, dwellThreshold: nil, stopDetection: false)
+    static let overlapB = RadarE2EGeofenceSpec(externalId: "overlap-b", latitude: 40.76401, radius: 150, dwellThreshold: nil, stopDetection: false)
+    static let dwellStop = RadarE2EGeofenceSpec(externalId: "dwell-stop", latitude: 40.75770, radius: 100, dwellThreshold: 0.25, stopDetection: true)
 }
