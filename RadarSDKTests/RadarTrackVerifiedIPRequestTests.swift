@@ -307,6 +307,16 @@ final class RadarTrackVerifiedIPRequestTests: XCTestCase {
         XCTAssertEqual(delegate.failures, [.errorNetwork])
     }
 
+    func test_preciseResponseWithoutEventsReportsServerErrorToDelegateAndCaller() {
+        var response = jwsResponse()
+        response["events"] = nil
+
+        let result = track(response: response, location: CLLocation(latitude: 40, longitude: -74))
+
+        XCTAssertEqual(result.status, .errorServer)
+        XCTAssertEqual(delegate.failures, [.errorServer])
+    }
+
     func test_ipJWSResponseWithoutEventsFails() {
         var response = jwsResponse()
         response["events"] = nil

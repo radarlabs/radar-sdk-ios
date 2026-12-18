@@ -142,9 +142,7 @@ extension RadarAPIClient {
             level: .info, message: "Setting \(request.notificationsRemaining.count) notifications remaining")
         RadarState.shared.registeredNotificationDictionaries = request.notificationsRemaining as? [[String: Any]]
 
-        Self.objc?.delegateDidFail(status: status)
-
-        completionHandler(.errorServer, nil, nil, nil, nil, nil, nil)
+        Self.failTrack(.errorServer, completionHandler: completionHandler)
     }
 
     private func handleTrackFailure(
