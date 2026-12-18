@@ -11,7 +11,6 @@ import Foundation
 // Handles the response to a track request: updates the SDK's state and tells the delegate.
 extension RadarAPIClient {
 
-    // swiftlint:disable:next function_body_length cyclomatic_complexity
     func handleTrackResponse(
         status: RadarStatus,
         res: [AnyHashable: Any]?,
@@ -68,6 +67,17 @@ extension RadarAPIClient {
             return
         }
 
+        Self.handleLocationResponse(
+            res, location: location, request: request, config: config, completionHandler: completionHandler)
+    }
+
+    private static func handleLocationResponse(
+        _ res: [AnyHashable: Any],
+        location: CLLocation,
+        request: RadarTrackRequest,
+        config: RadarConfig?,
+        completionHandler: @escaping RadarTrackAPICompletionHandler
+    ) {
         var userObj = res["user"]
         if var userDict = userObj as? [AnyHashable: Any] {
             userDict["metadata"] = request.locationMetadata
@@ -105,16 +115,7 @@ extension RadarAPIClient {
             RadarSettings.id = user._id
             RadarState.shared.radarUser = user
 
-            if let trip = user.trip {
-                // The server's trip has the latest ETAs and leg statuses.
-                RadarSettings.trip = trip
-            } else if RadarSettings.tripOptions != nil {
-                // The trip ended on the server, so restore the tracking options from before it.
-                Self.objc?.restartPreviousTrackingOptions()
-                RadarSettings.tripOptions = nil
-                RadarSettings.trip = nil
-            }
-
+            updateTrip(from: user)
             RadarSettings.userDebug = user.debug
 
             Self.objc?.delegateDidUpdateLocation(location, user: user)
@@ -142,6 +143,18 @@ extension RadarAPIClient {
         RadarState.shared.registeredNotificationDictionaries = request.notificationsRemaining as? [[String: Any]]
 
         Self.failTrack(.errorServer, completionHandler: completionHandler)
+    }
+
+    private static func updateTrip(from user: RadarUser) {
+        if let trip = user.trip {
+            // The server's trip has the latest ETAs and leg statuses.
+            RadarSettings.trip = trip
+        } else if RadarSettings.tripOptions != nil {
+            // The trip ended on the server, so restore the tracking options from before it.
+            Self.objc?.restartPreviousTrackingOptions()
+            RadarSettings.tripOptions = nil
+            RadarSettings.trip = nil
+        }
     }
 
     private func handleTrackFailure(
