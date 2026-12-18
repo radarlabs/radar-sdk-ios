@@ -32,6 +32,8 @@ private final class TestHostSceneDelegate: UIResponder, UIWindowSceneDelegate, C
     private var requestedRun: RequestedRun?
     private var requestedAlways = false
     private var runStarted = false
+    /// The driver, once `start(_:)` has created it. Commands go to it.
+    private var sdk: RadarE2ESDK?
     private var permissionFlow = RadarE2EPermissionFlow()
     private var reaskTask: Task<Void, Never>?
     private let launchedAt = ProcessInfo.processInfo.systemUptime
@@ -67,6 +69,17 @@ private final class TestHostSceneDelegate: UIResponder, UIWindowSceneDelegate, C
             startIfStillWaiting(afterSeconds: Self.alwaysPromptClosedGraceSeconds)
         }
         advance()
+    }
+
+    /// Runs each command a UI test opened the host with. A command is for a running, foreground host: a cold launch with a URL isn't handled.
+    func scene(_ scene: UIScene, openURLContexts urlContexts: Set<UIOpenURLContext>) {
+        for context in urlContexts {
+            guard let sdk else {
+                show(.failed("A command arrived before the run started."))
+                continue
+            }
+            sdk.perform(commandURL: context.url)
+        }
     }
 
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
@@ -184,6 +197,7 @@ private final class TestHostSceneDelegate: UIResponder, UIWindowSceneDelegate, C
         Task { @MainActor in
             do {
                 let sdk = try await RadarE2ESDK(configuration: RadarE2EConfiguration(), resume: run.scenario == .resumeTracking)
+                self.sdk = sdk
                 defer { sdk.reset() }
                 show(await sdk.run(run.scenario, form: run.form, trackingForm: run.trackingForm) { show($0, finished: false) })
             } catch {

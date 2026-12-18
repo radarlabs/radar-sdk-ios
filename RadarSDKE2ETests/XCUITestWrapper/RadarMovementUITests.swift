@@ -85,11 +85,16 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
     private nonisolated static let exited = "user.exited_geofence"
     private nonisolated static let dwelled = "user.dwelled_in_geofence"
     /// How close a track must be to a stop point. The two stop points are 120 m apart, so a track at one never counts for the other.
-    private nonisolated static let stopTolerance: CLLocationDistance = 25
+    nonisolated static let stopTolerance: CLLocationDistance = 25
     private nonisolated static let secretKeyPrefix = "prj_test_sk_"
+    /// locationd ignores a significant-location change within about 30 s of its last one (seen in simulator logs), and responsive tracking starts from that last one.
+    private nonisolated static let significantChangeInterval: TimeInterval = 35
+    /// The `systemUptime` at which `setDeviceLocation` last moved the device in this test. Nil until it does.
+    private static var movedAt: TimeInterval?
 
     override func setUpWithError() throws {
         try super.setUpWithError()
+        Self.movedAt = nil
         if #unavailable(iOS 16.4) {
             throw XCTSkip("The movement tests need XCUIDevice.shared.location, which needs iOS 16.4.")
         }
@@ -101,7 +106,7 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
 
     /// Skips unless the base URL is a staging host, because the movement geofences exist only on the staging test project.
     /// On staging a base URL that isn't https, or a missing or malformed secret key, fails: a secret nobody configured turns the lane red instead of passing silently, and the key never goes out in cleartext.
-    private nonisolated static func stagingServer() throws -> RadarE2EServer {
+    nonisolated static func stagingServer() throws -> RadarE2EServer {
         let environment = ProcessInfo.processInfo.environment
         guard let baseURL = environment["RADAR_E2E_BASE_URL"].flatMap(URL.init(string:)), baseURL.host?.hasSuffix(".radar-staging.com") == true else {
             throw XCTSkip("The movement geofences exist only on the staging test project, so these tests run only against staging.")
@@ -113,7 +118,8 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
         return RadarE2EServer(baseURL: secureURL, secretKey: secretKey)
     }
 
-    private static func setDeviceLocation(_ location: CLLocation) {
+    static func setDeviceLocation(_ location: CLLocation) {
+        movedAt = ProcessInfo.processInfo.systemUptime
         // setUpWithError already skips below iOS 16.4. This only satisfies the compiler.
         if #available(iOS 16.4, *) {
             XCUIDevice.shared.location = XCUILocation(location: location)
@@ -171,7 +177,7 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
 
     /// Waits for a responded track after the first `count` of them that is within `stopTolerance` of `location`, and whose request and response both report `stopped` as given.
     /// Returns the snapshot that first showed it, and its position among the responded tracks.
-    private func waitForTrack(
+    func waitForTrack(
         _ host: XCUIApplication, after count: Int, near location: CLLocation, stopped: Bool, within timeout: TimeInterval
     ) throws -> (snapshot: RadarE2EResult, index: Int) {
         let snapshot = try XCTUnwrap(
@@ -194,15 +200,25 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
         }
     }
 
-    /// Checks `fixtures`, then launches tracking behind the While Using prompt and waits for the first responded track, which must come from the Swift location manager.
-    /// Puts the device back at the fixture when the test ends.
-    private func launchJourney(
-        _ form: RadarE2ETrackingForm, fixtures: [RadarE2EGeofenceSpec], on server: RadarE2EServer
+    /// Checks `fixtures`, then launches tracking behind the prompts `answers` answer for `request` (While Using by default) and waits for the first responded track, which must come from the Swift location manager.
+    /// Puts the device back at the fixture when the test ends. If the test moved it, no sooner than `significantChangeInterval` after the last move, so the return counts as a significant change.
+    /// Otherwise a later test's responsive tracking would start from a spot this journey left.
+    func launchJourney(
+        _ form: RadarE2ETrackingForm, fixtures: [RadarE2EGeofenceSpec], on server: RadarE2EServer,
+        request: RadarE2EPermissionRequest = .whenInUse, answers: [PromptAnswer] = [.allowWhileUsing]
     ) throws -> (host: XCUIApplication, first: RadarE2EResult) {
         try checkFixtures(fixtures, on: server)
-        addTeardownBlock { @MainActor in Self.setDeviceLocation(RadarE2EConfiguration.location) }
+        addTeardownBlock { @MainActor in
+            if let movedAt = Self.movedAt {
+                // No signal shows locationd's significant-change state, so wait on the clock.
+                let returnAt = movedAt + Self.significantChangeInterval
+                let returnDue = NSPredicate { _, _ in ProcessInfo.processInfo.systemUptime >= returnAt }
+                _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: returnDue, object: nil)], timeout: Self.significantChangeInterval)
+            }
+            Self.setDeviceLocation(RadarE2EConfiguration.location)
+        }
 
-        let host = try launchTracking(form, request: .whenInUse, answers: [.allowWhileUsing])
+        let host = try launchTracking(form, request: request, answers: answers)
         let first = try XCTUnwrap(
             try result(of: host, within: form.firstTrackTimeout) { !$0.respondedTracks.isEmpty },
             "No track got a response within \(form.firstTrackTimeout) s. \(describeLatestResult(of: host))")
@@ -211,7 +227,7 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
     }
 
     /// Fails unless the SDK reported nothing but `ERROR_LOCATION`, and every responded track has status 200 and this run's user ID, and was sent in the foreground when it carried a geofence event.
-    private func assertTracksSucceeded(_ snapshot: RadarE2EResult) {
+    func assertTracksSucceeded(_ snapshot: RadarE2EResult) {
         assertTrackedCleanly(snapshot)
         for track in snapshot.respondedTracks {
             XCTAssertEqual(track.statusCode, 200)
@@ -240,7 +256,10 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
 
     /// Polls the server's user until it is `userId`, near `location`, and in exactly `geofences` of the movement geofences, because the server can lag the tracks it answered.
     /// With `stoppedAsOfMs`, a track's `user.updatedAt`, the user must also be stopped and updated no earlier than that, so a replica that hasn't seen the track can't pass.
-    private func assertServerUser(_ userId: String, near location: CLLocation, stoppedAsOfMs: Int?, geofences: Set<String>, on server: RadarE2EServer) {
+    /// With `updatedNotBeforeMs` instead, the user must be updated no earlier than that, stopped or not.
+    func assertServerUser(
+        _ userId: String, near location: CLLocation, stoppedAsOfMs: Int?, updatedNotBeforeMs: Int? = nil, geofences: Set<String>, on server: RadarE2EServer
+    ) {
         let seen = LastSeen()
         let matches = XCTNSPredicateExpectation(
             predicate: NSPredicate { _, _ in
@@ -249,7 +268,7 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
                     let mismatch =
                         user.mismatch(
                             userId: userId, near: location, within: Self.serverTolerance, stopped: stoppedAsOfMs == nil ? nil : true, geofences: geofences)
-                        ?? stoppedAsOfMs.flatMap(user.staleness(notBeforeMs:))
+                        ?? (stoppedAsOfMs ?? updatedNotBeforeMs).flatMap(user.staleness(notBeforeMs:))
                     seen.keep(mismatch ?? "no mismatch")
                     return mismatch == nil
                 } catch {

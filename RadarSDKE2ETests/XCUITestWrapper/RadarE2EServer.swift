@@ -132,8 +132,6 @@ struct RadarE2EServer {
 }
 
 extension RadarE2EGeofenceSpec {
-    private static let centerTolerance: CLLocationDistance = 1
-
     /// Nil when the server's geofence matches this spec. Otherwise names what doesn't, in text that starts `Staging fixtures missing:`: a disabled geofence, or the first field that differs.
     /// A `stopDetection` the server omits reads as false.
     func mismatch(with geofence: RadarE2EServerGeofence) -> String? {

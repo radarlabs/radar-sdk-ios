@@ -40,8 +40,8 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
     /// How long a slow device may take to start tracking once the permission prompts close.
     private static let trackingStartTimeout: TimeInterval = 30
     private nonisolated static let fixtureTolerance: CLLocationDistance = 100
-    /// About 500 m north of the fixture.
-    private nonisolated static let movedLocation = CLLocation(latitude: 40.78832, longitude: -73.97536)
+    /// About 250 m north of the fixture: more than twice `fixtureTolerance`, and well inside locationd's 500 m significant-location change, so the move never replaces the fix later responsive tests start from.
+    private nonisolated static let movedLocation = CLLocation(latitude: 40.78607, longitude: -73.97536)
 
     override func setUpWithError() throws {
         try super.setUpWithError()

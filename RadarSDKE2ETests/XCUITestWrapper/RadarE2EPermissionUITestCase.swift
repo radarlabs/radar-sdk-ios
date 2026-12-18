@@ -37,6 +37,8 @@ class RadarE2EPermissionUITestCase: XCTestCase {
 
     private static let promptTimeout: TimeInterval = 20
     private static let resultTimeout: TimeInterval = 60
+    /// How long the host may take to ack a command: the URL's hand-off to the app plus about a second to publish.
+    static let commandAckTimeout: TimeInterval = 10
     /// The host publishes about once a second.
     static let snapshotTimeout: TimeInterval = 5
     /// `RADAR_E2E_TRACKING_OPTIONS=preset` runs the SDK presets unchanged. Unset, empty or anything else runs the custom intervals.
@@ -58,7 +60,7 @@ class RadarE2EPermissionUITestCase: XCTestCase {
 
     /// Resets the host's location permission, launches it with `environment` added to the variables it reads, and answers each prompt in order.
     /// A key in `environment` never replaces the scenario, permission request, base URL or key.
-    /// The host is terminated when the test ends.
+    /// When the test ends, the host loses its location permission and is terminated.
     func launch(
         _ scenario: RadarE2EScenario, request: RadarE2EPermissionRequest, answers: [PromptAnswer], environment: [String: String] = [:]
     ) throws -> XCUIApplication {
@@ -77,7 +79,11 @@ class RadarE2EPermissionUITestCase: XCTestCase {
             "RADAR_E2E_PUBLISHABLE_KEY": try XCTUnwrap(processEnvironment["RADAR_E2E_PUBLISHABLE_KEY"], "Set RADAR_E2E_PUBLISHABLE_KEY."),
         ].merging(environment) { current, _ in current }
         host.launch()
-        addTeardownBlock { @MainActor in host.terminate() }
+        // Revoke location first: a region event after the test, such as a later teardown moving the device, would relaunch the host in the background, and the next test's launch would attach to that process.
+        addTeardownBlock { @MainActor in
+            host.resetAuthorizationStatus(for: .location)
+            host.terminate()
+        }
 
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         for answer in answers {
@@ -91,7 +97,7 @@ class RadarE2EPermissionUITestCase: XCTestCase {
     }
 
     /// The alerts springboard shows and the host's last result, for a failure message.
-    private func describeScreen(of host: XCUIApplication) -> String {
+    func describeScreen(of host: XCUIApplication) -> String {
         "Alerts on screen: \(describeAlerts(on: XCUIApplication(bundleIdentifier: "com.apple.springboard"))). \(describeLatestResult(of: host))"
     }
 
@@ -103,7 +109,7 @@ class RadarE2EPermissionUITestCase: XCTestCase {
     }
 
     /// Describes what the host's result label shows now, for a failure message. It reads the label once, so call it only after a wait has failed.
-    /// It names no user ID, key or URL: only the label text, the result's state, the host's permission steps, each track's source, status and distance from the fixture, and the SDK's location outcomes.
+    /// It names no user ID, key or URL: only the label text, the result's state, the host's permission steps, the commands it ran, each track's source, status and distance from the fixture, and the SDK's location outcomes.
     func describeLatestResult(of host: XCUIApplication) -> String {
         let label = host.staticTexts["radar-e2e-result"]
         guard label.exists else { return "The host showed no result label." }
@@ -113,10 +119,11 @@ class RadarE2EPermissionUITestCase: XCTestCase {
             let metres = track.distance(from: RadarE2EConfiguration.location)
             return "\(track.source ?? "no source") \(track.statusCode.map(String.init) ?? "no response") \(metres.isFinite ? "\(Int(metres.rounded())) m" : "no location")"
         }
+        let commands = (result.commands ?? []).map { "\($0.command) after \($0.trackRequestCount) track requests" }
         return """
             The host's label read "\(label.label)": status \(result.status); failures \(text(result.failures)); locationAuthorization \(text(result.locationAuthorization)); \
             isTracking \(text(result.isTracking)); elapsed \(text(result.elapsed)) s; useSwiftLocationManager \(text(result.useSwiftLocationManager)); \
-            tracks \(tracks); locationEvents \(text(result.locationEvents)); permissionSteps \(text(result.permissionSteps)).
+            commands \(commands); tracks \(tracks); locationEvents \(text(result.locationEvents)); permissionSteps \(text(result.permissionSteps)).
             """
     }
 
@@ -219,10 +226,33 @@ class RadarE2EPermissionUITestCase: XCTestCase {
 
     /// Waits for a result the host published `seconds` after `result`, by the host's own clock. A host that stopped publishing fails this wait.
     func laterResult(of host: XCUIApplication, after earlier: RadarE2EResult, seconds: TimeInterval) throws -> RadarE2EResult {
-        let target = try XCTUnwrap(earlier.elapsed, "The host published no elapsed time.") + seconds
+        try laterResult(of: host, afterElapsed: XCTUnwrap(earlier.elapsed, "The host published no elapsed time."), seconds: seconds)
+    }
+
+    /// Waits for a result the host published `seconds` after its `elapsed` read `start`, such as a command ack's. A host that stopped publishing fails this wait.
+    func laterResult(of host: XCUIApplication, afterElapsed start: Double, seconds: TimeInterval) throws -> RadarE2EResult {
+        let target = start + seconds
         return try XCTUnwrap(
             try result(of: host, within: seconds + Self.snapshotTimeout) { ($0.elapsed ?? 0) >= target },
             "The host published no result \(seconds) s later within \(seconds + Self.snapshotTimeout) s. \(describeLatestResult(of: host))")
+    }
+
+    /// Opens `command`'s URL through the system, so the running host gets it, then waits for the host to ack it, and returns the snapshot that first showed the ack and the ack itself.
+    /// `XCUIApplication.open` would terminate the host and launch it again with the URL.
+    /// `snapshot` is the latest result the test has seen: its acks are the ones before this command. A host that runs no command, or reports a failure with the ack, fails it.
+    func send(
+        _ command: RadarE2ECommand, to host: XCUIApplication, after snapshot: RadarE2EResult
+    ) throws -> (snapshot: RadarE2EResult, ack: RadarE2EResult.CommandAck) {
+        let count = snapshot.commands?.count ?? 0
+        guard #available(iOS 16.4, *) else { throw XCTSkip("Sending a command needs XCUIDevice.shared.system.open, which needs iOS 16.4.") }
+        XCUIDevice.shared.system.open(command.url)
+        let acked = try XCTUnwrap(
+            try result(of: host, within: Self.commandAckTimeout) { $0.ack(of: command, after: count) != nil },
+            "The host did not acknowledge \(command) within \(Self.commandAckTimeout) s. \(describeScreen(of: host))")
+        if let failure = acked.failure {
+            throw WaitError(errorDescription: "The host acknowledged \(command) but reported a failure: \(failure) \(describeScreen(of: host))")
+        }
+        return (acked, try XCTUnwrap(acked.ack(of: command, after: count)))
     }
 
     /// A track the SDK rejected, even after a 200, reaches `didFail`, and remote tracking options set `failure`. Either one means the tracks prove nothing.

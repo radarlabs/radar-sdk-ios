@@ -25,6 +25,28 @@ struct RadarE2EGeofenceSpec {
     }
 }
 
+extension RadarE2EGeofenceSpec {
+    /// The most a server centre may differ from the spec's. The SDK registers the server's centre, and `regionsWithWrongRadius(in:)` lets a region's radius differ by as much.
+    static let centerTolerance: CLLocationDistance = 1
+
+    /// Whether `regions` hold the SDK's synced region for this geofence: a `radar_geofence_` region centred within `centerTolerance` of it, whatever its radius.
+    func isMonitored(in regions: [RadarE2EResult.Region]) -> Bool {
+        !syncedRegions(in: regions).isEmpty
+    }
+
+    /// The synced regions centred on this geofence whose radius is missing or differs from its radius by more than `centerTolerance`.
+    func regionsWithWrongRadius(in regions: [RadarE2EResult.Region]) -> [RadarE2EResult.Region] {
+        syncedRegions(in: regions).filter { region in region.radius.map { abs($0 - radius) > Self.centerTolerance } ?? true }
+    }
+
+    private func syncedRegions(in regions: [RadarE2EResult.Region]) -> [RadarE2EResult.Region] {
+        regions.filter { region in
+            guard region.identifier.hasPrefix("radar_geofence_"), let latitude = region.latitude, let longitude = region.longitude else { return false }
+            return CLLocation(latitude: latitude, longitude: longitude).distance(from: center) <= Self.centerTolerance
+        }
+    }
+}
+
 extension CLLocation {
     /// A location `meters` south of this one, on the same longitude. A negative distance goes north.
     func south(by meters: CLLocationDistance) -> CLLocation {
@@ -87,4 +109,12 @@ extension RadarE2EConfiguration {
     static let overlapA = RadarE2EGeofenceSpec(externalId: "overlap-a", latitude: 40.76536, radius: 150, dwellThreshold: nil, stopDetection: false)
     static let overlapB = RadarE2EGeofenceSpec(externalId: "overlap-b", latitude: 40.76401, radius: 150, dwellThreshold: nil, stopDetection: false)
     static let dwellStop = RadarE2EGeofenceSpec(externalId: "dwell-stop", latitude: 40.75770, radius: 100, dwellThreshold: 0.25, stopDetection: true)
+
+    static let movementGeofences = [entryExit, overlapA, overlapB, dwellStop]
+    /// Where the nearby-sync journey stands, in order, and the movement geofences the server's 1,000 m nearby sync returns there. The server keeps the geofences whose edge is within 1,000 m of the fix.
+    static let nearbySyncStops: [(location: CLLocation, synced: Set<String>)] = [
+        (location, []),
+        (entryExit.center, [entryExit.externalId, overlapA.externalId, overlapB.externalId]),
+        (overlapA.center.south(by: 75), Set(movementGeofences.map(\.externalId))),
+    ]
 }

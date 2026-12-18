@@ -44,6 +44,14 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
     private let regionMonitor = CLLocationManager()
     private var failureStatuses: [RadarStatus] = []
     private var regionsAtStop: [RadarE2EResult.Region]?
+    /// The form a tracking run launched with, and the options `startTracking` last got. Nil until tracking has started.
+    private var launchForm: RadarE2ETrackingForm?
+    private var requestedOptions: RadarTrackingOptions?
+    private var commands: [RadarE2EResult.CommandAck] = []
+    private var commandFailure: String?
+    private var startedAt = ProcessInfo.processInfo.systemUptime
+    /// Seconds since `startTracking` was called, or since the scenario started on `resumeTracking`, on a monotonic clock.
+    private var elapsed: TimeInterval { ProcessInfo.processInfo.systemUptime - startedAt }
 
     /// With `resume`, keeps the settings and regions an earlier run left, so the SDK starts tracking again by itself. Throws unless the persisted user ID is the configured one.
     /// Without it, throws when regions from an earlier run are still monitored after `RadarE2ETrackingForm.regionsClearedWait`.
@@ -261,7 +269,7 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
 extension RadarE2ESDK {
     /// Starts tracking with the form's preset unless `resume`, then calls `progress` with a snapshot about every second until the task is cancelled.
     private func track(_ form: RadarE2ETrackingForm, resume: Bool, progress: (RadarE2EResult) -> Void) async -> RadarE2EResult {
-        var startedAt = ProcessInfo.processInfo.systemUptime
+        startedAt = ProcessInfo.processInfo.systemUptime
         let options = Self.trackingOptions(for: form)
         if !resume {
             // The config arrives after initialize and picks the location manager that startTracking uses, so start only once it is stored.
@@ -270,6 +278,11 @@ extension RadarE2ESDK {
             guard configArrived else { return .failed("The SDK config never arrived.") }
             // Counted from here, not from the config wait, so a track sooner than one interval means startTracking sent one at once.
             startedAt = ProcessInfo.processInfo.systemUptime
+        }
+        // Commands run from here, so none reaches `startTracking` before the config. Nothing awaits between this and `startTracking`.
+        launchForm = form
+        requestedOptions = options
+        if !resume {
             Radar.startTracking(trackingOptions: options)
         }
         while !Task.isCancelled {
@@ -277,10 +290,29 @@ extension RadarE2ESDK {
                 regionsAtStop = monitoredRegions()
                 Radar.stopTracking()
             }
-            progress(trackingResult(requestedOptions: options, startedAt: startedAt))
+            progress(trackingResult())
             try? await Task.sleep(nanoseconds: NSEC_PER_SEC)
         }
-        return trackingResult(requestedOptions: options, startedAt: startedAt)
+        return trackingResult()
+    }
+
+    /// Runs the command a UI test opened the host with, and records its ack. A URL the host can't run, or a command before tracking has started, sets a failure instead. The failure text never echoes the URL.
+    func perform(commandURL url: URL) {
+        guard let command = RadarE2ECommand(url: url) else {
+            commandFailure = "The host got a command it can't run."
+            return
+        }
+        guard let launchForm else {
+            commandFailure = "A command arrived before tracking started."
+            return
+        }
+        switch command {
+        case .setPreset(let preset):
+            let options = Self.trackingOptions(for: RadarE2ETrackingForm(preset: preset, script: launchForm.script, intervals: launchForm.intervals))
+            Radar.startTracking(trackingOptions: options)
+            requestedOptions = options
+        }
+        commands.append(RadarE2EResult.CommandAck(command: command, trackRequestCount: trackLog.exchanges.count, elapsed: elapsed))
     }
 
     /// Polls `condition` on the main actor every 100 ms. Returns false when `seconds` pass first.
@@ -301,8 +333,8 @@ extension RadarE2ESDK {
         }
     }
 
-    /// What the SDK has sent and monitors so far. `status` is the first failure the delegate got. `failure` names a harness precondition that broke.
-    private func trackingResult(requestedOptions: RadarTrackingOptions, startedAt: TimeInterval) -> RadarE2EResult {
+    /// What the SDK has sent and monitors so far. `status` is the first failure the delegate got. `failure` names a harness precondition that broke: a command it couldn't run, or remote tracking options.
+    private func trackingResult() -> RadarE2EResult {
         let tracks = trackLog.exchanges.map { exchange in
             RadarE2EResult.Track(
                 userIdMatches: exchange.request?.userId == userID, foreground: exchange.request?.foreground, source: exchange.request?.source,
@@ -312,13 +344,14 @@ extension RadarE2ESDK {
                 stopped: exchange.response?.user?.stopped, userUpdatedAtMs: exchange.response?.user?.updatedAtMs, geofences: exchange.response?.user?.geofences?.compactMap(\.externalId))
         }
         let isTracking = Radar.isTracking()
-        let ranWithOtherOptions = isTracking && !Radar.getTrackingOptions().isEqual(requestedOptions)
+        let ranWithOtherOptions = isTracking && requestedOptions.map { !Radar.getTrackingOptions().isEqual($0) } == true
         return RadarE2EResult(
             status: failureStatuses.first.map(Radar.stringForStatus) ?? "SUCCESS", userIdMatches: tracks.allSatisfy(\.userIdMatches), foreground: nil, source: nil, trackRequestCount: tracks.count,
-            failure: ranWithOtherOptions ? "Tracking used options other than the requested preset: the project returned remote tracking options." : nil,
+            failure: commandFailure ?? (ranWithOtherOptions ? "Tracking used options other than the requested preset: the project returned remote tracking options." : nil),
             isTracking: isTracking, tracks: tracks, regions: monitoredRegions(),
-            elapsed: ProcessInfo.processInfo.systemUptime - startedAt, useSwiftLocationManager: RadarSettings.sdkConfiguration?.useSwiftLocationManagerV2,
-            regionsAtStop: regionsAtStop, failures: failureStatuses.map(Radar.stringForStatus), locationEvents: Array(trackLog.locationEvents.suffix(Self.trackingLocationEventCount)))
+            elapsed: elapsed, useSwiftLocationManager: RadarSettings.sdkConfiguration?.useSwiftLocationManagerV2,
+            regionsAtStop: regionsAtStop, failures: failureStatuses.map(Radar.stringForStatus), locationEvents: Array(trackLog.locationEvents.suffix(Self.trackingLocationEventCount)),
+            commands: commands)
     }
 
     private static func trackingOptions(for form: RadarE2ETrackingForm) -> RadarTrackingOptions {
