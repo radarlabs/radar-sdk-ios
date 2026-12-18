@@ -187,13 +187,17 @@ final class RadarAPIHelper: NSObject, Sendable {
             throw RadarError(status: .errorPublishableKey)
         }
 
+        return Self.commonHeaders(headers, publishableKey: publishableKey, deviceOS: RadarUtils.deviceOSVersion)
+    }
+
+    static func commonHeaders(_ headers: [String: String], publishableKey: String, deviceOS: String) -> [String: String] {
         var headers = headers
         headers["Authorization"] = publishableKey
         headers["Content-Type"] = "application/json"
         headers["X-Radar-Config"] = "true"
         headers["X-Radar-Device-Make"] = RadarUtils.deviceMake
         headers["X-Radar-Device-Model"] = RadarUtils.deviceModel
-        headers["X-Radar-Device-OS"] = RadarUtils.deviceOSVersion
+        headers["X-Radar-Device-OS"] = deviceOS
         headers["X-Radar-Device-Type"] = RadarUtils.deviceType
         headers["X-Radar-SDK-Version"] = RadarUtils.sdkVersion
         headers["X-Radar-Mobile-Origin"] = Bundle.main.bundleIdentifier

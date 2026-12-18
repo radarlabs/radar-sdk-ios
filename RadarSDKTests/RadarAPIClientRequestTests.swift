@@ -108,6 +108,23 @@ extension RadarSerializedTests {
             #expect(fixture.apiHelperMock.lastUrl == nil)
         }
 
+        @Test("callback and async requests share headers but keep their platform values")
+        func requestHeaders() async throws {
+            let key = "prj_test_pk_headers"
+            let callback = RadarAPIClient.headers(publishableKey: key)
+            let headers = try await RadarAPIHelper().addRadarHeaders(["Custom": "value"], publishableKey: key)
+
+            #expect(headers["Custom"] == "value")
+            #expect(headers["Authorization"] == key)
+            #expect(headers["X-Radar-Device-OS"] == RadarUtils.deviceOSVersion)
+            #expect(callback["X-Radar-Device-OS"] == RadarAPIClient.objc?.deviceOS())
+            #expect(headers["X-Radar-X-Platform-SDK-Type"] == nil)
+            #expect(callback["X-Radar-X-Platform-SDK-Type"] != nil)
+            for name in ["Authorization", "Content-Type", "X-Radar-Config", "X-Radar-SDK-Version", "X-Radar-Device-Model"] {
+                #expect(callback[name] == headers[name])
+            }
+        }
+
         // MARK: - Query strings
 
         @Test("searchPlaces caps the limit and quotes chain metadata")

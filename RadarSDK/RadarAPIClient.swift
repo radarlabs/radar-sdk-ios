@@ -93,28 +93,14 @@ final class RadarAPIClient: NSObject, @unchecked Sendable {
     static var objc: RadarAPIClientObjCProtocol? { RadarSwift.apiClientObjC }
 
     static func headers(publishableKey: String) -> [String: String] {
-        let appInfoJSON = RadarUtils.escapeNonAsciiCharacters(RadarUtils.dictionaryToJson(RadarUtils.appInfo))
-        var headers = [
-            "Authorization": publishableKey,
-            "Content-Type": "application/json",
-            "X-Radar-Config": "true",
-            "X-Radar-Device-Make": RadarUtils.deviceMake,
-            "X-Radar-Device-Model": RadarUtils.deviceModel,
-            // The OS version.
-            "X-Radar-Device-OS": objc?.deviceOS() ?? RadarUtils.deviceOSVersion,
-            "X-Radar-Device-Type": RadarUtils.deviceType,
-            "X-Radar-SDK-Version": RadarUtils.sdkVersion,
-            "X-Radar-Network-Type": RadarUtils.networkType.rawValue,
-            "X-Radar-App-Info": appInfoJSON,
-        ]
-        headers["X-Radar-Mobile-Origin"] = Bundle.main.bundleIdentifier
+        var headers = RadarAPIHelper.commonHeaders(
+            [:], publishableKey: publishableKey, deviceOS: objc?.deviceOS() ?? RadarUtils.deviceOSVersion)
         if RadarSettings.xPlatform {
             headers["X-Radar-X-Platform-SDK-Type"] = RadarSettings.xPlatformSDKType
             headers["X-Radar-X-Platform-SDK-Version"] = RadarSettings.xPlatformSDKVersion
         } else {
             headers["X-Radar-X-Platform-SDK-Type"] = RadarUtils.nativeXPlatformSDKType
         }
-        headers["X-Radar-Product"] = RadarSettings.product
         return headers
     }
 
