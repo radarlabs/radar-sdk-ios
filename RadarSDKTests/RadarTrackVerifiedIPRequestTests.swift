@@ -287,6 +287,18 @@ final class RadarTrackVerifiedIPRequestTests: XCTestCase {
         XCTAssertEqual(result.token?.verificationLevel, .precise)
     }
 
+    func test_verifiedTracksKeepUnsentReplays() {
+        let buffer = RadarReplayBuffer.sharedInstance
+        for location in [nil, CLLocation(latitude: 40, longitude: -74)] {
+            buffer.mutableReplayBuffer = [RadarReplay(params: ["latitude": 42.0])]
+            let result = track(response: jwsResponse(), location: location)
+
+            XCTAssertEqual(result.status, .success)
+            XCTAssertEqual(buffer.flushableReplays.count, 1)
+            XCTAssertEqual(buffer.flushableReplays.first?.replayParams["latitude"] as? Double, 42.0)
+        }
+    }
+
     func test_ipFailureDoesNotReplayOrStoreLocation() {
         let result = track(response: [:], location: nil, status: .errorNetwork)
 

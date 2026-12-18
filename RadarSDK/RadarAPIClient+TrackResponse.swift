@@ -29,7 +29,6 @@ extension RadarAPIClient {
             return
         }
 
-        RadarReplayBuffer.sharedInstance.clearBuffer()
         // An IP-only check sends no location, so it does not reset the stop to replay or the time of the last
         // location sync.
         if location != nil {
