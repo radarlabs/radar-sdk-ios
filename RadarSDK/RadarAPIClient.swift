@@ -29,29 +29,8 @@ public final class RadarAPIClient: Sendable {
     }
 
     private func assertResponseCode(_ code: Int, data: Data) throws {
-        if code == 400 {
-            if let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
-                let meta = json["meta"] as? [String: Any],
-                meta["errorType"] as? String == "unsupported_sdk_version"
-            {
-                throw RadarError(
-                    status: .errorUnsupportedSDKVersion,
-                    message: meta["message"] as? String ?? "Unsupported SDK version"
-                )
-            }
-            throw RadarError(status: .errorBadRequest, message: "Bad request")
-        } else if code == 401 {
-            throw RadarError(status: .errorUnauthorized, message: "Unauthorized")
-        } else if code == 402 {
-            throw RadarError(status: .errorPaymentRequired, message: "Payment required")
-        } else if code == 403 {
-            throw RadarError(status: .errorForbidden, message: "Forbidden")
-        } else if code == 404 {
-            throw RadarError(status: .errorNotFound, message: "Not found")
-        } else if code == 429 {
-            throw RadarError(status: .errorRateLimit, message: "Ratelimited")
-        } else if code >= 500 && code <= 599 {
-            throw RadarError(status: .errorServer, message: "Server error")
+        if let error = RadarAPIHelper.responseError(code, data: data) {
+            throw error
         }
     }
 

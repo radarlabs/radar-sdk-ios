@@ -10,7 +10,7 @@ import Foundation
 
 // the format of a trackVerified or Reveal Risk response.
 @objc(RadarResponseFormat)
-public enum RadarResponseFormat: Int {
+public enum RadarResponseFormat: Int, Sendable {
     /// A legacy response with  readable result fields and an optional signed token.
     case jws = 0
 

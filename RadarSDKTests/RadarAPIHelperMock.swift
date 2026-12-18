@@ -6,14 +6,12 @@
 //
 
 import Foundation
-// Not `@testable`: that would also expose the SDK's internal Swift `RadarAPIHelper`, making the
-// name ambiguous. This mock subclasses the Objective-C one that `RadarAPIClient.apiHelper` holds.
 import RadarSDK
 
 /// Returns canned responses instead of making network requests, and records the last request.
 ///
 /// Responses and statuses set for a URL take precedence over `mockResponse` and `mockStatus`.
-class RadarAPIHelperMock: RadarAPIHelper {
+class RadarAPIHelperMock: NSObject, RadarAPIRequesting {
     var mockStatus: RadarStatus = .success
     var mockResponse: [AnyHashable: Any] = [:]
     var mockError: Error?
@@ -27,14 +25,12 @@ class RadarAPIHelperMock: RadarAPIHelper {
     private var mockResponses: [String: [AnyHashable: Any]] = [:]
     private var mockStatuses: [String: RadarStatus] = [:]
 
-    override func request(
+    func request(  // swiftlint:disable:this function_parameter_count
         withMethod method: String,
         url: String,
         headers: [AnyHashable: Any]?,
         params: [AnyHashable: Any]?,
-        sleep: Bool,
         logPayload: Bool,
-        extendedTimeout: Bool,
         completionHandler: RadarAPICompletionHandler?
     ) {
         lastMethod = method
@@ -47,17 +43,13 @@ class RadarAPIHelperMock: RadarAPIHelper {
         completionHandler?(status, response, mockError)
     }
 
-    /// `RadarAPIClient` sends every request through this overload. Like `RadarAPIHelper`, it sends the trace's
-    /// `traceparent` and ends the trace with the request's status before calling back. The request itself goes to the
-    /// overload `RadarAPIClient` used before tracing, so subclasses that override it keep working.
-    override func request(
+    // Use the short overload so mocks that override it also see traced requests.
+    func request(  // swiftlint:disable:this function_parameter_count
         withMethod method: String,
         url: String,
         headers: [AnyHashable: Any]?,
         params: [AnyHashable: Any]?,
-        sleep: Bool,
         logPayload: Bool,
-        extendedTimeout: Bool,
         prepareRequest: RadarAPIRequestPreparation?,
         preparationFailureHandler: ((Error) -> Void)?,
         trace: (any RadarAPIRequestTrace)?,
@@ -66,16 +58,16 @@ class RadarAPIHelperMock: RadarAPIHelper {
         // Requests that prepare their body (verified requests) were never mocked here; MainQueueAPIHelperMock mocks
         // them.
         guard prepareRequest == nil else {
-            super.request(
-                withMethod: method, url: url, headers: headers, params: params, sleep: sleep, logPayload: logPayload,
-                extendedTimeout: extendedTimeout, prepareRequest: prepareRequest,
+            RadarAPIHelper().request(
+                withMethod: method, url: url, headers: headers, params: params, logPayload: logPayload,
+                prepareRequest: prepareRequest,
                 preparationFailureHandler: preparationFailureHandler, trace: trace, completionHandler: completionHandler)
             return
         }
         lastTrace = trace
         request(
-            withMethod: method, url: url, headers: Self.headers(headers, tracedBy: trace), params: params, sleep: sleep,
-            logPayload: logPayload, extendedTimeout: extendedTimeout
+            withMethod: method, url: url, headers: Self.headers(headers, tracedBy: trace), params: params,
+            logPayload: logPayload
         ) { status, response, error in
             trace?.end(with: status)
             completionHandler?(status, response, error)

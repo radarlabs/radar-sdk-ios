@@ -52,7 +52,7 @@ public class RadarInitializeOptions: NSObject {
             defaultValue: RadarInitializeOptions.defaultIPChangeDebounceInterval)
     }
 
-    /// The timeout the Swift API helper uses. Same rule as `RadarAPIHelper.m`: a value that isn't
+    /// The timeout for standard API requests. A value that isn't
     /// valid (≤ 0, NaN, or infinite) uses the default. Other values are clamped to 1...300 s.
     var effectiveNetworkTimeoutInterval: TimeInterval {
         let interval = networkTimeoutInterval

@@ -58,10 +58,10 @@ final class RadarTraceStorageTests {
         try session.releaseNext(.status(200, TraceTestHarness.acceptedBody))
         try await manager.waitForFlushForTesting()
 
-        #expect(TraceTestHarness.spanIds(session.payloads[0]) == (1...100).map(spanId))
+        #expect(TraceTestHarness.spanIds(session.payloads[0]) == (1...2).map(spanId))
         // The flush continued with the rest of the queue, so no span was lost.
         #expect(harness.traceFiles().isEmpty)
-        #expect(session.payloads.dropFirst().flatMap(TraceTestHarness.spanIds) == (101...600).map(spanId))
+        #expect(session.payloads.dropFirst().flatMap(TraceTestHarness.spanIds) == (3...10).map(spanId))
     }
 
     @Test("A retry after the batch being uploaded was evicted continues with the remaining spans")
@@ -73,21 +73,23 @@ final class RadarTraceStorageTests {
         try await manager.waitForFlushForTesting()
 
         // The evicted batch is gone, so the next flush starts with the oldest remaining span.
-        #expect(harness.persistedSpanIds() == Set((101...600).map(spanId)))
+        #expect(harness.persistedSpanIds() == Set((3...10).map(spanId)))
         try await manager.flushAndWaitForTesting()
         #expect(harness.traceFiles().isEmpty)
-        #expect(session.payloads.dropFirst().flatMap(TraceTestHarness.spanIds) == (101...600).map(spanId))
+        #expect(session.payloads.dropFirst().flatMap(TraceTestHarness.spanIds) == (3...10).map(spanId))
     }
 
-    /// Holds an upload of spans 1–100, then records 101–600, which exceeds the file limit and evicts the batch.
     private func evictInFlightBatch() async throws {
+        // Two 60 KiB spans fit in one upload. Eight fit on disk, but nine do not.
+        // This forces the same eviction without writing hundreds of files on slow runners.
+        let attributes: [String: RadarTraceAttributeValue] = ["payload": .string(String(repeating: "x", count: 60 * 1024))]
         session.hold()
-        try await harness.recordSpans(100)
+        try await harness.recordSpans(2, attributes: attributes)
         manager.flush()
         try await session.waitForHeldRequests(1)
 
-        try await harness.recordSpans(500, firstId: 101)
-        #expect(harness.persistedSpanIds() == Set((101...600).map(spanId)))
+        try await harness.recordSpans(8, firstId: 3, attributes: attributes)
+        #expect(harness.persistedSpanIds() == Set((3...10).map(spanId)))
     }
 
     @Test("Corrupt records are deleted and valid records uploaded")

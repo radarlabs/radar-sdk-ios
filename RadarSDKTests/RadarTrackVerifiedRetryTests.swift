@@ -53,8 +53,7 @@ extension RadarVerifiedHostOverrideTests {
             let configuration = URLSessionConfiguration.ephemeral
             configuration.protocolClasses = [TrackRetryProtocol.self]
             let session = URLSession(configuration: configuration)
-            let helper = RadarAPIHelper()
-            helper.setValue(session, forKey: "standardSession")
+            let helper = RadarAPIHelper(standardSession: session)
             defer {
                 session.invalidateAndCancel()
                 TrackRetryProtocol.state.reset(failures: [])
@@ -65,7 +64,7 @@ extension RadarVerifiedHostOverrideTests {
             finished.assertForOverFulfill = true
             helper.request(
                 withMethod: "POST", url: "https://example.test/v1/track",
-                headers: nil, params: [:], sleep: false, logPayload: false, extendedTimeout: false,
+                headers: nil, params: [:], logPayload: false,
                 prepareRequest: { _, error in
                     if suppliesError { error?.pointee = originalError }
                     return nil
@@ -88,7 +87,7 @@ extension RadarVerifiedHostOverrideTests {
         }
     }
 
-    // Keep the request, retry, and semaphore-release assertions in one transport scenario.
+    // Keep the request, retry, and queue-release assertions in one transport scenario.
     // swiftlint:disable:next function_body_length
     private func assertTrackTransport(
         failures: [URLError.Code],
@@ -104,8 +103,7 @@ extension RadarVerifiedHostOverrideTests {
             let configuration = URLSessionConfiguration.ephemeral
             configuration.protocolClasses = [TrackRetryProtocol.self]
             let session = URLSession(configuration: configuration)
-            let helper = RadarAPIHelper()
-            helper.setValue(session, forKey: "standardSession")
+            let helper = RadarAPIHelper(standardSession: session)
             client.apiHelper = helper
             defer {
                 state.restore()

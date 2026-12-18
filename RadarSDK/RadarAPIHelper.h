@@ -24,7 +24,8 @@ typedef NSURLRequest *_Nullable (^RadarAPIRequestPreparation)(NSURLRequest *requ
 // The W3C traceparent header to send, or nil when the trace's session isn't sampled.
 @property (nonatomic, readonly, copy, nullable) NSString *traceparent;
 
-// Called when the request starts on the API queue. queueNanos is the time since the request was enqueued.
+// Called when the request starts. queueNanos is the time since the request was made, including any wait in the track
+// queue.
 - (void)requestStartedWithURL:(NSString *)url headers:(NSDictionary *_Nullable)headers queueNanos:(uint64_t)queueNanos;
 
 - (void)setResendCount:(NSInteger)count;
@@ -36,26 +37,13 @@ typedef NSURLRequest *_Nullable (^RadarAPIRequestPreparation)(NSURLRequest *requ
 
 @end
 
-@interface RadarAPIHelper : NSObject
+@protocol RadarAPIRequesting <NSObject>
 
 - (void)requestWithMethod:(NSString *)method
                       url:(NSString *)url
                   headers:(NSDictionary *_Nullable)headers
                    params:(NSDictionary *_Nullable)params
-                    sleep:(BOOL)sleep
                logPayload:(BOOL)logPayload
-          extendedTimeout:(BOOL)extendedTimeout
-        completionHandler:(RadarAPICompletionHandler _Nullable)completionHandler;
-
-- (void)requestWithMethod:(NSString *)method
-                      url:(NSString *)url
-                  headers:(NSDictionary *_Nullable)headers
-                   params:(NSDictionary *_Nullable)params
-                    sleep:(BOOL)sleep
-               logPayload:(BOOL)logPayload
-          extendedTimeout:(BOOL)extendedTimeout
-           prepareRequest:(RadarAPIRequestPreparation _Nullable)prepareRequest
-preparationFailureHandler:(void (^_Nullable)(NSError *error))preparationFailureHandler
         completionHandler:(RadarAPICompletionHandler _Nullable)completionHandler;
 
 // Every other overload calls this one. trace is the request's client span: it sends trace's traceparent, and ends trace
@@ -64,12 +52,29 @@ preparationFailureHandler:(void (^_Nullable)(NSError *error))preparationFailureH
                       url:(NSString *)url
                   headers:(NSDictionary *_Nullable)headers
                    params:(NSDictionary *_Nullable)params
-                    sleep:(BOOL)sleep
                logPayload:(BOOL)logPayload
-          extendedTimeout:(BOOL)extendedTimeout
            prepareRequest:(RadarAPIRequestPreparation _Nullable)prepareRequest
 preparationFailureHandler:(void (^_Nullable)(NSError *error))preparationFailureHandler
                     trace:(id<RadarAPIRequestTrace> _Nullable)trace
+        completionHandler:(RadarAPICompletionHandler _Nullable)completionHandler;
+
+@end
+
+// Internal Swift types are absent from the generated Objective-C header.
+@interface RadarAPIHelper : NSObject <RadarAPIRequesting>
+
+- (instancetype)initWithStandardSession:(NSURLSession *)session;
+
+// A helper with a longer timeout, for track replay, which uploads many locations in one request.
++ (instancetype)extendedTimeoutHelper;
+
+- (void)requestWithMethod:(NSString *)method
+                      url:(NSString *)url
+                  headers:(NSDictionary *_Nullable)headers
+                   params:(NSDictionary *_Nullable)params
+               logPayload:(BOOL)logPayload
+           prepareRequest:(RadarAPIRequestPreparation _Nullable)prepareRequest
+preparationFailureHandler:(void (^_Nullable)(NSError *error))preparationFailureHandler
         completionHandler:(RadarAPICompletionHandler _Nullable)completionHandler;
 
 @end
