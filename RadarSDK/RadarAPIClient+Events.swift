@@ -13,7 +13,7 @@ extension RadarAPIClient {
     func sendEvent(
         _ conversionName: String,
         withMetadata metadata: [AnyHashable: Any]?,
-        withCampaign campaign: String?,
+        withCampaign campaign: Any?,
         completionHandler: @escaping RadarSendEventAPICompletionHandler
     ) {
         guard let publishableKey = RadarSettings.publishableKey else {
@@ -27,7 +27,8 @@ extension RadarAPIClient {
         params["deviceId"] = Self.objc?.deviceId()
         params["type"] = conversionName
         params["metadata"] = metadata
-        params["campaign"] = campaign
+        // A notification can have a number in place of a campaign ID.
+        params["campaign"] = campaign as? String
 
         let url = Self.encodedURL("\(RadarSettings.host)/v1/events")
         apiHelper.request(

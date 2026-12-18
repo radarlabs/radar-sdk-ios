@@ -8,6 +8,7 @@
 import CoreLocation
 import Foundation
 import Testing
+import UserNotifications
 
 @testable import RadarSDK
 
@@ -150,6 +151,18 @@ extension RadarSerializedTests {
 
             #expect(status == .errorBadRequest)
             #expect(fixture.apiHelperMock.lastUrl == nil)
+        }
+
+        @Test("a numeric campaign ID does not block a notification conversion")
+        func numericCampaignId() {
+            let content = UNMutableNotificationContent()
+            content.userInfo = ["campaignId": 42]
+            Radar.logConversion(request: UNNotificationRequest(identifier: "test", content: content, trigger: nil))
+
+            let params = fixture.apiHelperMock.lastParams ?? [:]
+            #expect(lastUrl.hasSuffix("/v1/events"))
+            #expect(params["campaign"] == nil)
+            #expect((params["metadata"] as? [AnyHashable: Any])?["campaignId"] as? Int == 42)
         }
 
         @Test("sendEvent sends the event type, metadata, and campaign")

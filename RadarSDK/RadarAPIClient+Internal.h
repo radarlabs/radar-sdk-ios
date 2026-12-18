@@ -238,7 +238,7 @@ typedef void (^_Nonnull RadarSendEventAPICompletionHandler)(RadarStatus status, 
 
 - (void)sendEvent:(NSString *)type
      withMetadata:(NSDictionary *_Nullable)metadata
-     withCampaign:(NSString *_Nullable)campaign
+     withCampaign:(id _Nullable)campaign
 completionHandler:(RadarSendEventAPICompletionHandler _Nonnull)completionHandler;
 
 @end
