@@ -166,14 +166,9 @@ extension RadarAPIClient {
             return completionHandler(.errorPublishableKey, nil, nil, nil)
         }
 
-        var query = String(format: "near=%.06f,%.06f", near.coordinate.latitude, near.coordinate.longitude)
-        query += "&radius=\(radius)"
-        query += "&limit=\(min(limit, 100))"
-        // Only iBeacons. CoreLocation can only range and monitor iBeacons. The server filters by type before applying
-        // `limit`, so other beacon types can't crowd iBeacons out of the results.
-        query += "&type=ibeacon"
-
-        let url = Self.encodedURL("\(RadarSettings.host)/v1/search/beacons?\(query)")
+        var components = URLComponents()
+        components.queryItems = Self.beaconQuery(near: near, radius: Int(radius), limit: Int(limit))
+        let url = "\(RadarSettings.host)/v1/search/beacons?\(components.percentEncodedQuery ?? "")"
         apiHelper.request(
             withMethod: "GET", url: url, headers: Self.headers(publishableKey: publishableKey), params: nil,
             logPayload: true, prepareRequest: nil, preparationFailureHandler: nil,
@@ -185,15 +180,7 @@ extension RadarAPIClient {
 
             let beacons = Self.objc?.beacons(fromObject: res["beacons"])
 
-            var beaconUUIDs: [String] = []
-            let meta = res["meta"] as? [AnyHashable: Any]
-            let settings = meta?["settings"] as? [AnyHashable: Any]
-            if let beaconSettings = settings?["beacons"] as? [AnyHashable: Any] {
-                let uuids = beaconSettings["uuids"] as? [Any] ?? []
-                beaconUUIDs = uuids.compactMap { $0 as? String }.filter { !$0.isEmpty }
-                RadarSettings.beaconUUIDs = beaconUUIDs
-            }
-
+            let beaconUUIDs = Self.updateBeaconUUIDs(from: res)
             completionHandler(.success, res, beacons, beaconUUIDs)
         }
     }
@@ -207,19 +194,7 @@ extension RadarAPIClient {
     }
 
     func searchBeacons(near location: CLLocation, radius: Int, limit: Int) async throws -> SearchBeaconsResponse {
-        let query = [
-            URLQueryItem(
-                name: "near",
-                value: String(format: "%.06f,%.06f", location.coordinate.latitude, location.coordinate.longitude)
-            ),
-            URLQueryItem(name: "radius", value: "\(radius)"),
-            URLQueryItem(name: "limit", value: "\(min(limit, 100))"),
-            // Only iBeacons. CoreLocation can only range iBeacons, and Eddystone and Radar UWB
-            // beacons have no uuid/major/minor, so they can't be decoded as RadarBeaconSwift. The
-            // server filters by type before applying `limit`, so the limit counts only iBeacons.
-            URLQueryItem(name: "type", value: "ibeacon"),
-        ]
-
+        let query = Self.beaconQuery(near: location, radius: radius, limit: limit)
         let (data, response) = try await asyncAPIHelper.radarRequest(method: "GET", url: "search/beacons", query: query)
 
         try assertResponseCode(response.statusCode, data: data)
@@ -234,15 +209,35 @@ extension RadarAPIClient {
             return try? JSONDecoder().decode(RadarBeaconSwift.self, from: jsonData)
         }
 
-        var uuids: [String] = []
-        if let meta = res["meta"] as? [String: Any],
-            let settings = meta["settings"] as? [String: Any],
-            let beaconSettings = settings["beacons"] as? [String: Any]
-        {
-            uuids = (beaconSettings["uuids"] as? [String] ?? []).filter { !$0.isEmpty }
-            RadarSettings.beaconUUIDs = uuids
+        return SearchBeaconsResponse(beacons: beacons, uuids: Self.updateBeaconUUIDs(from: res))
+    }
+
+    private static func beaconQuery(near location: CLLocation, radius: Int, limit: Int) -> [URLQueryItem] {
+        [
+            URLQueryItem(
+                name: "near",
+                value: String(format: "%.06f,%.06f", location.coordinate.latitude, location.coordinate.longitude)
+            ),
+            URLQueryItem(name: "radius", value: "\(radius)"),
+            URLQueryItem(name: "limit", value: "\(min(limit, 100))"),
+            // Only iBeacons. CoreLocation can only range iBeacons, and Eddystone and Radar UWB
+            // beacons have no uuid/major/minor, so they can't be decoded as RadarBeaconSwift. The
+            // server filters by type before applying `limit`, so the limit counts only iBeacons.
+            URLQueryItem(name: "type", value: "ibeacon"),
+        ]
+    }
+
+    private static func updateBeaconUUIDs(from response: [AnyHashable: Any]) -> [String] {
+        guard let meta = response["meta"] as? [AnyHashable: Any],
+            let settings = meta["settings"] as? [AnyHashable: Any],
+            let beacons = settings["beacons"] as? [AnyHashable: Any]
+        else {
+            return []
         }
 
-        return SearchBeaconsResponse(beacons: beacons, uuids: uuids)
+        let values = beacons["uuids"] as? [Any] ?? []
+        let uuids = values.compactMap { $0 as? String }.filter { !$0.isEmpty }
+        RadarSettings.beaconUUIDs = uuids
+        return uuids
     }
 }
