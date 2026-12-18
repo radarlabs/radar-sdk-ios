@@ -182,6 +182,32 @@ extension RadarSerializedTests {
             }
         }
 
+        @Test func unknownHTTPErrorRejectsAValidResponseBody() async {
+            respond(Self.verifiedResponse, statusCode: 422)
+
+            do {
+                _ = try await apiClient.validateAddress(Self.request(.label("20 Jay St")))
+                Issue.record("Expected HTTP 422 to fail")
+            } catch {
+                #expect((error as? RadarError)?.status == .errorUnknown)
+            }
+        }
+
+        @Test(arguments: ["Update the SDK", nil] as [String?])
+        func unsupportedSDKPreservesTheServerMessage(message: String?) async {
+            var meta = ["errorType": "unsupported_sdk_version"]
+            meta["message"] = message
+            respond(["meta": meta], statusCode: 400)
+
+            do {
+                _ = try await apiClient.validateAddress(Self.request(.label("20 Jay St")))
+                Issue.record("Expected an unsupported SDK error")
+            } catch {
+                #expect((error as? RadarError)?.status == .errorUnsupportedSDKVersion)
+                #expect((error as? RadarError)?.message == (message ?? "Unsupported SDK version"))
+            }
+        }
+
         // MARK: - RadarAddress
 
         private static func line(for fields: [String: Any]) throws -> ValidateAddressRequest.Line {

@@ -27,9 +27,7 @@ private final class FailoverAPIHelperMock: RadarAPIHelperMock {
         url: String,
         headers: [AnyHashable: Any]?,
         params: [AnyHashable: Any]?,
-        sleep: Bool,
         logPayload: Bool,
-        extendedTimeout: Bool,
         completionHandler: RadarAPICompletionHandler?
     ) {
         let primary = url.hasPrefix("\(RadarSettings.verifiedHost)/v1/config")
@@ -227,7 +225,7 @@ final class RadarTrackVerifiedTraceTests: XCTestCase {
 
     /// `fraudSDKAvailable: false` makes payload preparation fail as it does without a compatible fraud SDK.
     private func makeVerificationManager(
-        result: [String: Any]?, fraudSDKAvailable: Bool = true, permissions: RadarPermissionsHelper? = nil
+        result: [String: Any]?, fraudSDKAvailable: Bool = true, permissions: RadarPermissionsHelperMock? = nil
     ) throws -> ObjCVerificationManager {
         let fraudSDK = fraudSDKAvailable ? try XCTUnwrap(RadarSDKFraud(instance: makeCollectedFraudInstance(result: result))) : nil
         let manager = try XCTUnwrap(ObjCVerificationManager.makeFresh())

@@ -179,9 +179,7 @@ private final class HoldingAPIHelper: RadarAPIHelperMock {
         url: String,
         headers: [AnyHashable: Any]?,
         params: [AnyHashable: Any]?,
-        sleep: Bool,
         logPayload: Bool,
-        extendedTimeout: Bool,
         completionHandler: RadarAPICompletionHandler?
     ) {
         completion = completionHandler

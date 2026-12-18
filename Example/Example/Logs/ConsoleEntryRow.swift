@@ -11,13 +11,18 @@ import UIKit
 
 /// Single row in the Logs tab's console timeline. Renders kind icon,
 /// timestamp, kind label, and summary, with tap-to-expand revealing
-/// the optional detail block.
+/// the full summary (when it's truncated) and the optional detail block.
 struct ConsoleEntryRow: View {
     let entry: ConsoleEntry
     @Binding var isExpanded: Bool
+    @State private var isSummaryTruncated = false
+    @State private var collapsedHeight: CGFloat = 0
+    @State private var fullHeight: CGFloat = 0
+
+    private static let collapsedLineLimit = 2
 
     var body: some View {
-        let canExpand = entry.detail != nil
+        let canExpand = entry.detail != nil || isSummaryTruncated
 
         return VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top, spacing: 8) {
@@ -35,7 +40,8 @@ struct ConsoleEntryRow: View {
                     }
                     Text(entry.summary)
                         .font(.callout)
-                        .lineLimit(isExpanded ? nil : 2)
+                        .lineLimit(isExpanded ? nil : Self.collapsedLineLimit)
+                        .background(truncationDetector)
                 }
                 Spacer(minLength: 0)
                 if canExpand {
@@ -74,6 +80,45 @@ struct ConsoleEntryRow: View {
         }
     }
 
+    // MARK: - Truncation
+
+    /// Lays out hidden copies of the summary, one at the collapsed line limit and
+    /// one at full height, in the summary's width. The row can expand when they differ.
+    private var truncationDetector: some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .topLeading) {
+                measuredSummary(lineLimit: Self.collapsedLineLimit, width: proxy.size.width)
+                    .background(heightReader(SummaryCollapsedHeightKey.self))
+                measuredSummary(lineLimit: nil, width: proxy.size.width)
+                    .background(heightReader(SummaryFullHeightKey.self))
+            }
+            .hidden()
+        }
+        .onPreferenceChange(SummaryCollapsedHeightKey.self) { collapsed in
+            collapsedHeight = collapsed
+            isSummaryTruncated = fullHeight > collapsedHeight + 1
+        }
+        .onPreferenceChange(SummaryFullHeightKey.self) { full in
+            fullHeight = full
+            isSummaryTruncated = fullHeight > collapsedHeight + 1
+        }
+    }
+
+    private func measuredSummary(lineLimit: Int?, width: CGFloat) -> some View {
+        Text(entry.summary)
+            .font(.callout)
+            .lineLimit(lineLimit)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(width: width, alignment: .leading)
+    }
+
+    private func heightReader<Key: PreferenceKey>(_ key: Key.Type) -> some View
+    where Key.Value == CGFloat {
+        GeometryReader { proxy in
+            Color.clear.preference(key: key, value: proxy.size.height)
+        }
+    }
+
     // MARK: - Formatting
 
     private static let timeFormatter: DateFormatter = {
@@ -84,5 +129,21 @@ struct ConsoleEntryRow: View {
 
     private var timeString: String {
         Self.timeFormatter.string(from: entry.timestamp)
+    }
+}
+
+private struct SummaryCollapsedHeightKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+
+private struct SummaryFullHeightKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
     }
 }

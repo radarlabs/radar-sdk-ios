@@ -56,7 +56,6 @@
 @property (copy, nonatomic, readonly, nullable) NSString *expectedAddress;
 @property (strong, nonatomic, nullable) RadarStepUpLink *stepUpLink;
 @property (nonatomic, copy, readonly, nullable) RadarTrackVerifiedRequestPreparer * _Nonnull (^requestPreparerFactory)(NSDictionary<NSString *, id> *options);
-- (BOOL)readForegroundOnMainThread;
 - (void)didFailWithStatus:(RadarStatus)status;
 - (BOOL)canGetLocationWithoutPrompt;
 - (void)getLocationWithDesiredAccuracy:(RadarTrackingOptionsDesiredAccuracy)desiredAccuracy
@@ -155,7 +154,13 @@
 - (void)trackVerifiedWithOptions:(RadarTrackVerifiedOptions *)options
                       linkStepUp:(BOOL)linkStepUp
                completionHandler:(RadarTrackVerifiedCompletionHandler)completionHandler {
-    [RadarVerificationManagerSwift trackVerifiedWithHost:self options:options linkStepUp:linkStepUp completionHandler:completionHandler];
+    [RadarVerificationManagerSwift trackVerifiedWithHost:self options:options linkStepUp:linkStepUp completionHandler:^(RadarStatus status, RadarVerifiedLocationToken *_Nullable token) {
+        if (completionHandler) {
+            [RadarUtilsDeprecated runOnMainThread:^() {
+                completionHandler(status, token);
+            }];
+        }
+    }];
 }
 
 + (BOOL)fraudSDKAvailable {
@@ -166,18 +171,6 @@
 
 - (RadarLocationManager *)locationManager {
     return self.trackVerifiedLocationManager ?: [RadarLocationManager sharedInstance];
-}
-
-- (BOOL)readForegroundOnMainThread {
-    __block BOOL foreground = NO;
-    if ([NSThread isMainThread]) {
-        foreground = [RadarUtilsDeprecated foreground];
-    } else {
-        dispatch_sync(dispatch_get_main_queue(), ^{
-            foreground = [RadarUtilsDeprecated foreground];
-        });
-    }
-    return foreground;
 }
 
 - (void)didFailWithStatus:(RadarStatus)status {

@@ -31,7 +31,7 @@ extension RadarSerializedTests {
             let prepared = MockPreparedFraudPayloadInstance(result: ["payload": MockFraudEnvelope.payload])
             let instance = MockCollectingFraudInstance(result: ["preparedPayload": prepared])
             let fraudSDK = try #require(RadarSDKFraud(instance: instance))
-            let factory: @convention(block) ([String: Any]) -> NSObject = { options in
+            let factory: @convention(block) ([String: Sendable]) -> NSObject = { options in
                 RadarTrackVerifiedRequestPreparer(fraudSDK: fraudSDK, options: options)
             }
             manager.instance.setValue(factory as AnyObject, forKey: "requestPreparerFactory")

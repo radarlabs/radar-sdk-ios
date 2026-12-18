@@ -38,6 +38,7 @@
 #import "RadarVerificationManager.h"
 #import "RadarVerifiedLocationToken+Internal.h"
 #import "RadarTrackResponseHandler+Internal.h"
+#import "RadarTrackQueue+Internal.h"
 #import "RadarNotificationHelper.h"
 #import <os/log.h>
 #import "RadarSDKFraudProtocol.h"
@@ -48,6 +49,12 @@
 #elif __has_include("RadarSDK-Swift.h")
 #import "RadarSDK-Swift.h"
 #endif
+
+@interface RadarAPIClient ()
+
+@property (nonnull, strong, nonatomic, readonly) RadarTrackQueue *trackQueue;
+
+@end
 
 @implementation RadarAPIClient
 
@@ -64,6 +71,8 @@
     self = [super init];
     if (self) {
         _apiHelper = [RadarAPIHelper new];
+        _replayApiHelper = [RadarAPIHelper extendedTimeoutHelper];
+        _trackQueue = [RadarTrackQueue new];
         _permissionsHelper = [RadarPermissionsHelper new];
     }
     return self;
@@ -172,9 +181,7 @@
                                   url:url
                               headers:headers
                                params:nil
-                                sleep:NO
                            logPayload:YES
-                      extendedTimeout:NO
                        prepareRequest:nil
             preparationFailureHandler:nil
                                 trace:[traceSpan clientChild:@"GET /v1/config"]
@@ -220,17 +227,15 @@
     RadarTraceSpan *span = [traceSpan clientChild:@"POST /v1/track/replay"];
     [span setInteger:(int64_t)replays.count forKey:@"radar.replay.count"];
 
-    [self.apiHelper requestWithMethod:@"POST"
-                                  url:url
-                              headers:headers
-                               params:requestParams
-                                sleep:NO
-                           logPayload:NO
-                      extendedTimeout:YES
-                       prepareRequest:nil
-            preparationFailureHandler:nil
-                                trace:span
-                    completionHandler:^(RadarStatus status, NSDictionary *_Nullable res, NSError *_Nullable error) {
+    [self.replayApiHelper requestWithMethod:@"POST"
+                                        url:url
+                                    headers:headers
+                                     params:requestParams
+                                 logPayload:NO
+                             prepareRequest:nil
+                  preparationFailureHandler:nil
+                                      trace:span
+                          completionHandler:^(RadarStatus status, NSDictionary *_Nullable res, NSError *_Nullable error) {
                             id eventsObj = res[@"events"];
                             id userObj = res[@"user"];
 
@@ -957,22 +962,31 @@
                             completionHandler(RadarStatusErrorServer, nil, nil, nil, nil, nil, nil);
                         };
         RadarTraceSpan *span = [traceSpan clientChild:@"POST /v1/track"];
-        if (verified && preparedFraudPayload) {
-            [self.apiHelper requestWithMethod:@"POST" url:url headers:headers params:requestParams
-                                        sleep:YES logPayload:YES extendedTimeout:NO
-                               prepareRequest:^NSURLRequest *(NSURLRequest *request, NSError **error) {
-                                   return [preparedFraudPayload prepareRequest:request error:error];
-                               }
-                    preparationFailureHandler:^(NSError *error) {
-                        completionHandler(RadarStatusErrorBadRequest, nil, nil, nil, nil, nil, nil);
-                    }
-                                        trace:span
-                            completionHandler:handleResponse];
-        } else {
-            [self.apiHelper requestWithMethod:@"POST" url:url headers:headers params:requestParams
-                                        sleep:YES logPayload:YES extendedTimeout:NO prepareRequest:nil preparationFailureHandler:nil
-                                        trace:span completionHandler:handleResponse];
-        }
+        [self.trackQueue enqueueWithTrace:span
+                                     work:^(id<RadarAPIRequestTrace> trace, dispatch_block_t done) {
+                                         // The next track waits for this response, not for the client's handling of it.
+                                         RadarAPICompletionHandler finish = ^(RadarStatus status, NSDictionary *res, NSError *error) {
+                                             done();
+                                             handleResponse(status, res, error);
+                                         };
+                                         if (verified && preparedFraudPayload) {
+                                             [self.apiHelper requestWithMethod:@"POST" url:url headers:headers params:requestParams
+                                                                    logPayload:YES
+                                                                prepareRequest:^NSURLRequest *(NSURLRequest *request, NSError **error) {
+                                                                    return [preparedFraudPayload prepareRequest:request error:error];
+                                                                }
+                                                     preparationFailureHandler:^(NSError *error) {
+                                                         done();
+                                                         completionHandler(RadarStatusErrorBadRequest, nil, nil, nil, nil, nil, nil);
+                                                     }
+                                                                         trace:trace
+                                                             completionHandler:finish];
+                                         } else {
+                                             [self.apiHelper requestWithMethod:@"POST" url:url headers:headers params:requestParams
+                                                                    logPayload:YES prepareRequest:nil preparationFailureHandler:nil
+                                                                         trace:trace completionHandler:finish];
+                                         }
+                                     }];
     }
 }
 
@@ -999,9 +1013,7 @@
                                   url:url
                               headers:headers
                                params:params
-                                sleep:NO
                            logPayload:YES
-                      extendedTimeout:NO
                     completionHandler:^(RadarStatus status, NSDictionary *_Nullable res, NSError *_Nullable error){
 
                     }];
@@ -1059,9 +1071,7 @@
                                   url:url
                               headers:headers
                                params:params
-                                sleep:NO
                            logPayload:YES
-                      extendedTimeout:NO
                     completionHandler:^(RadarStatus status, NSDictionary *_Nullable res, NSError *_Nullable error) {
                         if (status != RadarStatusSuccess || !res) {
                             return completionHandler(status, nil, nil);
@@ -1130,9 +1140,7 @@
                                   url:url
                               headers:headers
                                params:params
-                                sleep:NO
                            logPayload:YES
-                      extendedTimeout:NO
                     completionHandler:^(RadarStatus status, NSDictionary *_Nullable res, NSError *_Nullable error) {
                         if (status != RadarStatusSuccess || !res) {
                             return completionHandler(status, nil, nil);
@@ -1177,9 +1185,7 @@
                                   url:url
                               headers:headers
                                params:params
-                                sleep:NO
                            logPayload:YES
-                      extendedTimeout:NO
                     completionHandler:^(RadarStatus status, NSDictionary *_Nullable res, NSError *_Nullable error) {
                         if (status != RadarStatusSuccess || !res) {
                             return completionHandler(status, nil, nil, nil);
@@ -1225,9 +1231,7 @@
                                   url:url
                               headers:headers
                                params:params
-                                sleep:NO
                            logPayload:YES
-                      extendedTimeout:NO
                     completionHandler:^(RadarStatus status, NSDictionary *_Nullable res, NSError *_Nullable error) {
                         if (status != RadarStatusSuccess || !res) {
                             return completionHandler(status, nil, nil);
@@ -1264,9 +1268,7 @@
                                   url:url
                               headers:headers
                                params:nil
-                                sleep:NO
                            logPayload:YES
-                      extendedTimeout:NO
                     completionHandler:^(RadarStatus status, NSDictionary *_Nullable res, NSError *_Nullable error) {
                         if (status != RadarStatusSuccess || !res) {
                             return completionHandler(status, nil, nil);
@@ -1330,9 +1332,7 @@
                                   url:url
                               headers:headers
                                params:nil
-                                sleep:NO
                            logPayload:YES
-                      extendedTimeout:NO
                     completionHandler:^(RadarStatus status, NSDictionary *_Nullable res, NSError *_Nullable error) {
                         if (status != RadarStatusSuccess || !res) {
                             return completionHandler(status, nil, nil);
@@ -1390,9 +1390,7 @@
                                   url:url
                               headers:headers
                                params:nil
-                                sleep:NO
                            logPayload:YES
-                      extendedTimeout:NO
                     completionHandler:^(RadarStatus status, NSDictionary *_Nullable res, NSError *_Nullable error) {
                         if (status != RadarStatusSuccess || !res) {
                             return completionHandler(status, nil, nil);
@@ -1441,9 +1439,7 @@
                                   url:url
                               headers:headers
                                params:nil
-                                sleep:NO
                            logPayload:YES
-                      extendedTimeout:NO
                        prepareRequest:nil
             preparationFailureHandler:nil
                                 trace:[traceSpan clientChild:@"GET /v1/search/beacons"]
@@ -1528,9 +1524,7 @@
                                   url:url
                               headers:headers
                                params:nil
-                                sleep:NO
                            logPayload:YES
-                      extendedTimeout:NO
                     completionHandler:^(RadarStatus status, NSDictionary *_Nullable res, NSError *_Nullable error) {
                         if (status != RadarStatusSuccess || !res) {
                             return completionHandler(status, nil, nil);
@@ -1597,9 +1591,7 @@
                                   url:url
                               headers:headers
                                params:nil
-                                sleep:NO
                            logPayload:YES
-                      extendedTimeout:NO
                     completionHandler:^(RadarStatus status, NSDictionary *_Nullable res, NSError *_Nullable error) {
                         if (status != RadarStatusSuccess || !res) {
                             return completionHandler(status, nil, nil);
@@ -1639,9 +1631,7 @@
                                   url:url
                               headers:headers
                                params:nil
-                                sleep:NO
                            logPayload:YES
-                      extendedTimeout:NO
                     completionHandler:^(RadarStatus status, NSDictionary *_Nullable res, NSError *_Nullable error) {
                         if (status != RadarStatusSuccess || !res) {
                             return completionHandler(status, nil, nil);
@@ -1672,9 +1662,7 @@
                                   url:url
                               headers:headers
                                params:nil
-                                sleep:NO
                            logPayload:YES
-                      extendedTimeout:NO
                     completionHandler:^(RadarStatus status, NSDictionary *_Nullable res, NSError *_Nullable error) {
                         if (status != RadarStatusSuccess || !res) {
                             return completionHandler(status, nil, nil, NO, error);
@@ -1750,9 +1738,7 @@
                                   url:url
                               headers:headers
                                params:nil
-                                sleep:NO
                            logPayload:YES
-                      extendedTimeout:NO
                     completionHandler:^(RadarStatus status, NSDictionary *_Nullable res, NSError *_Nullable error) {
                         if (status != RadarStatusSuccess || !res) {
                             return completionHandler(status, nil, nil);
@@ -1826,9 +1812,7 @@
                                   url:url
                               headers:headers
                                params:nil
-                                sleep:NO
                            logPayload:YES
-                      extendedTimeout:NO
                     completionHandler:^(RadarStatus status, NSDictionary *_Nullable res, NSError *_Nullable error) {
                         if (status != RadarStatusSuccess || !res) {
                             return completionHandler(status, nil, nil);
@@ -1873,9 +1857,7 @@ completionHandler:(RadarSendEventAPICompletionHandler _Nonnull)completionHandler
                                   url:url
                               headers:headers
                                params:params
-                                sleep:NO
                            logPayload:YES
-                      extendedTimeout:NO
                     completionHandler:^(RadarStatus status, NSDictionary *_Nullable res, NSError *_Nullable error) {
                         if (status != RadarStatusSuccess || !res) {
                             return completionHandler(status, nil, nil);

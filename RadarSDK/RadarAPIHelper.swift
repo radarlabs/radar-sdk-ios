@@ -1,5 +1,5 @@
 //
-//  RadarApiHelper.swift
+//  RadarAPIHelper.swift
 //  RadarSDK
 //
 //  Copyright © 2025 Radar Labs, Inc. All rights reserved.
@@ -12,32 +12,53 @@ protocol RadarURLSessionProtocol: Sendable {
 }
 extension URLSession: RadarURLSessionProtocol {}
 
-final class RadarAPIHelper: Sendable {
-
+@objc(RadarAPIHelper)
+final class RadarAPIHelper: NSObject, Sendable {
     let session: RadarURLSessionProtocol
-    // Read for each request, because `RadarAPIClient.shared` can exist before `Radar.initialize`
-    // stores the options.
+
+    // The shared client may exist before the app sets its timeout.
     private let timeoutInterval: @Sendable () -> TimeInterval
 
     init(
         session: RadarURLSessionProtocol? = nil,
         timeoutInterval: @escaping @Sendable () -> TimeInterval = { RadarSettings.networkTimeoutInterval }
     ) {
-        if let session {
-            self.session = session
-        } else {
-            // Each request sets its own timeout, so the session allows the largest one.
-            let config = URLSessionConfiguration.default
-            config.timeoutIntervalForRequest = RadarInitializeOptions.maxNetworkTimeoutInterval
-            config.timeoutIntervalForResource = RadarInitializeOptions.maxNetworkTimeoutInterval
-            self.session = URLSession(configuration: config)
-        }
+        self.session = session ?? Self.makeSession(.default, timeout: RadarInitializeOptions.maxNetworkTimeoutInterval)
         self.timeoutInterval = timeoutInterval
+    }
+
+    private override convenience init() {
+        self.init(standardSession: nil)
+    }
+
+    @objc(initWithStandardSession:)
+    private convenience init(standardSession: URLSession?) {
+        let timeout = RadarSettings.networkTimeoutInterval
+        self.init(session: standardSession ?? Self.makeSession(.ephemeral, timeout: timeout), timeout: timeout)
+    }
+
+    // Track replay uploads many locations in one request, so it gets its own helper with a longer timeout.
+    @objc(extendedTimeoutHelper)
+    static func extendedTimeout() -> RadarAPIHelper {
+        let timeout = RadarSettings.networkTimeoutInterval * 2.5
+        return RadarAPIHelper(session: makeSession(.default, timeout: timeout), timeout: timeout)
+    }
+
+    private init(session: URLSession, timeout: TimeInterval) {
+        self.session = session
+        timeoutInterval = { timeout }
+    }
+
+    private static func makeSession(_ configuration: URLSessionConfiguration, timeout: TimeInterval) -> URLSession {
+        configuration.timeoutIntervalForRequest = timeout
+        configuration.timeoutIntervalForResource = timeout
+        return URLSession(configuration: configuration)
     }
 
     func retryingRequest(
         for request: URLRequest,
-        prepareRequest: ((URLRequest) throws -> URLRequest)? = nil
+        prepareRequest: ((URLRequest) throws -> URLRequest)? = nil,
+        trace: RequestTrace? = nil
     ) async throws -> (Data, URLResponse) {
         let timeout = timeoutInterval()
         // Set after `prepareRequest`, so a prepared request can't drop the timeout.
@@ -47,8 +68,15 @@ final class RadarAPIHelper: Sendable {
             return attempt
         }
 
-        // Prepare outside the `do`, so a preparation error is never retried.
-        let firstRequest = try requestForAttempt()
+        return try await Self.send(try requestForAttempt(), session: session) {
+            trace?.setResendCount(1)
+            return try requestForAttempt()
+        }
+    }
+
+    static func send(
+        _ firstRequest: URLRequest, session: RadarURLSessionProtocol, retry: () throws -> URLRequest
+    ) async throws -> (Data, URLResponse) {
         do {
             return try await session.data(for: firstRequest)
         } catch {
@@ -58,7 +86,8 @@ final class RadarAPIHelper: Sendable {
                 throw error
             }
 
-            return try await session.data(for: try requestForAttempt())
+            let retryRequest = try retry()
+            return try await session.data(for: retryRequest)
         }
     }
 
@@ -68,28 +97,33 @@ final class RadarAPIHelper: Sendable {
         query: [URLQueryItem] = [],
         headers: [String: String] = [:],
         body: [String: Any?] = [:],
-        prepareRequest: ((URLRequest) throws -> URLRequest)? = nil
+        prepareRequest: ((URLRequest) throws -> URLRequest)? = nil,
+        trace: RequestTrace? = nil
     ) async throws -> (Data, HTTPURLResponse) {
         return try await request(
             method: method,
             url: url,
             query: query,
             headers: headers,
-            body: try Self.jsonBody(body, method: method),
-            prepareRequest: prepareRequest
+            body: try Self.jsonBody(body, method: method, trace: trace),
+            prepareRequest: prepareRequest,
+            trace: trace
         )
     }
 
-    /// Sends `body` as is, for callers that encode it themselves.
+    /// Sends `body` as is, for callers that encode it themselves. `trace` is the request's client span: the request
+    /// sends its traceparent, and the span ends before this returns or throws.
     func request(
         method: String,
         url: String,
         query: [URLQueryItem] = [],
         headers: [String: String] = [:],
         body: Data?,
-        prepareRequest: ((URLRequest) throws -> URLRequest)? = nil
+        prepareRequest: ((URLRequest) throws -> URLRequest)? = nil,
+        trace: RequestTrace? = nil
     ) async throws -> (Data, HTTPURLResponse) {
         guard var urlComponents = URLComponents(string: url) else {
+            trace?.end(status: .errorBadRequest)
             throw URLError(.badURL)
         }
         if !query.isEmpty {
@@ -98,6 +132,7 @@ final class RadarAPIHelper: Sendable {
             urlComponents.percentEncodedQuery = urlComponents.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
         }
         guard let url = urlComponents.url else {
+            trace?.end(status: .errorBadRequest)
             throw URLError(.badURL)
         }
 
@@ -109,6 +144,11 @@ final class RadarAPIHelper: Sendable {
         }
 
         request.httpBody = body
+        if let traceparent = trace?.traceparent {
+            request.setValue(traceparent, forHTTPHeaderField: "traceparent")
+        }
+        // Async requests don't wait in a queue.
+        trace?.requestStarted(url: url.absoluteString, headers: request.allHTTPHeaderFields, queueNanos: 0)
 
         let startTime = Date()
         let data: Data
@@ -116,9 +156,12 @@ final class RadarAPIHelper: Sendable {
         do {
             (data, response) = try await retryingRequest(
                 for: request,
-                prepareRequest: prepareRequest
+                prepareRequest: prepareRequest,
+                trace: trace
             )
         } catch {
+            // URLSession fails with URLError. Any other error comes from prepareRequest, as in the callback path.
+            if error is URLError { trace?.end(networkError: error as NSError) } else { trace?.end(status: .errorBadRequest) }
             let elapsedMs = Int(Date().timeIntervalSince(startTime) * 1000)
             RadarLogger.shared.log(
                 level: .error,
@@ -129,16 +172,18 @@ final class RadarAPIHelper: Sendable {
         }
 
         guard let httpResponse = response as? HTTPURLResponse else {
+            trace?.end(status: .errorUnknown)
             throw URLError(.badServerResponse)
         }
-
+        trace?.end(status: Self.responseError(httpResponse.statusCode, data: data)?.status ?? .success)
         return (data, httpResponse)
     }
 
     /// Adds the standard Radar headers. `publishableKey` overrides the current key, for callers that must
     /// authenticate with the key they read earlier (e.g. traces).
-    func addRadarHeaders(_ headers: [String: String], publishableKey: String? = nil) async throws -> [String: String] {
+    func addRadarHeaders(_ headers: [String: String], publishableKey: String? = nil, trace: RequestTrace? = nil) async throws -> [String: String] {
         guard let publishableKey = publishableKey ?? RadarSettings.publishableKey else {
+            trace?.end(status: .errorPublishableKey)
             throw RadarError(status: .errorPublishableKey)
         }
 
@@ -173,7 +218,8 @@ final class RadarAPIHelper: Sendable {
         query: [URLQueryItem] = [],
         headers: [String: String] = [:],
         body: [String: Any?] = [:],
-        prepareRequest: ((URLRequest) throws -> URLRequest)? = nil
+        prepareRequest: ((URLRequest) throws -> URLRequest)? = nil,
+        trace: RequestTrace? = nil
     ) async throws -> (Data, HTTPURLResponse) {
         return try await radarRequest(
             host: host,
@@ -181,8 +227,9 @@ final class RadarAPIHelper: Sendable {
             url: url,
             query: query,
             headers: headers,
-            body: try Self.jsonBody(body, method: method),
-            prepareRequest: prepareRequest
+            body: try Self.jsonBody(body, method: method, trace: trace),
+            prepareRequest: prepareRequest,
+            trace: trace
         )
     }
 
@@ -197,7 +244,8 @@ final class RadarAPIHelper: Sendable {
         // nil uses the current key. Trace uploads pass the key that selected the batch, so a key change
         // before the upload can't send one project's spans under another project's key.
         publishableKey: String? = nil,
-        prepareRequest: ((URLRequest) throws -> URLRequest)? = nil
+        prepareRequest: ((URLRequest) throws -> URLRequest)? = nil,
+        trace: RequestTrace? = nil
     ) async throws -> (Data, HTTPURLResponse) {
         let hostUrl =
             switch host {
@@ -209,19 +257,18 @@ final class RadarAPIHelper: Sendable {
                 RadarSettings.defaultVerifiedHostSecondary
             }
 
-        let headers = try await addRadarHeaders(headers, publishableKey: publishableKey)
+        let headers = try await addRadarHeaders(headers, publishableKey: publishableKey, trace: trace)
         let url = "\(hostUrl)/v1/\(url)"
 
-        let (data, response) = try await request(
+        return try await request(
             method: method,
             url: url,
             query: query,
             headers: headers,
             body: body,
-            prepareRequest: prepareRequest
+            prepareRequest: prepareRequest,
+            trace: trace
         )
-
-        return (data, response)
     }
 
     func radarRequest(method: String, url: String, query: [URLQueryItem] = [], headers: [String: String] = [:], body: [String: Any?] = [:]) async throws -> (Data, HTTPURLResponse) {
@@ -238,13 +285,49 @@ final class RadarAPIHelper: Sendable {
     }
 
     /// JSON for a non-empty body on a method that takes one, otherwise nil.
-    private static func jsonBody(_ body: [String: Any?], method: String) throws -> Data? {
+    private static func jsonBody(_ body: [String: Any?], method: String, trace: RequestTrace?) throws -> Data? {
         guard !body.isEmpty, method == "POST" || method == "PUT" || method == "PATCH" else { return nil }
-        return try JSONSerialization.data(withJSONObject: body, options: [])
+        do {
+            // Invalid values can raise an Objective-C exception that Swift cannot catch.
+            guard JSONSerialization.isValidJSONObject(body) else { throw RadarError(status: .errorBadRequest) }
+            return try JSONSerialization.data(withJSONObject: body, options: [])
+        } catch {
+            trace?.end(status: .errorBadRequest)
+            throw error
+        }
     }
 
     static func networkErrorMessage(host: String?, error: Error, elapsedMs: Int) -> String {
         let nsError = error as NSError
         return "Network error | host = \(host ?? "unknown"); errorDomain = \(nsError.domain); errorCode = \(nsError.code); errorDescription = \(nsError.localizedDescription); elapsedMs = \(elapsedMs)"
+    }
+}
+
+extension RadarAPIHelper {
+    static func responseError(_ code: Int, data: Data) -> RadarError? {
+        // Only a 400 response needs a body to tell an unsupported SDK from other bad requests.
+        guard code == 400 else { return responseError(code, body: [:]) }
+        let body = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        return responseError(code, body: body ?? [:])
+    }
+
+    static func responseError(_ code: Int, body: [String: Any]) -> RadarError? {
+        if code == 400, let meta = body["meta"] as? [String: Any], meta["errorType"] as? String == "unsupported_sdk_version" {
+            return RadarError(
+                status: .errorUnsupportedSDKVersion,
+                message: meta["message"] as? String ?? "Unsupported SDK version"
+            )
+        }
+        return switch code {
+        case 200..<400: nil
+        case 400: RadarError(status: .errorBadRequest, message: "Bad request")
+        case 401: RadarError(status: .errorUnauthorized, message: "Unauthorized")
+        case 402: RadarError(status: .errorPaymentRequired, message: "Payment required")
+        case 403: RadarError(status: .errorForbidden, message: "Forbidden")
+        case 404: RadarError(status: .errorNotFound, message: "Not found")
+        case 429: RadarError(status: .errorRateLimit, message: "Ratelimited")
+        case 500..<600: RadarError(status: .errorServer, message: "Server error")
+        default: RadarError(status: .errorUnknown)
+        }
     }
 }

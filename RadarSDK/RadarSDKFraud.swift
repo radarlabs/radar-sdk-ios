@@ -99,7 +99,7 @@ final class RadarSDKFraud: @unchecked Sendable {
     )
 
     func prepareFraudPayload(
-        options: [String: Any]
+        options: [String: Sendable]
     ) async throws -> RadarPreparedFraudPayload {
         return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<RadarPreparedFraudPayload, Error>) in
 
