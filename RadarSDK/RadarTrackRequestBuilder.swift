@@ -18,6 +18,10 @@ struct RadarTrackRequest {
     /// The motion, pressure, and indoor fields, which the client also writes to the user in the response.
     let locationMetadata: [String: Any]
     let anonymous: Bool
+    let location: CLLocation?
+    let source: RadarLocationSource
+    let stopped: Bool
+    let verifiedContext: RadarVerifiedContext?
     /// The registered notifications not delivered yet. The client saves them when the track fails on the server.
     var notificationsRemaining: [Any] = []
 }
@@ -122,7 +126,7 @@ struct RadarTrackRequestBuilder {
 
         return RadarTrackRequest(
             params: params, sessionId: sessionId, options: options, locationMetadata: locationMetadata,
-            anonymous: anonymous)
+            anonymous: anonymous, location: location, source: source, stopped: stopped, verifiedContext: verifiedContext)
     }
 
     /// Writes the device, app platform, and source fields of a track request.

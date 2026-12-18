@@ -133,10 +133,9 @@ extension RadarAPIClient {
         // The notification diff can call back on any thread. The Objective-C client sent the track from there too.
         nonisolated(unsafe) let builtRequest = builder.build()
         nonisolated(unsafe) let completionHandler = completionHandler
-        nonisolated(unsafe) let builder = builder
 
         if builtRequest.anonymous {
-            getConfigForUsage("track", verified: builder.verifiedContext != nil) { _, _ in }
+            getConfigForUsage("track", verified: builtRequest.verifiedContext != nil) { _, _ in }
         }
 
         RadarNotificationUtils.getNotificationDiff { notificationsDelivered, notificationsRemaining in
@@ -146,7 +145,6 @@ extension RadarAPIClient {
 
             self.makeTrackRequest(
                 request,
-                builder: builder,
                 publishableKey: publishableKey,
                 traceSpan: traceSpan,
                 completionHandler: completionHandler)
@@ -155,17 +153,16 @@ extension RadarAPIClient {
 
     private func makeTrackRequest(  // swiftlint:disable:this function_body_length
         _ request: RadarTrackRequest,
-        builder: RadarTrackRequestBuilder,
         publishableKey: String,
         traceSpan: RadarTraceSpan?,
         completionHandler: @escaping RadarTrackAPICompletionHandler
     ) {
         let params = request.params
         let options = request.options
-        let location = builder.location
-        let source = builder.source
-        let verified = builder.verifiedContext != nil
-        let preparedFraudPayload = builder.verifiedContext?.preparedFraudPayload
+        let location = request.location
+        let source = request.source
+        let verified = request.verifiedContext != nil
+        let preparedFraudPayload = request.verifiedContext?.preparedFraudPayload
         let batchingEnabled = options.batchSize > 0 || options.batchInterval > 0
 
         if batchingEnabled && source != .manualLocation && source != .foregroundLocation {
@@ -184,7 +181,7 @@ extension RadarAPIClient {
         }
 
         let host = Self.host(
-            verified: verified, useSecondaryVerifiedHost: builder.verifiedContext?.useSecondaryVerifiedHost ?? false)
+            verified: verified, useSecondaryVerifiedHost: request.verifiedContext?.useSecondaryVerifiedHost ?? false)
         let url = Self.encodedURL("\(host)/v1/track")
         let headers = Self.headers(publishableKey: publishableKey)
 
@@ -218,7 +215,7 @@ extension RadarAPIClient {
 
         let handleResponse: RadarAPIHelper.Completion = { status, res, _ in
             self.handleTrackResponse(
-                status: status, res: res, request: request, builder: builder, traceSpan: traceSpan,
+                status: status, res: res, request: request, traceSpan: traceSpan,
                 completionHandler: completionHandler)
         }
         let span = traceSpan?.child("POST /v1/track", kind: .client)

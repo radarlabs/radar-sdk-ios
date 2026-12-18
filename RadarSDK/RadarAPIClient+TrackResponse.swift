@@ -11,21 +11,20 @@ import Foundation
 // Handles the response to a track request: updates the SDK's state and tells the delegate.
 extension RadarAPIClient {
 
-    // swiftlint:disable:next function_body_length cyclomatic_complexity function_parameter_count
+    // swiftlint:disable:next function_body_length cyclomatic_complexity
     func handleTrackResponse(
         status: RadarStatus,
         res: [AnyHashable: Any]?,
         request: RadarTrackRequest,
-        builder: RadarTrackRequestBuilder,
         traceSpan: RadarTraceSpan?,
         completionHandler: @escaping RadarTrackAPICompletionHandler
     ) {
-        let location = builder.location
-        let verified = builder.verifiedContext != nil
+        let location = request.location
+        let verified = request.verifiedContext != nil
 
         guard status == .success, let res else {
             handleTrackFailure(
-                status: status, request: request, builder: builder, completionHandler: completionHandler)
+                status: status, request: request, completionHandler: completionHandler)
             return
         }
 
@@ -148,20 +147,19 @@ extension RadarAPIClient {
     private func handleTrackFailure(
         status: RadarStatus,
         request: RadarTrackRequest,
-        builder: RadarTrackRequestBuilder,
         completionHandler: @escaping RadarTrackAPICompletionHandler
     ) {
-        guard let location = builder.location else {
+        guard let location = request.location else {
             // An IP-only check has no location to replay or to generate offline events from.
             Self.failTrack(status, completionHandler: completionHandler)
             return
         }
 
-        let source = builder.source
+        let source = request.source
         if request.options.replay == .all {
             // The buffer gets a copy of the params, marked as replayed.
             var bufferParams = request.params
-            if builder.verifiedContext != nil {
+            if request.verifiedContext != nil {
                 // Replays must not persist an envelope tied to this request.
                 bufferParams.removeValue(forKey: "fraudPayload")
             }
@@ -183,7 +181,7 @@ extension RadarAPIClient {
             }
 
             RadarReplayBuffer.sharedInstance.writeNewReplayToBuffer(bufferParams)
-        } else if request.options.replay == .stops && builder.stopped
+        } else if request.options.replay == .stops && request.stopped
             && !(source == .foregroundLocation || source == .manualLocation)
         {
             RadarState.shared.lastFailedStoppedLocation = location
