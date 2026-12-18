@@ -413,6 +413,7 @@
 		F6B7E3C02F7600CC006A5A24 /* RadarNotificationHelperRefreshTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6B7E3C12F7600CC006A5A24 /* RadarNotificationHelperRefreshTest.swift */; };
 		F6CBBE842EEA3FB3005ED233 /* RadarInAppMessage.h in Headers */ = {isa = PBXBuildFile; fileRef = F6CBBE832EEA3FAC005ED233 /* RadarInAppMessage.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		F6E0D8B52E79FA4500DB4C73 /* RadarSwiftBridge.h in Headers */ = {isa = PBXBuildFile; fileRef = F6E0D8B22E79FA4500DB4C73 /* RadarSwiftBridge.h */; };
+		9CB1941A2E79FA4500DB4C73 /* RadarSwiftBridge+Internal.h in Headers */ = {isa = PBXBuildFile; fileRef = 9CB1941B2E79FA4500DB4C73 /* RadarSwiftBridge+Internal.h */; };
 		F6E0D8B62E79FA4500DB4C73 /* RadarSwiftBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6E0D8B42E79FA4500DB4C73 /* RadarSwiftBridge.swift */; };
 		F6E0D8B72E79FA4500DB4C73 /* RadarSwiftBridge.m in Sources */ = {isa = PBXBuildFile; fileRef = F6E0D8B32E79FA4500DB4C73 /* RadarSwiftBridge.m */; };
 		F6E6DE05FE3B68438D8ED217 /* RadarTraceManager+Export.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A81A877BCF8422BCEFE3D5E /* RadarTraceManager+Export.swift */; };
@@ -883,6 +884,7 @@
 		F6B7E3C12F7600CC006A5A24 /* RadarNotificationHelperRefreshTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarNotificationHelperRefreshTest.swift; sourceTree = "<group>"; };
 		F6CBBE832EEA3FAC005ED233 /* RadarInAppMessage.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RadarInAppMessage.h; sourceTree = "<group>"; };
 		F6E0D8B22E79FA4500DB4C73 /* RadarSwiftBridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RadarSwiftBridge.h; sourceTree = "<group>"; };
+		9CB1941B2E79FA4500DB4C73 /* RadarSwiftBridge+Internal.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "RadarSwiftBridge+Internal.h"; sourceTree = "<group>"; };
 		F6E0D8B32E79FA4500DB4C73 /* RadarSwiftBridge.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = RadarSwiftBridge.m; sourceTree = "<group>"; };
 		F6E0D8B42E79FA4500DB4C73 /* RadarSwiftBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarSwiftBridge.swift; sourceTree = "<group>"; };
 		F6ED7C1D2EDF917700D3E6E6 /* RadarIndoors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarIndoors.swift; sourceTree = "<group>"; };
@@ -1196,6 +1198,7 @@
 				DD236D0E2309B3FE00EB88F9 /* RadarState.h */,
 				F64C83542F6B54EA00943B7A /* RadarState.swift */,
 				F6E0D8B22E79FA4500DB4C73 /* RadarSwiftBridge.h */,
+				9CB1941B2E79FA4500DB4C73 /* RadarSwiftBridge+Internal.h */,
 				F6E0D8B32E79FA4500DB4C73 /* RadarSwiftBridge.m */,
 				F6E0D8B42E79FA4500DB4C73 /* RadarSwiftBridge.swift */,
 				BA8D15C130100DE800022EB3 /* RadarSwizzleHelper.h */,
@@ -1596,6 +1599,7 @@
 				96A5A0FE27AD9F7F007B960B /* RadarTrip.h in Headers */,
 				F6843C3A3005539300213092 /* RadarRevealRiskManager.h in Headers */,
 				F6E0D8B52E79FA4500DB4C73 /* RadarSwiftBridge.h in Headers */,
+				9CB1941A2E79FA4500DB4C73 /* RadarSwiftBridge+Internal.h in Headers */,
 				F6A2DDE52EE8A23000ABA650 /* RadarIndoors.h in Headers */,
 				532FC304277A790600989279 /* Radar+Internal.h in Headers */,
 			);

@@ -101,7 +101,7 @@ protocol RadarModelFactoryProtocol {
 }
 
 /// What the Swift `RadarAPIClient` needs from Objective-C classes whose headers Swift can't see. Matches
-/// `RadarAPIClientObjCProtocol` in `RadarSwiftBridge.h`.
+/// `RadarAPIClientObjCProtocol` in `RadarSwiftBridge+Internal.h`.
 @objc
 protocol RadarAPIClientObjCProtocol {
     func geofences(fromObject object: Any?) -> [RadarGeofence]?

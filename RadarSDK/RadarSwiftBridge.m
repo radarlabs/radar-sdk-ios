@@ -8,7 +8,7 @@
 
 #import <Foundation/Foundation.h>
 
-#import "RadarSwiftBridge.h"
+#import "RadarSwiftBridge+Internal.h"
 #import "RadarAPIClient+Internal.h"
 #import "RadarBeacon+Internal.h"
 #import "RadarEvent+Internal.h"
