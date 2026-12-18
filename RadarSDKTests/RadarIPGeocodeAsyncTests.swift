@@ -19,7 +19,7 @@ final class RadarIPGeocodeAsyncTests: XCTestCase {
         Radar.initialize(publishableKey: "prj_test_pk_radar_sdk_ios")
 
         apiHelperMock = RadarAPIHelperMock()
-        RadarAPIClient.sharedInstance().apiHelper = apiHelperMock
+        RadarAPIClient.shared.apiHelper = apiHelperMock
     }
 
     private func jsonDictionary(fromResource resource: String) throws -> [AnyHashable: Any] {

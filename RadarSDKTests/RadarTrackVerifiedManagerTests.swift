@@ -29,7 +29,7 @@ extension RadarVerifiedHostOverrideTests {
     @MainActor
     func test_trackVerifiedManager_missingFraudSDKLogsPluginError() async throws {
         XCTAssertNil(NSClassFromString("RadarSDKFraud"))
-        let client = RadarAPIClient.sharedInstance()
+        let client = RadarAPIClient.shared
         let state = TrackVerifiedTestState.install()
         let logger = RadarLogger.shared
         let originalDelegate = logger.delegate
@@ -87,7 +87,7 @@ extension RadarVerifiedHostOverrideTests {
     }
 
     private func assertManagerRejectsPayload(result: [String: Any]?, anonymous: Bool = false) throws {
-        let client = RadarAPIClient.sharedInstance()
+        let client = RadarAPIClient.shared
         let state = TrackVerifiedTestState.install()
         let originalReplayCount = RadarReplayBuffer.sharedInstance.mutableReplayBuffer.count
         defer { state.restore() }
@@ -125,7 +125,7 @@ extension RadarVerifiedHostOverrideTests {
     }
 
     func test_trackVerifiedManager_collectionSuccessForwardsPayloadAndContext() throws {
-        let client = RadarAPIClient.sharedInstance()
+        let client = RadarAPIClient.shared
         let state = TrackVerifiedTestState.install()
         let originalProduct = RadarSettings.product
         let buffer = RadarReplayBuffer.sharedInstance
@@ -251,7 +251,7 @@ extension RadarVerifiedHostOverrideTests {
     }
 
     func test_trackVerifiedOptions_forwardsReasonAndTransactionId() throws {
-        let client = RadarAPIClient.sharedInstance()
+        let client = RadarAPIClient.shared
         let state = TrackVerifiedTestState.install()
         let buffer = RadarReplayBuffer.sharedInstance
         let originalReplays = buffer.mutableReplayBuffer

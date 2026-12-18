@@ -52,7 +52,8 @@ protocol RadarSwiftBridgeProtocol {
     func updateTracking()
     func radarUser() -> RadarUser?
     func didFail(status: RadarStatus)
-    // Calls the Objective-C `RadarAPIClient`, which `sendLocation` still uses to track and search beacons.
+    // Calls `RadarAPIClient` through Objective-C, which `sendLocation` still uses to track and search beacons, so
+    // tests can replace the bridge.
     // `traceSpan` is the tracking update's root span, which the request's client span is a child of.
     @objc(trackWithLocation:stopped:source:replayed:beacons:indoorLocation:traceSpan:completionHandler:)
     func track(  // swiftlint:disable:this function_parameter_count
@@ -99,10 +100,35 @@ protocol RadarModelFactoryProtocol {
     func createSegment(dict: [String: Any]) -> RadarSegment?
 }
 
+/// What the Swift `RadarAPIClient` needs from Objective-C classes whose headers Swift can't see. Matches
+/// `RadarAPIClientObjCProtocol` in `RadarSwiftBridge.h`.
+@objc
+protocol RadarAPIClientObjCProtocol {
+    func geofences(fromObject object: Any?) -> [RadarGeofence]?
+    func places(fromObject object: Any?) -> [RadarPlace]?
+    func beacons(fromObject object: Any?) -> [RadarBeacon]?
+    func deviceId() -> String?
+    func deviceOS() -> String
+    // `UIDevice` is main-actor isolated in Swift, and tracks are built off the main thread too.
+    func batteryLevel() -> Float
+    func flushLogs()
+    func restartPreviousTrackingOptions()
+    @objc(delegateDidReceiveEvents:user:)
+    func delegateDidReceiveEvents(_ events: [RadarEvent], user: RadarUser?)
+    @objc(delegateDidFailWithStatus:)
+    func delegateDidFail(status: RadarStatus)
+    @objc(delegateDidUpdateToken:)
+    func delegateDidUpdateToken(_ token: RadarVerifiedLocationToken?)
+    @objc(delegateDidUpdateLocation:user:)
+    func delegateDidUpdateLocation(_ location: CLLocation, user: RadarUser)
+}
+
 @objc(RadarSwift) @objcMembers
 class RadarSwift: NSObject {
     nonisolated(unsafe) static var bridge: RadarSwiftBridgeProtocol?
     // Set once from `+[RadarSwiftBridge load]`, before `main`, and only read after that, so
     // parsing works before `Radar.initialize` and doesn't race with it reinstalling `bridge`.
     nonisolated(unsafe) static var modelFactory: RadarModelFactoryProtocol?
+    // Set once from `+[RadarSwiftBridge load]`, like `modelFactory`.
+    nonisolated(unsafe) static var apiClientObjC: RadarAPIClientObjCProtocol?
 }

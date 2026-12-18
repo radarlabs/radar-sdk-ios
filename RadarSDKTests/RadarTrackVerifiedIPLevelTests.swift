@@ -80,12 +80,12 @@ final class RadarTrackVerifiedIPLevelTests: XCTestCase {
         helper = MainQueueAPIHelperMock()
         helper.mockStatus = .success
         helper.mockResponse = Self.response
-        RadarAPIClient.sharedInstance().apiHelper = helper
+        RadarAPIClient.shared.apiHelper = helper
 
         permissions = RadarPermissionsHelperMock()
         locationManager = CountingLocationManagerMock()
         locationManager.permissionsHelper = permissions
-        RadarAPIClient.sharedInstance().permissionsHelper = permissions
+        RadarAPIClient.shared.permissionsHelper = permissions
 
         fraudInstance = makeCollectedFraudInstance(result: ["payload": MockFraudEnvelope.payload])
         manager.inject(locationManager: locationManager, fraudSDK: try XCTUnwrap(RadarSDKFraud(instance: fraudInstance)))

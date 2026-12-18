@@ -14,7 +14,8 @@ extension URLSession: RadarURLSessionProtocol {}
 
 @objc(RadarAPIHelper)
 final class RadarAPIHelper: NSObject, Sendable {
-    let session: RadarURLSessionProtocol
+    private let sessionProvider: @Sendable () -> RadarURLSessionProtocol
+    var session: RadarURLSessionProtocol { sessionProvider() }
 
     // The shared client may exist before the app sets its timeout.
     private let timeoutInterval: @Sendable () -> TimeInterval
@@ -23,7 +24,8 @@ final class RadarAPIHelper: NSObject, Sendable {
         session: RadarURLSessionProtocol? = nil,
         timeoutInterval: @escaping @Sendable () -> TimeInterval = { RadarSettings.networkTimeoutInterval }
     ) {
-        self.session = session ?? Self.makeSession(.default, timeout: RadarInitializeOptions.maxNetworkTimeoutInterval)
+        let fixedSession = session ?? Self.makeSession(.default, timeout: RadarInitializeOptions.maxNetworkTimeoutInterval)
+        sessionProvider = { fixedSession }
         self.timeoutInterval = timeoutInterval
     }
 
@@ -32,27 +34,25 @@ final class RadarAPIHelper: NSObject, Sendable {
     }
 
     @objc(initWithStandardSession:)
-    private convenience init(standardSession: URLSession?) {
-        let timeout = RadarSettings.networkTimeoutInterval
-        self.init(session: standardSession ?? Self.makeSession(.ephemeral, timeout: timeout), timeout: timeout)
+    convenience init(standardSession: URLSession?) {
+        if let standardSession {
+            self.init(session: standardSession)
+        } else {
+            self.init(replay: false)
+        }
     }
 
     // Track replay uploads many locations in one request, so it gets its own helper with a longer timeout.
     @objc(extendedTimeoutHelper)
     static func extendedTimeout() -> RadarAPIHelper {
-        let timeout = RadarSettings.networkTimeoutInterval * 2.5
-        return RadarAPIHelper(session: makeSession(.default, timeout: timeout), timeout: timeout)
+        RadarAPIHelper(replay: true)
     }
 
-    private init(session: URLSession, timeout: TimeInterval) {
-        self.session = session
-        timeoutInterval = { timeout }
-    }
-
-    private static func makeSession(_ configuration: URLSessionConfiguration, timeout: TimeInterval) -> URLSession {
-        configuration.timeoutIntervalForRequest = timeout
-        configuration.timeoutIntervalForResource = timeout
-        return URLSession(configuration: configuration)
+    private init(replay: Bool) {
+        let cache = CallbackSessionCache()
+        let timeout: @Sendable () -> TimeInterval = { RadarSettings.networkTimeoutInterval * (replay ? 2.5 : 1) }
+        timeoutInterval = timeout
+        sessionProvider = { cache.session(timeout: timeout(), replay: replay) }
     }
 
     func retryingRequest(
@@ -329,5 +329,31 @@ extension RadarAPIHelper {
         case 500..<600: RadarError(status: .errorServer, message: "Server error")
         default: RadarError(status: .errorUnknown)
         }
+    }
+}
+
+private extension RadarAPIHelper {
+    // A session keeps its resource timeout for life. Requests can start on different threads,
+    // so they need one lock to share a session until the app changes the timeout.
+    final class CallbackSessionCache: @unchecked Sendable {
+        private let lock = NSLock()
+        private var current: (timeout: TimeInterval, session: URLSession)?
+
+        func session(timeout: TimeInterval, replay: Bool) -> URLSession {
+            lock.withLock {
+                if let current, current.timeout == timeout {
+                    return current.session
+                }
+                let session = RadarAPIHelper.makeSession(replay ? .default : .ephemeral, timeout: timeout)
+                current = (timeout, session)
+                return session
+            }
+        }
+    }
+
+    static func makeSession(_ configuration: URLSessionConfiguration, timeout: TimeInterval) -> URLSession {
+        configuration.timeoutIntervalForRequest = timeout
+        configuration.timeoutIntervalForResource = timeout
+        return URLSession(configuration: configuration)
     }
 }

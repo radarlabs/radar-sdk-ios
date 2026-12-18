@@ -68,8 +68,8 @@ struct RadarSDKTestFixture {
         Radar.initialize(publishableKey: RadarSDKTestResources.publishableKey)
         RadarSettings.logLevel = .debug
 
-        RadarAPIClient.sharedInstance().apiHelper = apiHelperMock
-        RadarAPIClient.sharedInstance().replayApiHelper = apiHelperMock
+        RadarAPIClient.shared.apiHelper = apiHelperMock
+        RadarAPIClient.shared.replayApiHelper = apiHelperMock
         let locationManager = RadarLocationManager.sharedInstance()
         locationManager.locationManager = locationManagerMock
         locationManager.lowPowerLocationManager = locationManagerMock

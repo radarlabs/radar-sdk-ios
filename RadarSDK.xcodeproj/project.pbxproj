@@ -22,7 +22,6 @@
 
 /* Begin PBXBuildFile section */
 		0107A9FF26220037008AB52F /* RadarSDK.h in Headers */ = {isa = PBXBuildFile; fileRef = DD236C782308797B00EB88F9 /* RadarSDK.h */; settings = {ATTRIBUTES = (Public, ); }; };
-		0107AA0726220040008AB52F /* RadarAPIClient.h in Headers */ = {isa = PBXBuildFile; fileRef = DD236C9823087F9200EB88F9 /* RadarAPIClient.h */; };
 		0107AA0C26220045008AB52F /* RadarAPIHelper.h in Headers */ = {isa = PBXBuildFile; fileRef = DD633EC1237C5B800026C91A /* RadarAPIHelper.h */; };
 		0107AA1626220050008AB52F /* RadarLogger.h in Headers */ = {isa = PBXBuildFile; fileRef = DD236D66230A0D6700EB88F9 /* RadarLogger.h */; };
 		0107AA1926220052008AB52F /* RadarLocationManager.h in Headers */ = {isa = PBXBuildFile; fileRef = DD236CF723088F8400EB88F9 /* RadarLocationManager.h */; };
@@ -35,7 +34,6 @@
 		0107AAB02622016B008AB52F /* RadarPlace.m in Sources */ = {isa = PBXBuildFile; fileRef = DD236CB22308812600EB88F9 /* RadarPlace.m */; };
 		0107AAE6262201A1008AB52F /* RadarSegment.m in Sources */ = {isa = PBXBuildFile; fileRef = DD14FD4B23CE783500E80AC8 /* RadarSegment.m */; };
 		0107AB05262201CB008AB52F /* Radar.m in Sources */ = {isa = PBXBuildFile; fileRef = DD236C9023087A3500EB88F9 /* Radar.m */; };
-		0107AB08262201CE008AB52F /* RadarAPIClient.m in Sources */ = {isa = PBXBuildFile; fileRef = DD236C9923087F9200EB88F9 /* RadarAPIClient.m */; };
 		0107AB17262201DE008AB52F /* RadarDelegateHolder.m in Sources */ = {isa = PBXBuildFile; fileRef = DD4C104925D87E3E009C2E36 /* RadarDelegateHolder.m */; };
 		0107AB1D262201E5008AB52F /* RadarLocationManager.m in Sources */ = {isa = PBXBuildFile; fileRef = DD236CF823088F8400EB88F9 /* RadarLocationManager.m */; };
 		0107AB2F262201FB008AB52F /* RadarUtils.m in Sources */ = {isa = PBXBuildFile; fileRef = DD236D0423099B8400EB88F9 /* RadarUtils.m */; };
@@ -68,6 +66,7 @@
 		5D8D4BE1BEEF98D50564D326 /* RadarVerifiedTrackContext+Internal.h in Headers */ = {isa = PBXBuildFile; fileRef = 3BD41FA8BEF4DE191A052ED1 /* RadarVerifiedTrackContext+Internal.h */; };
 		686BB7D36AEBDC2D4E000D09 /* RadarTrackRetryTestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9C566E4AB1C399B8BB132F8 /* RadarTrackRetryTestSupport.swift */; };
 		69AD1DD0FBFB838FAC3105F8 /* RadarTraceManager+Internal.h in Headers */ = {isa = PBXBuildFile; fileRef = 38676C7ACC5D3B6DB9DCD642 /* RadarTraceManager+Internal.h */; };
+		CED07FD69758FC9A21AD6C87 /* RadarAPIClientRequestTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 221A02F875C990F3206C84F0 /* RadarAPIClientRequestTests.swift */; };
 		70C3D746F1AB1CFC877C78B7 /* RadarAPIClientValidateAddressTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 780B8AE6B6126AB61F59CA95 /* RadarAPIClientValidateAddressTests.swift */; };
 		78D8CE3C23AD78A1009E91F5 /* geocode.json in Resources */ = {isa = PBXBuildFile; fileRef = 78D8CE3B23AD78A1009E91F5 /* geocode.json */; };
 		78D8CE3E23AD7FEE009E91F5 /* geocode_ip.json in Resources */ = {isa = PBXBuildFile; fileRef = 78D8CE3D23AD7FEE009E91F5 /* geocode_ip.json */; };
@@ -370,6 +369,16 @@
 		F64FF0DF2E4D2C2A00DF3926 /* RadarSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = F64FF0DE2E4D2C2A00DF3926 /* RadarSettings.swift */; };
 		F64FF0E32E4D2E1100DF3926 /* RadarInAppMessageTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = F64FF0E22E4D2E1100DF3926 /* RadarInAppMessageTest.swift */; };
 		F6513DDC2E54F63100523472 /* RadarAPIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6513DDB2E54F63100523472 /* RadarAPIClient.swift */; };
+		294C0E17BEA3153D31CAD543 /* RadarAPIClient+Config.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28421F500E74D42FDBF1802F /* RadarAPIClient+Config.swift */; };
+		AFA821D157D8D6CDA2274288 /* RadarAPIClient+Track.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11BE94A958449F142ACEB320 /* RadarAPIClient+Track.swift */; };
+		11AA4E72E000186CE26B760B /* RadarAPIClient+Addresses.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1AE3D34B8B60A928068C814F /* RadarAPIClient+Addresses.swift */; };
+		BAA5F1EB581FE52879AB2F79 /* RadarAPIClient+TrackResponse.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A4DE918D1F465CE58AE4BCA /* RadarAPIClient+TrackResponse.swift */; };
+		AF7C99D6CC576B4362BAC43E /* RadarTrackRequestBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = E779557F9FCB72B494DAA85A /* RadarTrackRequestBuilder.swift */; };
+		2B09F73C3DBB149DA050D6BF /* RadarAPIClient+Trips.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACA8A7B8DF4C5D93B49B3184 /* RadarAPIClient+Trips.swift */; };
+		07D07AB6C459376BD77F9A97 /* RadarAPIClient+Search.swift in Sources */ = {isa = PBXBuildFile; fileRef = DFCA8BD6F3A3878E4DFEE2FC /* RadarAPIClient+Search.swift */; };
+		01FC5E0775D364DA83314C6A /* RadarAPIClient+Geocoding.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5ED6D8BA0119A30232629AD /* RadarAPIClient+Geocoding.swift */; };
+		6AB2F77E366F111913EA31E2 /* RadarAPIClient+Routing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A0E0BFA5E95F3914E40F64D /* RadarAPIClient+Routing.swift */; };
+		707770FF37D7310BE8559C31 /* RadarAPIClient+Events.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFEC7DD81869DFD108179E93 /* RadarAPIClient+Events.swift */; };
 		F6513E832E60C49200523472 /* RadarUserDefaults.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6513E822E60C49200523472 /* RadarUserDefaults.swift */; };
 		F65A50762F5B771800DAB9C7 /* RadarNotificationHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = F65A50752F5B771200DAB9C7 /* RadarNotificationHelper.swift */; };
 		F65A50782F5F371000DAB9C7 /* RadarGeofence.swift in Sources */ = {isa = PBXBuildFile; fileRef = F65A50772F5F371000DAB9C7 /* RadarGeofence.swift */; };
@@ -493,6 +502,7 @@
 		66D21B48B14C4B8AF74E0378 /* RadarTraceStorageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarTraceStorageTests.swift; sourceTree = "<group>"; };
 		6BEA1981B9F1BE2A536837C4 /* CLLocation+RadarTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CLLocation+RadarTests.swift"; sourceTree = "<group>"; };
 		6F1B76BF89DFAF6BB1A2734D /* RadarTraceSpan+Internal.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "RadarTraceSpan+Internal.h"; sourceTree = "<group>"; };
+		221A02F875C990F3206C84F0 /* RadarAPIClientRequestTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarAPIClientRequestTests.swift; sourceTree = "<group>"; };
 		780B8AE6B6126AB61F59CA95 /* RadarAPIClientValidateAddressTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarAPIClientValidateAddressTests.swift; sourceTree = "<group>"; };
 		78D8CE3B23AD78A1009E91F5 /* geocode.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = geocode.json; sourceTree = "<group>"; };
 		78D8CE3D23AD7FEE009E91F5 /* geocode_ip.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = geocode_ip.json; sourceTree = "<group>"; };
@@ -774,8 +784,6 @@
 		DD236C7E2308797B00EB88F9 /* RadarSDKTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RadarSDKTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		DD236C852308797B00EB88F9 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		DD236C9023087A3500EB88F9 /* Radar.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = Radar.m; sourceTree = "<group>"; };
-		DD236C9823087F9200EB88F9 /* RadarAPIClient.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RadarAPIClient.h; sourceTree = "<group>"; };
-		DD236C9923087F9200EB88F9 /* RadarAPIClient.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = RadarAPIClient.m; sourceTree = "<group>"; };
 		DD236CA92308812600EB88F9 /* RadarGeofence.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = RadarGeofence.m; sourceTree = "<group>"; };
 		DD236CB22308812600EB88F9 /* RadarPlace.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = RadarPlace.m; sourceTree = "<group>"; };
 		DD236CF723088F8400EB88F9 /* RadarLocationManager.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RadarLocationManager.h; sourceTree = "<group>"; };
@@ -830,6 +838,16 @@
 		F64FF0E12E4D2E1100DF3926 /* RadarSDKTests-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "RadarSDKTests-Bridging-Header.h"; sourceTree = "<group>"; };
 		F64FF0E22E4D2E1100DF3926 /* RadarInAppMessageTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarInAppMessageTest.swift; sourceTree = "<group>"; };
 		F6513DDB2E54F63100523472 /* RadarAPIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarAPIClient.swift; sourceTree = "<group>"; };
+		28421F500E74D42FDBF1802F /* RadarAPIClient+Config.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RadarAPIClient+Config.swift"; sourceTree = "<group>"; };
+		11BE94A958449F142ACEB320 /* RadarAPIClient+Track.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RadarAPIClient+Track.swift"; sourceTree = "<group>"; };
+		1AE3D34B8B60A928068C814F /* RadarAPIClient+Addresses.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RadarAPIClient+Addresses.swift"; sourceTree = "<group>"; };
+		7A4DE918D1F465CE58AE4BCA /* RadarAPIClient+TrackResponse.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RadarAPIClient+TrackResponse.swift"; sourceTree = "<group>"; };
+		E779557F9FCB72B494DAA85A /* RadarTrackRequestBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarTrackRequestBuilder.swift; sourceTree = "<group>"; };
+		ACA8A7B8DF4C5D93B49B3184 /* RadarAPIClient+Trips.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RadarAPIClient+Trips.swift"; sourceTree = "<group>"; };
+		DFCA8BD6F3A3878E4DFEE2FC /* RadarAPIClient+Search.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RadarAPIClient+Search.swift"; sourceTree = "<group>"; };
+		F5ED6D8BA0119A30232629AD /* RadarAPIClient+Geocoding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RadarAPIClient+Geocoding.swift"; sourceTree = "<group>"; };
+		2A0E0BFA5E95F3914E40F64D /* RadarAPIClient+Routing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RadarAPIClient+Routing.swift"; sourceTree = "<group>"; };
+		AFEC7DD81869DFD108179E93 /* RadarAPIClient+Events.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RadarAPIClient+Events.swift"; sourceTree = "<group>"; };
 		F6513E822E60C49200523472 /* RadarUserDefaults.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarUserDefaults.swift; sourceTree = "<group>"; };
 		F65A50752F5B771200DAB9C7 /* RadarNotificationHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarNotificationHelper.swift; sourceTree = "<group>"; };
 		F65A50772F5F371000DAB9C7 /* RadarGeofence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarGeofence.swift; sourceTree = "<group>"; };
@@ -1085,9 +1103,17 @@
 				532FC303277A783900989279 /* Radar+Internal.h */,
 				82DF18772C5830C300301B17 /* RadarActivityManager.h */,
 				82DF18782C5830C300301B17 /* RadarActivityManager.m */,
-				DD236C9823087F9200EB88F9 /* RadarAPIClient.h */,
-				DD236C9923087F9200EB88F9 /* RadarAPIClient.m */,
 				F6513DDB2E54F63100523472 /* RadarAPIClient.swift */,
+				28421F500E74D42FDBF1802F /* RadarAPIClient+Config.swift */,
+				11BE94A958449F142ACEB320 /* RadarAPIClient+Track.swift */,
+				1AE3D34B8B60A928068C814F /* RadarAPIClient+Addresses.swift */,
+				7A4DE918D1F465CE58AE4BCA /* RadarAPIClient+TrackResponse.swift */,
+				E779557F9FCB72B494DAA85A /* RadarTrackRequestBuilder.swift */,
+				ACA8A7B8DF4C5D93B49B3184 /* RadarAPIClient+Trips.swift */,
+				DFCA8BD6F3A3878E4DFEE2FC /* RadarAPIClient+Search.swift */,
+				F5ED6D8BA0119A30232629AD /* RadarAPIClient+Geocoding.swift */,
+				2A0E0BFA5E95F3914E40F64D /* RadarAPIClient+Routing.swift */,
+				AFEC7DD81869DFD108179E93 /* RadarAPIClient+Events.swift */,
 				BAA5D64930A60B27009F108F /* RadarTrackResponseHandler.swift */,
 				BAA5D64C30A60C3B009F108F /* RadarTrackResponseHandler+Internal.h */,
 				DD633EC1237C5B800026C91A /* RadarAPIHelper.h */,
@@ -1218,6 +1244,7 @@
 				F3051005300A5A000035CBDB /* RadarContinuousBeaconManagerRangingTests.swift */,
 				F3050C0130059A000035CBDB /* RadarSwiftBridgeConformanceTests.swift */,
 				F3050D0130059A000035CBDB /* RadarAPIClientSearchBeaconsTests.swift */,
+				221A02F875C990F3206C84F0 /* RadarAPIClientRequestTests.swift */,
 				780B8AE6B6126AB61F59CA95 /* RadarAPIClientValidateAddressTests.swift */,
 				BABC4BA03005996B0035CBDB /* RadarOneShotBeaconManagerTests.swift */,
 				BA8D153A300E9BD100022EB3 /* RadarEventNotificationsTest.swift */,
@@ -1486,7 +1513,6 @@
 				96A5A0FD27AD9F7F007B960B /* RadarUser.h in Headers */,
 				96A5A0C227AD9F41007B960B /* RadarSegment+Internal.h in Headers */,
 				96A5A0C527AD9F41007B960B /* RadarFraud+Internal.h in Headers */,
-				0107AA0726220040008AB52F /* RadarAPIClient.h in Headers */,
 				96A5A0D627AD9F41007B960B /* RadarRouteMatrix+Internal.h in Headers */,
 				96A5A0FA27AD9F7F007B960B /* RadarRouteMatrix.h in Headers */,
 				96A5A10327AD9F7F007B960B /* RadarGeofence.h in Headers */,
@@ -1779,6 +1805,16 @@
 				F60D65E92F15805000CE1D73 /* RadarDelegateHolder.swift in Sources */,
 				BA8D1531300ACB3900022EB3 /* RadarNotificationSwizzling.swift in Sources */,
 				F6513DDC2E54F63100523472 /* RadarAPIClient.swift in Sources */,
+				294C0E17BEA3153D31CAD543 /* RadarAPIClient+Config.swift in Sources */,
+				AFA821D157D8D6CDA2274288 /* RadarAPIClient+Track.swift in Sources */,
+				11AA4E72E000186CE26B760B /* RadarAPIClient+Addresses.swift in Sources */,
+				BAA5F1EB581FE52879AB2F79 /* RadarAPIClient+TrackResponse.swift in Sources */,
+				AF7C99D6CC576B4362BAC43E /* RadarTrackRequestBuilder.swift in Sources */,
+				2B09F73C3DBB149DA050D6BF /* RadarAPIClient+Trips.swift in Sources */,
+				07D07AB6C459376BD77F9A97 /* RadarAPIClient+Search.swift in Sources */,
+				01FC5E0775D364DA83314C6A /* RadarAPIClient+Geocoding.swift in Sources */,
+				6AB2F77E366F111913EA31E2 /* RadarAPIClient+Routing.swift in Sources */,
+				707770FF37D7310BE8559C31 /* RadarAPIClient+Events.swift in Sources */,
 				9683FD6427B36C26009EBB6B /* RadarMeta.swift in Sources */,
 				0107E040FEB0DEE9CEF45D92 /* RadarCompletedSpan.swift in Sources */,
 				376653DA7F47FE2E774652BF /* RadarTraceManager.swift in Sources */,
@@ -1815,7 +1851,6 @@
 				CA5E9A0130B1000000000012 /* RadarRouteMatrix.swift in Sources */,
 				CA5E9A0130B1000000000016 /* RadarRoutes.swift in Sources */,
 				CA5E9A0130B1000000000020 /* RadarVerifiedLocationToken.swift in Sources */,
-				0107AB08262201CE008AB52F /* RadarAPIClient.m in Sources */,
 				BA78A60A2F2BC91E0058ECD4 /* RadarSyncManager.swift in Sources */,
 				FE10A60A2F2BC91E0058ECD4 /* RadarRevealRiskManager.swift in Sources */,
 				0107AB05262201CB008AB52F /* Radar.m in Sources */,
@@ -2005,6 +2040,7 @@
 				F3051006300A5A000035CBDB /* RadarContinuousBeaconManagerRangingTests.swift in Sources */,
 				F3050C0230059A000035CBDB /* RadarSwiftBridgeConformanceTests.swift in Sources */,
 				F3050D0230059A000035CBDB /* RadarAPIClientSearchBeaconsTests.swift in Sources */,
+				CED07FD69758FC9A21AD6C87 /* RadarAPIClientRequestTests.swift in Sources */,
 				70C3D746F1AB1CFC877C78B7 /* RadarAPIClientValidateAddressTests.swift in Sources */,
 				33B70821AC0F35B1CC138A61 /* RadarTraceManagerTests.swift in Sources */,
 				8D98EF347E9675253AC09852 /* RadarTraceSamplingAPIClientTests.swift in Sources */,

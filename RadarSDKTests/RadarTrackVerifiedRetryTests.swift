@@ -97,7 +97,7 @@ extension RadarVerifiedHostOverrideTests {
         failingSeal: Int? = nil
     ) throws {
         try withIsolatedReplayState {
-            let client = RadarAPIClient.sharedInstance()
+            let client = RadarAPIClient.shared
             let state = TrackVerifiedTestState.install()
             TrackRetryProtocol.state.reset(failures: failures)
             let configuration = URLSessionConfiguration.ephemeral

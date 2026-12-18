@@ -7,9 +7,9 @@
 
 import Foundation
 
-/// Bridges the Objective-C `Radar` interface to the pure-Swift `RadarAPIClient`.
+/// Bridges the Objective-C `Radar` interface to `RadarAPIClient`.
 ///
-/// `RadarAPIClient` is a pure-Swift, `async` type that Objective-C cannot call directly.
+/// `RadarAPIClient.revealRisk` is `async`, which Objective-C cannot call directly.
 /// This manager wraps the async reveal risk request in a completion-handler API that can be
 /// invoked from Objective-C, hopping back to the main thread to deliver the result.
 @objc(RadarRevealRiskManager)

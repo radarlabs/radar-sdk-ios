@@ -8,7 +8,6 @@
 #import "Radar.h"
 #import "Radar+Internal.h"
 #include "RadarSdkConfiguration.h"
-#import "RadarAPIClient.h"
 #import "RadarAPIClient+Internal.h"
 #import "RadarOneShotBeaconManager+Internal.h"
 #import "RadarNearbyBeaconSearch+Internal.h"

@@ -17,6 +17,6 @@ final class RadarTestObserver: NSObject {
         super.init()
         // The shared client paces tracks one second apart. Tests send many tracks in a row and can't wait for that.
         // The queue is a private property of the Objective-C client, so set it by key.
-        RadarAPIClient.sharedInstance().setValue(RadarTrackQueue(cooldownNanos: 0), forKey: "trackQueue")
+        RadarAPIClient.shared.trackQueue = RadarTrackQueue(cooldownNanos: 0)
     }
 }
