@@ -136,7 +136,7 @@ extension RadarAPIClient {
         nonisolated(unsafe) let builder = builder
 
         if builtRequest.anonymous {
-            RadarAPIClient.shared.getConfigForUsage("track", verified: builder.verifiedContext != nil) { _, _ in }
+            getConfigForUsage("track", verified: builder.verifiedContext != nil) { _, _ in }
         }
 
         RadarNotificationUtils.getNotificationDiff { notificationsDelivered, notificationsRemaining in
@@ -144,7 +144,7 @@ extension RadarAPIClient {
             request.params["notificationDiff"] = notificationsDelivered
             request.notificationsRemaining = notificationsRemaining
 
-            RadarAPIClient.shared.makeTrackRequest(
+            self.makeTrackRequest(
                 request,
                 builder: builder,
                 publishableKey: publishableKey,

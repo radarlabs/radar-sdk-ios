@@ -87,6 +87,27 @@ extension RadarSerializedTests {
             #expect(request.sessionId == nil)
         }
 
+        @Test("a track uses the helper on the client that started it")
+        func trackUsesInjectedHelper() async {
+            let client = RadarAPIClient()
+            let helper = MainQueueAPIHelperMock()
+            helper.mockStatus = .errorNetwork
+            client.apiHelper = helper
+            client.permissionsHelper = fixture.permissionsHelperMock
+
+            let status = await awaitCompletion { resume in
+                client.trackIP(
+                    withStopped: false, foreground: true, verifiedContext: RadarVerifiedContext(), traceSpan: nil
+                ) { status, _, _, _, _, _, _ in
+                    resume(status)
+                }
+            }
+
+            #expect(status == .errorNetwork)
+            #expect(helper.lastUrl?.hasSuffix("/v1/track") == true)
+            #expect(fixture.apiHelperMock.lastUrl == nil)
+        }
+
         // MARK: - Query strings
 
         @Test("searchPlaces caps the limit and quotes chain metadata")
