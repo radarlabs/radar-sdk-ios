@@ -88,27 +88,4 @@ extension RadarAPIClient {
         }
         return useSecondaryVerifiedHost ? RadarSettings.defaultVerifiedHostSecondary : RadarSettings.verifiedHost
     }
-
-    func getConfig(usage: String?, host: RadarAPIHelper.RadarHost) async throws -> RadarConfig? {
-        let params: [URLQueryItem] = [
-            "installId": RadarSettings.installId,
-            "sessionId": RadarSettings.sessionId,
-            "id": RadarSettings.id,
-            "locationAuthorization": RadarUtils.locationAuthorization,
-            "locationAccuracyAuthorization": RadarUtils.locationAccuracyAuthorization,
-            "notificationAuthorization": String(RadarState.shared.notificationPermissionGranted),
-            "usage": usage,
-            "verified": String(host == .verifiedHost || host == .verifiedSecondaryHost),
-            "clientSdkConfiguration": RadarUtils.dictionaryToJson(RadarSettings.clientSdkConfiguration),
-        ].compactMap { key, value in
-            value != nil ? URLQueryItem(name: key, value: value) : nil
-        }
-
-        let (data, response) = try await asyncAPIHelper.radarRequest(host: host, method: "GET", url: "config")
-
-        try assertResponseCode(response.statusCode, data: data)
-
-        let json = try JSONSerialization.jsonObject(with: data, options: []) as? [String: Any]
-        return RadarConfig.from(dictionary: json)
-    }
 }
