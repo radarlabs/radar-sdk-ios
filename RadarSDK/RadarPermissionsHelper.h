@@ -25,6 +25,8 @@ NS_SWIFT_SENDABLE
 
 // Implemented in Swift as RadarPermissionsHelperSwift, which isn't in RadarSDK-Swift.h because it's internal.
 @interface RadarPermissionsHelper : NSObject <RadarPermissionsHelping>
++ (nullable NSNumber *)bluetoothAuthorization;
++ (nullable NSString *)bluetoothAuthorizationQueryValue;
 @end
 
 NS_ASSUME_NONNULL_END

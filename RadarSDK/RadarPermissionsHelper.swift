@@ -6,6 +6,7 @@
 //  Copyright © 2026 Radar Labs, Inc. All rights reserved.
 //
 
+import CoreBluetooth
 import CoreLocation
 import Foundation
 
@@ -23,6 +24,24 @@ protocol RadarPermissionsHelping: Sendable {
 // `super.init()` dispatches on the dynamic type, so a subclass's init would recurse forever.
 @objc(RadarPermissionsHelper) @objcMembers
 final class RadarPermissionsHelperSwift: NSObject, RadarPermissionsHelping, Sendable {
+    // Reading the class property avoids starting a Bluetooth manager that could prompt the user.
+    static var bluetoothAuthorization: NSNumber? {
+        bluetoothAuthorization(for: CBManager.authorization)
+    }
+
+    static var bluetoothAuthorizationQueryValue: String? {
+        bluetoothAuthorization.map { String($0.boolValue) }
+    }
+
+    @nonobjc static func bluetoothAuthorization(for status: CBManagerAuthorization) -> NSNumber? {
+        switch status {
+        case .allowedAlways: return true
+        case .denied, .restricted: return false
+        case .notDetermined: return nil
+        @unknown default: return nil
+        }
+    }
+
     // Reads the status `locationManager:didChangeAuthorizationStatus:` caches, instead of
     // `CLLocationManager.authorizationStatus()`, a synchronous call into Core Location that can block
     // the main thread. Core Location reports the status when the manager is created on every launch and

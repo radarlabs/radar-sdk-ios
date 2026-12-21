@@ -5,6 +5,7 @@
 //  Copyright © 2026 Radar Labs, Inc. All rights reserved.
 //
 
+import CoreBluetooth
 import CoreLocation
 import Foundation
 import Testing
@@ -22,6 +23,41 @@ extension RadarSerializedTests {
             state.locationAuthorizationStatus = status
 
             body()
+        }
+
+        @Test func bluetoothAuthorizationValues() {
+            #expect(RadarPermissionsHelperSwift.bluetoothAuthorization(for: .allowedAlways) == true)
+            #expect(RadarPermissionsHelperSwift.bluetoothAuthorization(for: .denied) == false)
+            #expect(RadarPermissionsHelperSwift.bluetoothAuthorization(for: .restricted) == false)
+            #expect(RadarPermissionsHelperSwift.bluetoothAuthorization(for: .notDetermined) == nil)
+        }
+
+        @Test func bluetoothRequestValuesMatchAcrossClients() {
+            let value = RadarPermissionsHelperSwift.bluetoothAuthorization(for: CBManager.authorization)
+            #expect(RadarPermissionsHelper.bluetoothAuthorization() == value)
+            #expect(RadarPermissionsHelper.bluetoothAuthorizationQueryValue() == value.map { String($0.boolValue) })
+        }
+
+        @Test func configSendsKnownPermissionsAndOmitsUnknownValues() async throws {
+            let originalKey = RadarSettings.publishableKey
+            defer { RadarSettings.publishableKey = originalKey }
+            RadarSettings.publishableKey = "prj_test_pk_radar_sdk_ios"
+            let session = MockURLSession()
+            session.on(
+                { request in
+                    guard let url = request.url, url.path == "/v1/config",
+                        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
+                    else { return false }
+                    let values = items.filter { $0.name == "bluetoothAuthorization" }
+                    let expected = RadarPermissionsHelperSwift.bluetoothAuthorizationQueryValue.map {
+                        [URLQueryItem(name: "bluetoothAuthorization", value: $0)]
+                    } ?? []
+                    return values == expected && items.contains(URLQueryItem(name: "usage", value: "initialize"))
+                },
+                ["meta": ["code": 200]], statusCode: 200
+            )
+            let client = RadarAPIClient(apiHelper: RadarAPIHelper(session: session))
+            _ = try await client.getConfig(usage: "initialize", host: .defaultHost)
         }
 
         @Test("The Swift class is the Objective-C RadarPermissionsHelper class")

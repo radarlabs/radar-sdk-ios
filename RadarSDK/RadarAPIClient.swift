@@ -193,6 +193,7 @@ public final class RadarAPIClient: Sendable {
             "id": RadarSettings.id,
             "locationAuthorization": RadarUtils.locationAuthorization,
             "locationAccuracyAuthorization": RadarUtils.locationAccuracyAuthorization,
+            "bluetoothAuthorization": RadarPermissionsHelperSwift.bluetoothAuthorizationQueryValue,
             "notificationAuthorization": String(RadarState.shared.notificationPermissionGranted),
             "usage": usage,
             "verified": String(host == .verifiedHost || host == .verifiedSecondaryHost),
@@ -201,7 +202,7 @@ public final class RadarAPIClient: Sendable {
             value != nil ? URLQueryItem(name: key, value: value) : nil
         }
 
-        let (data, response) = try await apiHelper.radarRequest(host: host, method: "GET", url: "config")
+        let (data, response) = try await apiHelper.radarRequest(host: host, method: "GET", url: "config", query: params)
 
         try assertResponseCode(response.statusCode, data: data)
 
