@@ -5,7 +5,7 @@ import XCTest
 
 extension RadarVerifiedHostOverrideTests {
     func test_track_missingAuthorizationFailsBeforeSending() throws {
-        let client = RadarAPIClient.sharedInstance()
+        let client = RadarAPIClient.shared
         let state = TrackVerifiedTestState.install()
         defer { state.restore() }
         RadarSettings.publishableKey = nil
@@ -30,7 +30,7 @@ extension RadarVerifiedHostOverrideTests {
     }
 
     func test_track_nonVerified_usesStandardHostWithoutFraudPayload() {
-        let client = RadarAPIClient.sharedInstance()
+        let client = RadarAPIClient.shared
         let state = TrackVerifiedTestState.install()
         defer { state.restore() }
 
@@ -60,7 +60,7 @@ extension RadarVerifiedHostOverrideTests {
     }
 
     func test_track_verified_preparesRequestOnBothHosts() throws {
-        let client = RadarAPIClient.sharedInstance()
+        let client = RadarAPIClient.shared
         let state = TrackVerifiedTestState.install()
         defer { state.restore() }
 
@@ -112,7 +112,7 @@ extension RadarVerifiedHostOverrideTests {
     }
 
     func test_track_preparationFailures_neverReachHelper() throws {
-        let client = RadarAPIClient.sharedInstance()
+        let client = RadarAPIClient.shared
         let state = TrackVerifiedTestState.install()
         defer { state.restore() }
         let scenarios: [(NSObject?, RadarStatus)] = [

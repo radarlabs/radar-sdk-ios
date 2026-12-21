@@ -20,6 +20,8 @@
 @class RadarEvent;
 @class RadarTripOptions;
 @class RadarTraceSpan;
+@class RadarUser;
+@class RadarVerifiedLocationToken;
 
 @protocol RadarSwiftBridgeProtocol
 - (void)flushReplays;

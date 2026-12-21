@@ -47,6 +47,36 @@ extension RadarSerializedTests {
             #expect(response.uuids == ["2F234454-CF6D-4A0F-ADF2-F4911BA9FFA6"])
         }
 
+        @Test("both beacon searches keep nonempty strings in a mixed UUID list")
+        func mixedUUIDs() async throws {
+            let previous = RadarSettings.beaconUUIDs
+            defer { RadarSettings.beaconUUIDs = previous }
+            let uuid = "2F234454-CF6D-4A0F-ADF2-F4911BA9FFA6"
+            let values: [Any] = [uuid, 42, ""]
+            let body: [String: Any] = ["meta": ["code": 200, "settings": ["beacons": ["uuids": values]]], "beacons": []]
+            let session = MockURLSession()
+            session.on(Self.isSearchBeacons, body, statusCode: 200)
+            Radar.initialize(publishableKey: "prj_test_pk_radar_sdk_ios")
+            let client = RadarAPIClient(apiHelper: RadarAPIHelper(session: session))
+            let helper = RadarAPIHelperMock()
+            helper.mockResponse = body
+            client.apiHelper = helper
+
+            let response = try await client.searchBeacons(near: Self.location, radius: 1000, limit: 500)
+            #expect(response.uuids == [uuid])
+            #expect(RadarSettings.beaconUUIDs == [uuid])
+
+            RadarSettings.beaconUUIDs = nil
+            let result = await awaitCompletion { resume in
+                client.searchBeacons(near: Self.location, radius: 1000, limit: 500) { _, _, _, uuids in
+                    resume(uuids)
+                }
+            }
+            #expect(result == [uuid])
+            #expect(RadarSettings.beaconUUIDs == [uuid])
+            #expect(helper.lastUrl?.hasSuffix("near=43.030000,-87.930000&radius=1000&limit=100&type=ibeacon") == true)
+        }
+
         @Test("searchBeacons only requests iBeacons")
         func searchBeacons_requestsOnlyIBeacons() async throws {
             let session = MockURLSession()

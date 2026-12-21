@@ -14,7 +14,7 @@ import Foundation
 // Swift port of `sendLocation:stopped:source:replayed:beacons:forceTrack:` in
 // RadarLocationManager.m. It ranges nearby beacons when the tracking options ask for them, sends
 // the location to the track API, and applies the response. The track and beacon search requests
-// still go through the Objective-C `RadarAPIClient` behind `RadarSwiftBridge`.
+// still go through `RadarAPIClient`'s callback API behind `RadarSwiftBridge`.
 extension RadarLocationManagerSwift {
 
     /// Ranges beacons once. Tests replace it so they don't range with Core Location.

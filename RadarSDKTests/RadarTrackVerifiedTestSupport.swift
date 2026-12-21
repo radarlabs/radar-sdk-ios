@@ -19,10 +19,10 @@ final class MainQueueAPIHelperMock: RadarAPIHelperMock {
         headers: [AnyHashable: Any]?,
         params: [AnyHashable: Any]?,
         logPayload: Bool,
-        prepareRequest: RadarAPIRequestPreparation?,
-        preparationFailureHandler: ((Error) -> Void)?,
-        trace: (any RadarAPIRequestTrace)?,
-        completionHandler: RadarAPICompletionHandler?
+        prepareRequest: RadarAPIHelper.Preparation?,
+        preparationFailureHandler: ((NSError) -> Void)?,
+        trace: RequestTrace?,
+        completionHandler: RadarAPIHelper.Completion?
     ) {
         onRequest?(url)
         guard prepareRequest != nil else {
@@ -53,13 +53,13 @@ final class MainQueueAPIHelperMock: RadarAPIHelperMock {
                 withMethod: method, url: url, headers: headers, params: preparedParams,
                 logPayload: logPayload
             ) { status, response, error in
-                trace?.end(with: status)
+                trace?.end(status: status)
                 completionHandler?(status, response, error)
             }
         } catch {
-            trace?.end(with: .errorBadRequest)
+            trace?.end(status: .errorBadRequest)
             let callback = TrackTestCallback {
-                preparationFailureHandler?(error)
+                preparationFailureHandler?(error as NSError)
             }
             DispatchQueue.main.async { callback.invoke() }
         }
@@ -71,7 +71,7 @@ final class MainQueueAPIHelperMock: RadarAPIHelperMock {
         headers: [AnyHashable: Any]?,
         params: [AnyHashable: Any]?,
         logPayload: Bool,
-        completionHandler: RadarAPICompletionHandler?
+        completionHandler: RadarAPIHelper.Completion?
     ) {
         // Match the real helper's main-thread callback contract after async encryption.
         super.request(
@@ -113,7 +113,7 @@ struct TrackVerifiedTestState {
 
     /// Saves the state. Call `restore()` to put it back.
     static func install() -> TrackVerifiedTestState {
-        let client = RadarAPIClient.sharedInstance()
+        let client = RadarAPIClient.shared
         let apiHelper = client.apiHelper
         let permissionsHelper = client.permissionsHelper
         let publishableKey = RadarSettings.publishableKey

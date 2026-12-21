@@ -255,7 +255,7 @@ final class RadarTrackResponseTests: XCTestCase {
         expectedStatus: RadarStatus,
         expectedFormat: RadarResponseFormat?
     ) throws {
-        let client = RadarAPIClient.sharedInstance()
+        let client = RadarAPIClient.shared
         let originalHelper = client.apiHelper
         let holder = RadarDelegateHolder.sharedInstance()
         let originalDelegate = holder.delegate
