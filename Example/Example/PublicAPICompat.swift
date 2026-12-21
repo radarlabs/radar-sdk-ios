@@ -9,10 +9,6 @@
 
 import RadarSDK
 
-private func checkTrackingOptionsDictionary(_ options: RadarTrackingOptions, key: AnyHashable) {
-    _ = options.dictionaryValue()[key]
-}
-
 private func checkPublicInitializers() {
     // The old RadarAddress.h declared no init, so `RadarAddress()` and `[RadarAddress new]` were public.
     _ = RadarAddress()
