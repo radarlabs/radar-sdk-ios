@@ -31,7 +31,7 @@ final class RadarRemoteTrackingOptions: NSObject, @unchecked Sendable {
     func dictionaryValue() -> [String: Sendable] {
         var dict: [String: Sendable] = [
             "type": type,
-            "trackingOptions": trackingOptions.dictionaryValue(),
+            "trackingOptions": trackingOptions.sendableDictionaryValue(),
         ]
         if let geofenceTags = geofenceTags {
             dict["geofenceTags"] = geofenceTags
