@@ -215,6 +215,10 @@ public final class RadarBeacon: NSObject, @unchecked Sendable {
     }
 
     public override var hash: Int {
-        ((rawUUID as NSString?)?.hash ?? 0) ^ ((rawMajor as NSString?)?.hash ?? 0) ^ ((rawMinor as NSString?)?.hash ?? 0)
+        var hasher = Hasher()
+        hasher.combine(rawUUID)
+        hasher.combine(rawMajor)
+        hasher.combine(rawMinor)
+        return hasher.finalize()
     }
 }
