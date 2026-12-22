@@ -5,6 +5,7 @@
 //  Copyright © 2026 Radar Labs, Inc. All rights reserved.
 //
 
+import CoreBluetooth
 import CoreLocation
 import Foundation
 import Testing
@@ -22,6 +23,53 @@ extension RadarSerializedTests {
             state.locationAuthorizationStatus = status
 
             body()
+        }
+
+        @Test func bluetoothAuthorizationValues() {
+            #expect(RadarPermissionsHelperSwift.bluetoothAuthorization(for: .allowedAlways) == true)
+            #expect(RadarPermissionsHelperSwift.bluetoothAuthorization(for: .denied) == false)
+            #expect(RadarPermissionsHelperSwift.bluetoothAuthorization(for: .restricted) == false)
+            #expect(RadarPermissionsHelperSwift.bluetoothAuthorization(for: .notDetermined) == nil)
+        }
+
+        @Test(arguments: [true, false, nil] as [Bool?])
+        @MainActor
+        func configAndTrackReportBluetoothPermission(granted: Bool?) async throws {
+            let state = TrackVerifiedTestState.install()
+            defer { state.restore() }
+            RadarSettings.publishableKey = "prj_test_pk_radar_sdk_ios"
+            RadarSettings.anonymousTrackingEnabled = false
+            let client = RadarAPIClient.shared
+            let permissions = RadarPermissionsHelperMock()
+            permissions.bluetoothAuthorization = granted
+            client.permissionsHelper = permissions
+            let helper = RadarAPIHelperMock()
+            client.apiHelper = helper
+
+            await awaitCompletion { resume in
+                client.getConfigForUsage("initialize", verified: false) { _, _ in resume(()) }
+            }
+            let config = try #require(URLComponents(string: helper.lastUrl ?? ""))
+            #expect(config.path == "/v1/config")
+            let items = try #require(config.queryItems).filter { $0.name == "bluetoothAuthorization" }
+            let expected = granted.map { [URLQueryItem(name: "bluetoothAuthorization", value: String($0))] } ?? []
+            #expect(items == expected)
+
+            await awaitCompletion { resume in
+                client.track(
+                    with: CLLocation(latitude: 40, longitude: -73), stopped: false, foreground: true,
+                    source: .foregroundLocation, replayed: false, beacons: nil, indoorLocation: nil
+                ) { _, _, _, _, _, _, _ in resume(()) }
+            }
+            #expect(URL(string: helper.lastUrl ?? "")?.path == "/v1/track")
+            let params = try #require(helper.lastParams)
+            if let granted {
+                let value = try #require(params["bluetoothAuthorization"])
+                let json = try JSONSerialization.data(withJSONObject: value, options: .fragmentsAllowed)
+                #expect(String(data: json, encoding: .utf8) == String(granted))
+            } else {
+                #expect(params["bluetoothAuthorization"] == nil)
+            }
         }
 
         @Test("The Swift class is the Objective-C RadarPermissionsHelper class")

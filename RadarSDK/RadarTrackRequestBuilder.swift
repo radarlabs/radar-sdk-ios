@@ -96,7 +96,7 @@ struct RadarTrackRequestBuilder {
         params["locationAccuracyAuthorization"] = RadarUtils.locationAccuracyAuthorization(
             for: permissionsHelper.locationAccuracyAuthorization())
         params["notificationAuthorization"] = RadarState.shared.notificationPermissionGranted
-
+        params["bluetoothAuthorization"] = permissionsHelper.bluetoothAuthorization
         params["trackingOptions"] = options.dictionaryValue()
 
         params["usingRemoteTrackingOptions"] = RadarSettings.tracking && RadarSettings.remoteTrackingOptions != nil

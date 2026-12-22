@@ -54,6 +54,9 @@ extension RadarAPIClient {
             for: permissionsHelper.locationAccuracyAuthorization())
         query += "&locationAccuracyAuthorization=\(locationAccuracyAuthorization)"
         query += "&notificationAuthorization=\(RadarState.shared.notificationPermissionGranted ? "true" : "false")"
+        if let bluetoothAuthorization = permissionsHelper.bluetoothAuthorization {
+            query += "&bluetoothAuthorization=\(bluetoothAuthorization)"
+        }
         if let usage {
             query += "&usage=\(usage)"
         }
