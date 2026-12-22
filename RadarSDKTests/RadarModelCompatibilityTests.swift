@@ -114,6 +114,14 @@ struct RadarModelCompatibilityTests {
     @Test func messageCompatibility() throws {
         #expect(NSStringFromClass(RadarInAppMessage.self) == "RadarInAppMessage")
         #expect(RadarInAppMessage().toDictionary().isEmpty)
+        let edited = RadarInAppMessage()
+        edited.title.text = "Edited"
+        #expect(!edited.isEmpty)
+        #expect(edited.title.color == .black)
+        #expect((edited.toDictionary()["title"] as? [String: String])?["text"] == "Edited")
+        // The old Objective-C header did not declare these members.
+        #expect(!RadarInAppMessage.instancesRespond(to: NSSelectorFromString("metadata")))
+        #expect(!RadarInAppMessage.responds(to: NSSelectorFromString("toDictionary:")))
         let text = ["text": "Hello", "color": "#ff0000"]
         let messages = RadarInAppMessage.fromArray([["title": text], ["title": text, "body": text]])
         #expect(messages.count == 1)

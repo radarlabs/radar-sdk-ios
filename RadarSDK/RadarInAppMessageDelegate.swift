@@ -8,6 +8,9 @@
 import Foundation
 import SwiftUI
 
+/// The default implementation of `RadarInAppMessageProtocol`.
+///
+/// Subclass it and override specific methods instead of implementing every method of the protocol.
 @objc(RadarInAppMessageDelegate_Swift)
 @objcMembers
 @MainActor

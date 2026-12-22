@@ -769,15 +769,12 @@ RADAR_API_SURFACE NSDictionary *_Nonnull call_RadarGeofence_dictionaryValue(Rada
 #pragma mark - RadarInAppMessage
 
 RADAR_API_SURFACE Class class_RadarInAppMessage(void) { return [RadarInAppMessage class]; }
-RADAR_API_SURFACE NSDictionary<NSString *, id> *_Nonnull get_RadarInAppMessage_metadata(RadarInAppMessage *obj) { return obj.metadata; }
-RADAR_API_SURFACE void set_RadarInAppMessage_metadata(RadarInAppMessage *obj, NSDictionary<NSString *, id> *_Nonnull value) { obj.metadata = value; }
 RADAR_API_SURFACE RadarInAppMessage *_Nonnull call_RadarInAppMessage_init(void) { return [[RadarInAppMessage alloc] init]; }
 RADAR_API_SURFACE RadarInAppMessage *_Nullable call_RadarInAppMessage_class_fromDictionary(NSDictionary<NSString *, id> *_Nonnull a0) {
     return [RadarInAppMessage fromDictionary:a0];
 }
 RADAR_API_SURFACE NSArray<RadarInAppMessage *> *_Nonnull call_RadarInAppMessage_class_fromArray(id _Nonnull a0) { return [RadarInAppMessage fromArray:a0]; }
 RADAR_API_SURFACE NSDictionary<NSString *, id> *_Nonnull call_RadarInAppMessage_toDictionary(RadarInAppMessage *obj) { return [obj toDictionary]; }
-RADAR_API_SURFACE NSDictionary<NSString *, id> *_Nonnull call_RadarInAppMessage_class_toDictionary(RadarInAppMessage *_Nonnull a0) { return [RadarInAppMessage toDictionary:a0]; }
 
 #pragma mark - RadarInAppMessageDelegate
 

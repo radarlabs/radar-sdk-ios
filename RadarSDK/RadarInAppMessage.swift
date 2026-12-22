@@ -30,17 +30,20 @@ public final class RadarInAppMessage: NSObject {
         public var url: String
     }
 
-    public var title: Text
-    public var body: Text
-    public var button: Button?
-    public var image: Image?
-    public var metadata: [String: Sendable]
+    public var title: Text { didSet { isEmpty = false } }
+    public var body: Text { didSet { isEmpty = false } }
+    public var button: Button? { didSet { isEmpty = false } }
+    public var image: Image? { didSet { isEmpty = false } }
+    // The old Objective-C header did not declare this property, so keep it out of the Objective-C API.
+    @nonobjc public var metadata: [String: Sendable] { didSet { isEmpty = false } }
 
-    // The old base class returned an empty dictionary for a message made with init().
+    // The old base class returned an empty dictionary for a message made with init(). A change to any
+    // field clears this flag, because an app that fills in the message expects the SDK to show it.
     private(set) var isEmpty = false
 
     public override convenience init() {
-        let empty = Text(text: "", color: .clear)
+        // Black, not clear, so the text is visible when an app sets only the text.
+        let empty = Text(text: "", color: .black)
         self.init(title: empty, body: empty, button: nil, image: nil, metadata: [:])
         isEmpty = true
     }
@@ -93,7 +96,8 @@ public final class RadarInAppMessage: NSObject {
         return dict
     }
 
-    public static func toDictionary(_ message: RadarInAppMessage) -> [String: Any] {
+    // The old Objective-C header did not declare this method, so keep it out of the Objective-C API.
+    @nonobjc public static func toDictionary(_ message: RadarInAppMessage) -> [String: Any] {
         message.toDictionary()
     }
 }
