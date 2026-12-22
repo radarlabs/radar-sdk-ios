@@ -11,6 +11,9 @@ import Testing
 
 @testable import RadarSDK
 
+// Keep the updateTracking seam tests together; the preset-switch regression test pushes the file past 400 lines.
+// swiftlint:disable file_length
+
 private func trackingOptions(_ configure: (RadarTrackingOptions) -> Void) -> RadarTrackingOptions {
     let options = RadarTrackingOptions()
     configure(options)
@@ -282,6 +285,37 @@ extension RadarSerializedTests {
                 #expect(locationManager.monitoredRegionsReadCount == (fromInitialize ? 0 : 1))
                 if fromInitialize {
                     #expect(cleanerLocationManager.monitoredRegionsReadCount >= 1)
+                }
+            }
+        }
+
+        // MARK: - Switching presets
+
+        @Test("Switching from continuous to responsive under When In Use stops the continuous timer")
+        func continuousToResponsiveWhenInUseStopsContinuousTimer() {
+            RadarLocationManagerSwiftTestHelpers.withMockedSwiftTrackingDependencies(
+                authorizationStatus: .authorizedWhenInUse
+            ) { bridge in
+                bridge.mockStopped = false
+                RadarSettings.tracking = true
+                RadarSettings.sdkConfiguration = nil
+                let timers = ManualTimers()
+                RadarLocationManagerSwift.timerScheduler = timers
+
+                let host = TrackingRadarLocationManagerHost()
+                defer { host.timer()?.invalidate() }
+                let location = CLLocation(latitude: 40.7, longitude: -74.0)
+
+                RadarSettings.trackingOptions = .presetContinuous
+                RadarLocationManagerSwift.updateTracking(host: host, location: location, fromInitialize: false)
+                timers.advance(by: 30)
+                #expect(host.requestLocationCallCount == 1)
+
+                RadarSettings.trackingOptions = .presetResponsive
+                RadarLocationManagerSwift.updateTracking(host: host, location: location, fromInitialize: false)
+                timers.advance(by: 30)
+                withKnownIssue("FENCE-3337: switching to responsive while moving under While Using leaves the continuous timer running") {
+                    #expect(host.requestLocationCallCount == 1)
                 }
             }
         }
