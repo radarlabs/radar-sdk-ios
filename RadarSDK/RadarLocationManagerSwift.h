@@ -12,7 +12,7 @@
 #import <CoreLocation/CoreLocation.h>
 #import <Foundation/Foundation.h>
 
-#import "RadarGeofence.h"
+@class RadarGeofence;
 #import "Radar.h"
 #import "RadarMeta.h"
 #import "RadarTrackingOptions.h"

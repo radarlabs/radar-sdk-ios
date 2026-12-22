@@ -1830,7 +1830,7 @@ BOOL _initialized = NO;
 }
 
 + (void)loadImage:(NSString*)url completionHandler:(void (^ _Nonnull)(UIImage * _Nullable))completionHandler {
-    return [RadarInAppMessageDelegate_Swift loadImage:url completionHandler:completionHandler];
+    return [RadarInAppMessageDelegate loadImage:url completionHandler:completionHandler];
 }
 
 + (void)requestMotionActivityPermission {

@@ -80,4 +80,45 @@ struct RadarModelCompatibilityTests {
         #expect(RadarBeacon.instancesRespond(to: NSSelectorFromString("setRssi:")))
         #expect(RadarBeacon.instancesRespond(to: NSSelectorFromString("initWithUUID:major:minor:rssi:")))
     }
+
+    @Test func geofenceFields() throws {
+        let ring = [[-73.5, 40.25], [-74.0, 41.0], [-73.5, 40.25]]
+        let geofence = try #require(
+            RadarGeofence(
+                object: [
+                    "_id": "1", "description": "Store", "type": "isochrone",
+                    "geometry": ["coordinates": [ring]], "stopDetection": false,
+                    "activeIndoorModelId": "model", "dwellThreshold": 10,
+                ] as [String: Any]))
+        #expect(geofence.__description == "Store")
+        #expect(geofence.activeIndoorModelId == "model")
+        let dict = try #require(RadarGeofence.array(for: [geofence])?.first)
+        #expect(dict["type"] as? String == "Polygon")
+        #expect(dict["coordinates"] as? [[[Double]]] == [ring])
+        #expect(dict["stopDetection"] as? Bool == false)
+        #expect(dict["activeIndoorModelId"] == nil)
+        #expect(RadarGeofence(object: dict)?.dwellThreshold == 10)
+    }
+
+    @Test func partialGeofences() throws {
+        let partial = try #require(RadarGeofence(object: ["type": "polygon"]))
+        #expect((partial.geometry as? RadarPolygonGeometry)?._coordinates == nil)
+        #expect(partial.dictionaryValue()["_id"] == nil)
+        #expect(RadarGeofence().dictionaryValue().isEmpty)
+        #expect(RadarGeofence.array(for: nil) == nil)
+        let invalid: [String: Any] = ["type": "circle", "geometryRadius": 1, "geometryCenter": ["coordinates": [1]]]
+        #expect(RadarGeofence.geofences(from: [["type": "circle"], invalid]) == nil)
+    }
+
+    @MainActor
+    @Test func messageCompatibility() throws {
+        #expect(NSStringFromClass(RadarInAppMessageDelegate.self) == "RadarInAppMessageDelegate")
+        #expect(NSStringFromClass(RadarInAppMessage.self) == "RadarInAppMessage")
+        #expect(RadarInAppMessage().toDictionary().isEmpty)
+        let text = ["text": "Hello", "color": "#ff0000"]
+        let messages = RadarInAppMessage.fromArray([["title": text], ["title": text, "body": text]])
+        #expect(messages.count == 1)
+        let message: RadarInAppMessage_Swift = try #require(messages.first)
+        #expect(message.toDictionary()["title"] as? [String: String] == text)
+    }
 }

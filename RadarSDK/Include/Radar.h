@@ -28,6 +28,7 @@ NS_ASSUME_NONNULL_BEGIN
 @class RadarPlace;
 @class RadarEvent;
 @class RadarTripOptions;
+@class RadarGeofence;
 @class RadarInAppMessage;
 @class RadarRevealRiskToken;
 @class RadarInitializeOptions;

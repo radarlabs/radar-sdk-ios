@@ -9,10 +9,14 @@
 
 import RadarSDK
 
+@MainActor
 private func checkPublicInitializers() {
     // The old RadarAddress.h declared no init, so `RadarAddress()` and `[RadarAddress new]` were public.
     _ = RadarAddress()
     _ = RadarBeacon()
+    _ = RadarGeofence()
+    _ = RadarInAppMessage()
+    _ = RadarInAppMessageDelegate()
     _ = RadarPlace()
     _ = RadarSegment()
     // The old RadarUser.h declared no init for either class, so both were public.

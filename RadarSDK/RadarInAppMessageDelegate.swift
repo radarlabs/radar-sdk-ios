@@ -8,7 +8,7 @@
 import Foundation
 import SwiftUI
 
-@objc(RadarInAppMessageDelegate_Swift)
+@objc(RadarInAppMessageDelegate)
 @objcMembers
 @MainActor
 open class RadarInAppMessageDelegate: NSObject, RadarInAppMessageProtocol {
@@ -33,12 +33,8 @@ open class RadarInAppMessageDelegate: NSObject, RadarInAppMessageProtocol {
     open func createInAppMessageView(
         _ message: RadarInAppMessage, onDismiss: @escaping () -> Void, onInAppMessageClicked: @escaping () -> Void, completionHandler: @escaping (UIViewController) -> Void
     ) {
+        guard !message.isEmpty else { return }
         Task {
-            guard let message = message as? RadarInAppMessage_Swift else {
-                RadarLogger.shared.debug("RadarInAppMessage is not a RadarInAppMessage_Swift instance")
-                return
-            }
-
             var image: UIImage? = nil
             if let imageUrl = message.image?.url {
                 image = await RadarInAppMessageDelegate.loadImage(imageUrl)
@@ -49,10 +45,6 @@ open class RadarInAppMessageDelegate: NSObject, RadarInAppMessageProtocol {
     }
 
     open func onInAppMessageButtonClicked(_ message: RadarInAppMessage) {
-        guard let message = message as? RadarInAppMessage_Swift else {
-            RadarLogger.shared.debug("RadarInAppMessage is not a RadarInAppMessage_Swift instance")
-            return
-        }
         if let urlString = message.button?.deepLink,
             let url = URL(string: urlString)
         {

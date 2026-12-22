@@ -8,7 +8,7 @@
 
 #import <Foundation/Foundation.h>
 #import <UIKit/UIkit.h>
-#import "RadarInAppMessage.h"
+@class RadarInAppMessage;
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -35,17 +35,6 @@ NS_SWIFT_UI_ACTOR
           onInAppMessageClicked:(void (^)(void))onInAppMessageClicked
               completionHandler:(void (^)(UIViewController *))completionHandler
     NS_SWIFT_NAME(createInAppMessageView(_:onDismiss:onInAppMessageClicked:completionHandler:));
-
-@end
-
-// This is the default implementation class
-// you can override specific methods of this class instead of having to implement every method
-// of the protocol
-NS_SWIFT_NAME(RadarInAppMessageDelegate)
-NS_SWIFT_UI_ACTOR
-@interface RadarInAppMessageDelegate : NSObject <RadarInAppMessageProtocol>
-
-- (instancetype) init;
 
 @end
 

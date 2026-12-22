@@ -6,9 +6,13 @@
 //
 
 import Foundation
+import UIKit
 
-@objc(RadarInAppMessage_Swift) @objcMembers
-public final class RadarInAppMessage_Swift: RadarInAppMessage {
+// Older Swift apps use this name to access the message fields.
+public typealias RadarInAppMessage_Swift = RadarInAppMessage  // swiftlint:disable:this type_name
+
+@objc(RadarInAppMessage) @objcMembers
+public final class RadarInAppMessage: NSObject {
     public struct Text: Sendable {
         public var text: String
         public var color: UIColor
@@ -32,6 +36,15 @@ public final class RadarInAppMessage_Swift: RadarInAppMessage {
     public var image: Image?
     public var metadata: [String: Sendable]
 
+    // The old base class returned an empty dictionary for a message made with init().
+    private(set) var isEmpty = false
+
+    public override convenience init() {
+        let empty = Text(text: "", color: .clear)
+        self.init(title: empty, body: empty, button: nil, image: nil, metadata: [:])
+        isEmpty = true
+    }
+
     public init(title: Text, body: Text, button: Button?, image: Image?, metadata: [String: Sendable]) {
         self.title = title
         self.body = body
@@ -40,7 +53,7 @@ public final class RadarInAppMessage_Swift: RadarInAppMessage {
         self.metadata = metadata
     }
 
-    public static override func fromDictionary(_ dict: [String: Any]) -> RadarInAppMessage? {
+    public static func fromDictionary(_ dict: [String: Any]) -> RadarInAppMessage? {
         // required fields
         guard let title = Text.fromDictionary(dict: dict["title"]),
             let body = Text.fromDictionary(dict: dict["body"])
@@ -52,19 +65,20 @@ public final class RadarInAppMessage_Swift: RadarInAppMessage {
         let image = Image.fromDictionary(dict: dict["image"])
         let metadata = dict["metadata"] as? [String: Sendable] ?? [:]
 
-        return RadarInAppMessage_Swift(
+        return RadarInAppMessage(
             title: title, body: body, button: button, image: image, metadata: metadata
         )
     }
 
-    public static override func fromArray(_ array: Any) -> [RadarInAppMessage] {
+    public static func fromArray(_ array: Any) -> [RadarInAppMessage] {
         guard let array = array as? [[String: Any]] else {
             return []
         }
-        return array.compactMap(RadarInAppMessage_Swift.fromDictionary)
+        return array.compactMap(RadarInAppMessage.fromDictionary)
     }
 
-    public override func toDictionary() -> [String: Any] {
+    public func toDictionary() -> [String: Any] {
+        guard !isEmpty else { return [:] }
         var dict = [
             "title": title.toDictionary(),
             "body": body.toDictionary(),
@@ -80,10 +94,7 @@ public final class RadarInAppMessage_Swift: RadarInAppMessage {
     }
 
     public static func toDictionary(_ message: RadarInAppMessage) -> [String: Any] {
-        guard let message = message as? RadarInAppMessage_Swift else {
-            return [:]
-        }
-        return message.toDictionary()
+        message.toDictionary()
     }
 }
 
@@ -114,8 +125,8 @@ func uiColorToString(_ color: UIColor) -> String {
     return String(format: "#%02x%02x%02x", intR, intG, intB)
 }
 
-extension RadarInAppMessage_Swift.Text {
-    static func fromDictionary(dict: Any?) -> RadarInAppMessage_Swift.Text? {
+extension RadarInAppMessage.Text {
+    static func fromDictionary(dict: Any?) -> RadarInAppMessage.Text? {
         guard let dict = dict as? [String: String],
             let text = dict["text"],
             let color = uiColorFromString(dict["color"])
@@ -123,7 +134,7 @@ extension RadarInAppMessage_Swift.Text {
             return nil
         }
 
-        return RadarInAppMessage_Swift.Text(
+        return RadarInAppMessage.Text(
             text: text,
             color: color
         )
@@ -137,8 +148,8 @@ extension RadarInAppMessage_Swift.Text {
     }
 }
 
-extension RadarInAppMessage_Swift.Button {
-    static func fromDictionary(dict: Any?) -> RadarInAppMessage_Swift.Button? {
+extension RadarInAppMessage.Button {
+    static func fromDictionary(dict: Any?) -> RadarInAppMessage.Button? {
         guard let dict = dict as? [String: String?],
             let text = dict["text"] ?? nil,
             let color = uiColorFromString(dict["color"] ?? nil),
@@ -148,7 +159,7 @@ extension RadarInAppMessage_Swift.Button {
         }
         let deepLink = dict["deepLink"] ?? nil
 
-        return RadarInAppMessage_Swift.Button(
+        return RadarInAppMessage.Button(
             text: text, color: color, backgroundColor: backgroundColor, deepLink: deepLink
         )
     }
@@ -166,8 +177,8 @@ extension RadarInAppMessage_Swift.Button {
     }
 }
 
-extension RadarInAppMessage_Swift.Image {
-    static func fromDictionary(dict: Any?) -> RadarInAppMessage_Swift.Image? {
+extension RadarInAppMessage.Image {
+    static func fromDictionary(dict: Any?) -> RadarInAppMessage.Image? {
         guard let dict = dict as? [String: String],
             let name = dict["name"],
             let url = dict["url"]
@@ -175,7 +186,7 @@ extension RadarInAppMessage_Swift.Image {
             return nil
         }
 
-        return RadarInAppMessage_Swift.Image(
+        return RadarInAppMessage.Image(
             name: name, url: url
         )
     }

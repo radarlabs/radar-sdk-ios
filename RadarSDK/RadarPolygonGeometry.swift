@@ -22,7 +22,6 @@ public final class RadarPolygonGeometry: RadarGeofenceGeometry {
     /// The calculated radius of the polygon geofence in meters.
     public let radius: Double
 
-    // Internal: the SDK builds geometries from API responses (RadarGeofence.m, via +Internal.h).
     @objc(initWithCoordinates:center:radius:)
     init(coordinates: [RadarCoordinate]?, center: RadarCoordinate, radius: Double) {
         self._coordinates = coordinates
