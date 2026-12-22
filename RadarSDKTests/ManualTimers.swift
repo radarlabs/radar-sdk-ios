@@ -18,10 +18,12 @@ final class ManualTimers: RadarTimerScheduling {
         var fireTime: TimeInterval
     }
 
-    private(set) var now: TimeInterval = 0
+    private var now: TimeInterval = 0
+    private var isAdvancing = false
     private var scheduled: [Scheduled] = []
 
     func schedule(after interval: TimeInterval, repeats: Bool, _ block: @escaping @Sendable (Timer) -> Void) -> Timer {
+        precondition(interval >= 0, "A timer delay can't be negative, or the clock would run backward")
         precondition(!repeats || interval > 0, "A repeating timer needs an interval above 0, or `advance(by:)` never ends")
 
         let timer = Timer(timeInterval: interval, repeats: repeats, block: block)
@@ -32,12 +34,16 @@ final class ManualTimers: RadarTimerScheduling {
     /// Moves the clock forward and fires every valid timer that falls due, earliest first. A repeating timer fires once per
     /// whole interval. A timer the code under test invalidated is dropped without firing.
     func advance(by seconds: TimeInterval) {
+        precondition(!isAdvancing, "advance(by:) is not reentrant")
+        isAdvancing = true
+        defer { isAdvancing = false }
+
         let target = now + seconds
 
         while true {
             scheduled.removeAll { !$0.timer.isValid }
 
-            let dueIndices = scheduled.indices.filter { scheduled[$0].fireTime <= target }
+            let dueIndices = scheduled.indices.lazy.filter { self.scheduled[$0].fireTime <= target }
             guard let index = dueIndices.min(by: { scheduled[$0].fireTime < scheduled[$1].fireTime }) else {
                 break
             }
