@@ -385,6 +385,19 @@ extension RadarSerializedTests {
             #expect(lowPowerLocationManager.startUpdatingLocationCallCount == 2)
         }
 
+        @Test("FoundationTimers schedules a timer that fires on the current run loop", .timeLimit(.minutes(1)))
+        @available(iOS 16.0, *)  // `.timeLimit` needs iOS 16; the test target deploys to iOS 15.
+        @MainActor
+        func foundationTimersFiresOnCurrentRunLoop() async {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                let timer = FoundationTimers().schedule(after: 0.01, repeats: false) { _ in
+                    continuation.resume()
+                }
+
+                #expect(timer.isValid)
+            }
+        }
+
         // MARK: - stopUpdates
 
         @Test("stopUpdates is a no-op when no timer exists")

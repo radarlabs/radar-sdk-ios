@@ -186,7 +186,7 @@ final class RadarLocationManagerSwift: NSObject {  // swiftlint:disable:this typ
 
             let hostBox = RadarLocationManagerSwiftHostBox(host: host)
             host.setTimer(
-                Timer.scheduledTimer(withTimeInterval: TimeInterval(interval), repeats: true) { [hostBox] _ in
+                timerScheduler.schedule(after: TimeInterval(interval), repeats: true) { [hostBox] _ in
                     RadarLogger.shared.debug("🦅 Timer fired")
                     hostBox.host.requestLocation()
                 })
