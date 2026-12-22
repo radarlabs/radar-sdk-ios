@@ -17,7 +17,7 @@ on:
   schedule:
     # Both lanes with the custom tracking options.
     - cron: '0 7 * * *'
-    # Both lanes with the SDK presets, after the custom run has left the BrowserStack queue.
+    # Both lanes with the SDK presets, two hours after the custom run to give it time to finish first.
     - cron: &preset-nightly '0 9 * * 2,4'
   workflow_dispatch:
     inputs:
@@ -103,7 +103,6 @@ jobs:
         id: selection
         env:
           INPUTS: ${{ toJSON(inputs) }}
-          EVENT_NAME: ${{ github.event_name }}
           SCHEDULE: ${{ github.event.schedule }}
           PRESET_SCHEDULE: *preset-nightly
         run: .github/scripts/resolve-e2e-selection.sh
@@ -124,7 +123,7 @@ jobs:
   browserstack:
     name: E2E tests (browserstack)
     needs: start
-    if: needs.start.outputs.runner != 'simulator'
+    if: needs.start.outputs.runner == 'both' || needs.start.outputs.runner == 'browserstack'
     # BrowserStack runs wait in one queue, since the plan's parallels fit one build at a time.
     # Job-level so skipped runs never join it. queue: max rules out cancel-in-progress.
     concurrency:

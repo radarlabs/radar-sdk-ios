@@ -3,10 +3,10 @@
 #
 # Usage: resolve-e2e-selection.sh                   resolve the selection
 #        resolve-e2e-selection.sh default-devices   print every supported device as a JSON array
-# Env:   EVENT_NAME: github.event_name. SCHEDULE (optional): github.event.schedule, the cron that fired.
+# Env:   SCHEDULE (optional): github.event.schedule, the cron that fired.
 #        PRESET_SCHEDULE: the preset nightly's cron, which e2e.yml aliases from its on.schedule entry.
 #        INPUTS (optional): toJSON(inputs). Unset, "", "null" and "{}" select every device and the whole suite.
-#        GITHUB_OUTPUT, GITHUB_STEP_SUMMARY (set by Actions)
+#        GITHUB_EVENT_NAME, GITHUB_OUTPUT, GITHUB_STEP_SUMMARY (set by Actions)
 # The event picks the runner ("both", "browserstack" or "simulator") and tracking_options ("custom" or "preset"):
 #        workflow_dispatch  the runner and tracking_options inputs, defaulting to both and custom
 #        schedule           both lanes; preset when SCHEDULE is PRESET_SCHEDULE, else custom
@@ -38,7 +38,7 @@ fail() {
 }
 
 # PRESET_SCHEDULE is required, so a broken alias fails every run instead of turning the preset nightly custom.
-: "${EVENT_NAME:?}" "${PRESET_SCHEDULE:?}" "${GITHUB_OUTPUT:?}" "${GITHUB_STEP_SUMMARY:?}"
+: "${GITHUB_EVENT_NAME:?}" "${PRESET_SCHEDULE:?}" "${GITHUB_OUTPUT:?}" "${GITHUB_STEP_SUMMARY:?}"
 
 # shortcut: sees only direct "[final] class X: RadarE2EPermissionUITestCase" subclasses, their extensions and their
 # one-line "[attributes] func test…" (types end at a column-0 "}"); any other *Tests type fails, upgrade if tests move.
@@ -73,7 +73,7 @@ IDS=$(awk '
 IN=$(jq -sc 'if length == 1 then .[0] // {} else error("INPUTS must be one JSON value") end' <<<"${INPUTS:-null}")
 
 # A missing or empty dispatch input takes its default.
-case "$EVENT_NAME" in
+case "$GITHUB_EVENT_NAME" in
   workflow_dispatch)
     RUNNER=$(jq -r '(.runner // "") | if . == "" then "both" else . end' <<<"$IN")
     TRACKING=$(jq -r '(.tracking_options // "") | if . == "" then "custom" else . end' <<<"$IN")
