@@ -20,13 +20,11 @@ NS_SWIFT_SENDABLE
 - (CLAuthorizationStatus)currentLocationAuthorizationStatus;
 - (CLAccuracyAuthorization)locationAccuracyAuthorization;
 - (BOOL)isRangingAvailable;
-@property (nonatomic, readonly, nullable) NSNumber *bluetoothAuthorization;
 
 @end
 
 // Implemented in Swift as RadarPermissionsHelperSwift, which isn't in RadarSDK-Swift.h because it's internal.
 @interface RadarPermissionsHelper : NSObject <RadarPermissionsHelping>
-+ (nullable NSString *)bluetoothAuthorizationQueryValue:(nullable NSNumber *)authorization;
 @end
 
 NS_ASSUME_NONNULL_END

@@ -32,22 +32,16 @@ extension RadarSerializedTests {
             #expect(RadarPermissionsHelperSwift.bluetoothAuthorization(for: .notDetermined) == nil)
         }
 
-        @Test func bluetoothRequestValuesMatchAcrossClients() {
-            let value = RadarPermissionsHelperSwift.bluetoothAuthorization(for: CBManager.authorization)
-            #expect(RadarPermissionsHelper().bluetoothAuthorization == value)
-            #expect(RadarPermissionsHelper.bluetoothAuthorizationQueryValue(value) == value.map { String($0.boolValue) })
-        }
-
         @Test(arguments: [true, false, nil] as [Bool?])
         @MainActor
-        func objectiveCRequestsReportBluetoothPermission(granted: Bool?) async throws {
+        func configAndTrackReportBluetoothPermission(granted: Bool?) async throws {
             let state = TrackVerifiedTestState.install()
             defer { state.restore() }
             RadarSettings.publishableKey = "prj_test_pk_radar_sdk_ios"
             RadarSettings.anonymousTrackingEnabled = false
-            let client = RadarAPIClient.sharedInstance()
+            let client = RadarAPIClient.shared
             let permissions = RadarPermissionsHelperMock()
-            permissions.bluetoothAuthorization = granted.map { NSNumber(value: $0) }
+            permissions.bluetoothAuthorization = granted
             client.permissionsHelper = permissions
             let helper = RadarAPIHelperMock()
             client.apiHelper = helper
@@ -78,29 +72,6 @@ extension RadarSerializedTests {
             }
         }
 
-        @Test(arguments: [true, false, nil] as [Bool?])
-        func swiftConfigReportsBluetoothPermission(granted: Bool?) async throws {
-            let originalKey = RadarSettings.publishableKey
-            defer { RadarSettings.publishableKey = originalKey }
-            RadarSettings.publishableKey = "prj_test_pk_radar_sdk_ios"
-            let session = MockURLSession()
-            session.on(
-                { request in
-                    guard let url = request.url, url.path == "/v1/config",
-                        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
-                    else { return false }
-                    let values = items.filter { $0.name == "bluetoothAuthorization" }
-                    let expected = granted.map { [URLQueryItem(name: "bluetoothAuthorization", value: String($0))] } ?? []
-                    return values == expected && items.contains(URLQueryItem(name: "usage", value: "initialize"))
-                },
-                ["meta": ["code": 200]], statusCode: 200
-            )
-            let permissions = RadarPermissionsHelperMock()
-            permissions.bluetoothAuthorization = granted.map { NSNumber(value: $0) }
-            let client = RadarAPIClient(apiHelper: RadarAPIHelper(session: session), permissionsHelper: permissions)
-            _ = try await client.getConfig(usage: "initialize", host: .defaultHost)
-        }
-
         @Test("The Swift class is the Objective-C RadarPermissionsHelper class")
         func swiftClassBacksObjectiveCClass() {
             #expect(NSStringFromClass(RadarPermissionsHelperSwift.self) == "RadarPermissionsHelper")
@@ -114,7 +85,6 @@ extension RadarSerializedTests {
                 "currentLocationAuthorizationStatus",
                 "locationAccuracyAuthorization",
                 "isRangingAvailable",
-                "bluetoothAuthorization",
             ]
         )
         func respondsToHeaderSelectors(selector: String) {

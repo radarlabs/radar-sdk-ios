@@ -22,12 +22,19 @@ jobs:
           submodules: recursive
           token: ${{ secrets.SUBMODULESTOKEN }}
 
-      - name: Use Xcode 26.3
-        run: sudo xcode-select -switch /Applications/Xcode_26.3.app
+      - name: Set up Xcode and simulator
+        uses: ./.github/actions/setup-simulator
 
-      - name: Build, test, and analyze (RadarSDK)
-        run: xcodebuild clean build analyze test -workspace Example/Example.xcodeproj/project.xcworkspace -scheme RadarSDK -destination "platform=iOS Simulator,name=iPhone 15 Pro" | xcpretty
-      
+      - name: Build and analyze (RadarSDK)
+        run: make ci-build-analyze CI_DESTINATION="platform=iOS Simulator,id=${SIMULATOR_ID}"
+
+      - name: Test (RadarSDK)
+        run: make ci-test-pretty CI_DESTINATION="platform=iOS Simulator,id=${SIMULATOR_ID}"
+
+      # Run the suites excluded by ci-test-pretty in a separate invocation.
+      - name: Test Swift (RadarSDK)
+        run: make ci-test-swift CI_DESTINATION="platform=iOS Simulator,id=${SIMULATOR_ID}"
+
       - name: Build archive for iPhone simulator (RadarSDK)
         run: xcodebuild archive -scheme RadarSDK -archivePath "RadarSDK-iphonesimulator.xcarchive" -sdk iphonesimulator SKIP_INSTALL=NO CODE_SIGN_IDENTITY= CODE_SIGNING_REQUIRED=NO
 

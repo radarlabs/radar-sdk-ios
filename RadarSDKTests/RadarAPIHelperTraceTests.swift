@@ -6,11 +6,12 @@
 //
 
 import Foundation
-import RadarSDK
 import XCTest
 
+@testable import RadarSDK
+
 /// Records what `RadarAPIHelper` does with a request's trace.
-private final class FakeRequestTrace: NSObject, RadarAPIRequestTrace, @unchecked Sendable {
+private final class FakeRequestTrace: NSObject, RequestTrace, @unchecked Sendable {
     let traceparent: String?
     private let lock = NSLock()
     private var recorded: [String] = []
@@ -30,7 +31,7 @@ private final class FakeRequestTrace: NSObject, RadarAPIRequestTrace, @unchecked
         lock.withLock { recorded.append(event) }
     }
 
-    func requestStarted(withURL url: String, headers: [AnyHashable: Any]?, queueNanos: UInt64) {
+    func requestStarted(url: String, headers: [AnyHashable: Any]?, queueNanos: UInt64) {
         startedURL = url
         startedHeaders = headers
         record("started")
@@ -40,12 +41,12 @@ private final class FakeRequestTrace: NSObject, RadarAPIRequestTrace, @unchecked
         record("resend \(count)")
     }
 
-    func end(withNetworkError error: Error) {
-        networkError = error as NSError
+    func end(networkError error: NSError) {
+        networkError = error
         record("network error")
     }
 
-    func end(with status: RadarStatus) {
+    func end(status: RadarStatus) {
         record("end \(Radar.stringForStatus(status))")
     }
 }
@@ -103,6 +104,31 @@ final class RadarAPIHelperTraceTests: XCTestCase {
         configuration.protocolClasses = [TraceStubURLProtocol.self]
         helper = RadarAPIHelper(standardSession: URLSession(configuration: configuration))
         path = "/v1/trace-test/\(UUID().uuidString)"
+    }
+
+    func test_callbackSessionsUseOptionsSetAfterClientCreation() throws {
+        let saved = RadarUserDefaults.object(forKey: .initializeOptions)
+        defer { RadarUserDefaults.set(saved, forKey: .initializeOptions) }
+        RadarSettings.initializeOptions = nil
+
+        // A log can create the client before the app sets its timeout.
+        let client = RadarAPIClient()
+        let standard = try XCTUnwrap(client.apiHelper as? RadarAPIHelper)
+        let replay = try XCTUnwrap(client.replayApiHelper as? RadarAPIHelper)
+        for (helper, timeout) in [(standard, 10.0), (replay, 25.0)] {
+            let session = try XCTUnwrap(helper.session as? URLSession)
+            XCTAssertEqual(session.configuration.timeoutIntervalForResource, timeout)
+        }
+
+        let options = RadarInitializeOptions()
+        options.networkTimeoutInterval = 45
+        RadarSettings.initializeOptions = options
+        for (helper, timeout) in [(standard, 45.0), (replay, 112.5)] {
+            let session = try XCTUnwrap(helper.session as? URLSession)
+            XCTAssertEqual(session.configuration.timeoutIntervalForRequest, timeout)
+            XCTAssertEqual(session.configuration.timeoutIntervalForResource, timeout)
+            XCTAssertTrue(session === (helper.session as? URLSession))
+        }
     }
 
     func test_updatesLocationAndReplayAgesWhenTheRequestIsSent() throws {
@@ -286,7 +312,7 @@ final class RadarAPIHelperTraceTests: XCTestCase {
         TraceStubURLProtocol.enqueue(.response(statusCode: 200, body: Data("{}".utf8)), path: path)
         let finished = expectation(description: "Completion")
 
-        let completion: RadarAPICompletionHandler = { status, _, _ in
+        let completion: RadarAPIHelper.Completion = { status, _, _ in
             XCTAssertEqual(status, .success)
             finished.fulfill()
         }

@@ -13,6 +13,24 @@ protocol RequestTrace: NSObjectProtocol {
 
 extension RadarTraceSpan: RequestTrace {}
 
+// Swift's view of `RadarAPIRequesting` in RadarAPIHelper.h, which Swift in the framework can't import. The client
+// sends its callback requests through it, so tests can replace the helper with a mock.
+protocol APIRequesting: AnyObject {
+    // swiftlint:disable:next function_parameter_count
+    func request(
+        withMethod method: String, url: String, headers: [AnyHashable: Any]?, params: [AnyHashable: Any]?,
+        logPayload: Bool, completionHandler: RadarAPIHelper.Completion?)
+
+    // swiftlint:disable:next function_parameter_count
+    func request(
+        withMethod method: String, url: String, headers: [AnyHashable: Any]?, params: [AnyHashable: Any]?,
+        logPayload: Bool, prepareRequest: RadarAPIHelper.Preparation?,
+        preparationFailureHandler: ((NSError) -> Void)?, trace: RequestTrace?,
+        completionHandler: RadarAPIHelper.Completion?)
+}
+
+extension RadarAPIHelper: APIRequesting {}
+
 extension RadarAPIHelper {
     typealias Preparation = (URLRequest, NSErrorPointer) -> URLRequest?
     typealias Completion = (RadarStatus, [AnyHashable: Any]?, NSError?) -> Void

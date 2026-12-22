@@ -34,7 +34,7 @@ extension RadarSerializedTests {
             fixture.apiHelperMock.mockResponse = try RadarSDKTestResources.jsonDictionary(fromResource: "get_config_response")
 
             let (status, config) = await awaitCompletion { resume in
-                RadarAPIClient.sharedInstance().getConfigForUsage("sdkConfigUpdate", verified: false) { status, config in
+                RadarAPIClient.shared.getConfigForUsage("sdkConfigUpdate", verified: false) { status, config in
                     resume((status, config))
                 }
             }

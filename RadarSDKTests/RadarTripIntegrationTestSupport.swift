@@ -54,7 +54,7 @@ enum RadarTripIntegrationTestSupport {
                 externalId: "store-1"
             ),
         ]
-        RadarAPIClient.sharedInstance().apiHelper = apiHelperMock
+        RadarAPIClient.shared.apiHelper = apiHelperMock
     }
 
     private static func multiLegTripDictionary() -> [String: Any] {
@@ -80,7 +80,7 @@ enum RadarTripIntegrationTestSupport {
     static func lastRequestWasCompletedLegUpdate() -> Bool {
         guard
             let apiHelperMock =
-                RadarAPIClient.sharedInstance().apiHelper
+                RadarAPIClient.shared.apiHelper
                 as? RadarAPIHelperMock
         else {
             return false
@@ -104,7 +104,7 @@ enum RadarTripIntegrationTestSupport {
     static func lastRequestWasLegReorder() -> Bool {
         guard
             let apiHelperMock =
-                RadarAPIClient.sharedInstance().apiHelper
+                RadarAPIClient.shared.apiHelper
                 as? RadarAPIHelperMock,
             let legIds =
                 apiHelperMock.lastParams?["legs"] as? [String]

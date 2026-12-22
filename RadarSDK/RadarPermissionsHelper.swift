@@ -18,7 +18,7 @@ protocol RadarPermissionsHelping: Sendable {
     func currentLocationAuthorizationStatus() -> CLAuthorizationStatus
     func locationAccuracyAuthorization() -> CLAccuracyAuthorization
     func isRangingAvailable() -> Bool
-    var bluetoothAuthorization: NSNumber? { get }
+    var bluetoothAuthorization: Bool? { get }
 }
 
 // Mock `RadarPermissionsHelping` instead of subclassing this: it's `final`, and a `final` class's
@@ -26,15 +26,11 @@ protocol RadarPermissionsHelping: Sendable {
 @objc(RadarPermissionsHelper) @objcMembers
 final class RadarPermissionsHelperSwift: NSObject, RadarPermissionsHelping, Sendable {
     // Reading the class property avoids starting a Bluetooth manager that could prompt the user.
-    var bluetoothAuthorization: NSNumber? {
+    var bluetoothAuthorization: Bool? {
         Self.bluetoothAuthorization(for: CBManager.authorization)
     }
 
-    static func bluetoothAuthorizationQueryValue(_ authorization: NSNumber?) -> String? {
-        authorization.map { String($0.boolValue) }
-    }
-
-    @nonobjc static func bluetoothAuthorization(for status: CBManagerAuthorization) -> NSNumber? {
+    @nonobjc static func bluetoothAuthorization(for status: CBManagerAuthorization) -> Bool? {
         switch status {
         case .allowedAlways: return true
         case .denied, .restricted: return false

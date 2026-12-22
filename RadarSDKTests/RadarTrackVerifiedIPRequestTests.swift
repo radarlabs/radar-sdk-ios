@@ -83,7 +83,7 @@ final class RadarTrackVerifiedIPRequestTests: XCTestCase {
 
         helper = MainQueueAPIHelperMock()
         helper.mockStatus = .success
-        RadarAPIClient.sharedInstance().apiHelper = helper
+        RadarAPIClient.shared.apiHelper = helper
 
         delegate = IPTrackDelegate()
         holder.delegate = delegate
@@ -287,12 +287,34 @@ final class RadarTrackVerifiedIPRequestTests: XCTestCase {
         XCTAssertEqual(result.token?.verificationLevel, .precise)
     }
 
+    func test_verifiedTracksKeepUnsentReplays() {
+        let buffer = RadarReplayBuffer.sharedInstance
+        for location in [nil, CLLocation(latitude: 40, longitude: -74)] {
+            buffer.mutableReplayBuffer = [RadarReplay(params: ["latitude": 42.0])]
+            let result = track(response: jwsResponse(), location: location)
+
+            XCTAssertEqual(result.status, .success)
+            XCTAssertEqual(buffer.flushableReplays.count, 1)
+            XCTAssertEqual(buffer.flushableReplays.first?.replayParams["latitude"] as? Double, 42.0)
+        }
+    }
+
     func test_ipFailureDoesNotReplayOrStoreLocation() {
         let result = track(response: [:], location: nil, status: .errorNetwork)
 
         XCTAssertEqual(result.status, .errorNetwork)
         XCTAssertTrue(RadarReplayBuffer.sharedInstance.flushableReplays.isEmpty)
         XCTAssertEqual(delegate.failures, [.errorNetwork])
+    }
+
+    func test_preciseResponseWithoutEventsReportsServerErrorToDelegateAndCaller() {
+        var response = jwsResponse()
+        response["events"] = nil
+
+        let result = track(response: response, location: CLLocation(latitude: 40, longitude: -74))
+
+        XCTAssertEqual(result.status, .errorServer)
+        XCTAssertEqual(delegate.failures, [.errorServer])
     }
 
     func test_ipJWSResponseWithoutEventsFails() {

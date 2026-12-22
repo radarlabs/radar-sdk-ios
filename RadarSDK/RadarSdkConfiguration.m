@@ -6,7 +6,7 @@
 //
 
 #import "RadarSdkConfiguration.h"
-#import "RadarAPIClient.h"
+#import "RadarAPIClient+Internal.h"
 #import "RadarSettings.h"
 
 #if __has_include(<RadarSDK/RadarSDK-Swift.h>)

@@ -7,8 +7,9 @@
 //
 
 import CoreLocation
-import RadarSDK
 import Testing
+
+@testable import RadarSDK
 
 private struct TripLegUpdateResult {
     let status: RadarStatus
@@ -34,7 +35,7 @@ extension RadarSerializedTests {
 
             let apiHelperMock = RadarAPIHelperMock()
             apiHelperMock.mockStatus = .success
-            RadarAPIClient.sharedInstance().apiHelper = apiHelperMock
+            RadarAPIClient.shared.apiHelper = apiHelperMock
 
             let locationManagerMock = TrackingCLLocationManager()
             let locationManager = RadarLocationManager.sharedInstance()
