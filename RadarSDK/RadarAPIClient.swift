@@ -20,7 +20,10 @@ public final class RadarAPIClient: Sendable {
 
     let apiHelper: RadarAPIHelper
 
-    init(apiHelper: RadarAPIHelper? = nil) {
+    private let permissionsHelper: any RadarPermissionsHelping
+
+    init(apiHelper: RadarAPIHelper? = nil, permissionsHelper: any RadarPermissionsHelping = RadarPermissionsHelperSwift()) {
+        self.permissionsHelper = permissionsHelper
         if let apiHelper {
             self.apiHelper = apiHelper
         } else {
@@ -193,7 +196,7 @@ public final class RadarAPIClient: Sendable {
             "id": RadarSettings.id,
             "locationAuthorization": RadarUtils.locationAuthorization,
             "locationAccuracyAuthorization": RadarUtils.locationAccuracyAuthorization,
-            "bluetoothAuthorization": RadarPermissionsHelperSwift.bluetoothAuthorizationQueryValue,
+            "bluetoothAuthorization": RadarPermissionsHelperSwift.bluetoothAuthorizationQueryValue(permissionsHelper.bluetoothAuthorization),
             "notificationAuthorization": String(RadarState.shared.notificationPermissionGranted),
             "usage": usage,
             "verified": String(host == .verifiedHost || host == .verifiedSecondaryHost),

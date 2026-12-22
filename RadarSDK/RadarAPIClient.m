@@ -165,7 +165,7 @@
     }
     NSString *notificationAuthorization = RadarState.shared.notificationPermissionGranted ? @"true" : @"false";
     [queryString appendFormat:@"&notificationAuthorization=%@", notificationAuthorization];
-    NSString *bluetoothAuthorization = [RadarPermissionsHelper bluetoothAuthorizationQueryValue];
+    NSString *bluetoothAuthorization = [RadarPermissionsHelper bluetoothAuthorizationQueryValue:self.permissionsHelper.bluetoothAuthorization];
     if (bluetoothAuthorization) {
         [queryString appendFormat:@"&bluetoothAuthorization=%@", bluetoothAuthorization];
     }
@@ -462,7 +462,7 @@
         params[@"locationAccuracyAuthorization"] = locationAccuracyAuthorization;
     }
     params[@"notificationAuthorization"] = @(RadarState.shared.notificationPermissionGranted);
-    params[@"bluetoothAuthorization"] = [RadarPermissionsHelper bluetoothAuthorization];
+    params[@"bluetoothAuthorization"] = self.permissionsHelper.bluetoothAuthorization;
 
     params[@"trackingOptions"] = [options dictionaryValue];
 

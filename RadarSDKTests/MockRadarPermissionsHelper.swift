@@ -12,6 +12,7 @@ import Foundation
 @testable import RadarSDK
 
 final class MockRadarPermissionsHelper: RadarPermissionsHelping, @unchecked Sendable {
+    let bluetoothAuthorization: NSNumber? = nil
     private let lock = NSLock()
     private var _mockAuthorizationStatus: CLAuthorizationStatus = .authorizedAlways
     private var _mockRangingAvailable = true

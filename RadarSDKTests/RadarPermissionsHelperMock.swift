@@ -15,6 +15,7 @@ import Foundation
 final class RadarPermissionsHelperMock: NSObject, RadarPermissionsHelping, RadarObjCPermissionsHelping,
     @unchecked Sendable
 {
+    var bluetoothAuthorization: NSNumber?
     var mockLocationAuthorizationStatus: CLAuthorizationStatus = .notDetermined
     var mockLocationAccuracyAuthorization: CLAccuracyAuthorization = .fullAccuracy
 
