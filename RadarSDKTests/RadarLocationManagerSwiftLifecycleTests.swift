@@ -16,6 +16,11 @@ private func invokeGetLocation(on manager: RadarLocationManager) {
     manager.perform(NSSelectorFromString("getLocationWithCompletionHandler:"), with: nil)
 }
 
+/// Counts timer fires. The timer block is `@Sendable`, so a plain captured `var` won't compile.
+private final class FireCounter: @unchecked Sendable {
+    var count = 0
+}
+
 // Keep lifecycle seam tests together so the direct twins and their shared host stay easy to compare.
 // swiftlint:disable file_length
 
@@ -383,6 +388,25 @@ extension RadarSerializedTests {
             #expect(host.startedInterval() == 20)
             #expect(host.cancelPendingShutdownCallCount == 2)
             #expect(lowPowerLocationManager.startUpdatingLocationCallCount == 2)
+        }
+
+        @Test("FoundationTimers schedules a repeating timer that fires repeatedly on the current run loop")
+        @MainActor
+        func foundationTimersFiresRepeatedlyOnCurrentRunLoop() {
+            let fires = FireCounter()
+            let timer = FoundationTimers().schedule(after: 0.01, repeats: true) { _ in
+                fires.count += 1
+            }
+            defer { timer.invalidate() }
+
+            #expect(timer.isValid)
+
+            let deadline = Date().addingTimeInterval(5)
+            while fires.count < 2 && Date() < deadline {
+                RunLoop.current.run(until: Date().addingTimeInterval(0.01))
+            }
+
+            #expect(fires.count >= 2)
         }
 
         // MARK: - stopUpdates

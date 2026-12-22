@@ -25,6 +25,7 @@ enum RadarLocationManagerSwiftTestHelpers {
     ) rethrows {
         clearState()
         defer { clearState() }
+        defer { RadarLocationManagerSwift.timerScheduler = FoundationTimers() }
 
         let bridge = MockRadarSwiftBridge()
         let originalBridge = RadarSwift.bridge

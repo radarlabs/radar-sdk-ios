@@ -183,6 +183,7 @@
 		B0A0F0032FBC000100111111 /* RadarLocationManagerSwiftSeamTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0A0F0072FBC000100111111 /* RadarLocationManagerSwiftSeamTests.swift */; };
 		B0A0F0082FBC000100111111 /* RadarLocationManagerSwift.h in Headers */ = {isa = PBXBuildFile; fileRef = B0A0F0092FBC000100111111 /* RadarLocationManagerSwift.h */; };
 		B0A0F0142FBC000100111111 /* RadarLocationManagerSwiftTestHelpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0A0F0152FBC000100111111 /* RadarLocationManagerSwiftTestHelpers.swift */; };
+		C1F0A0E22FBD000100222222 /* ManualTimers.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1F0A0E22FBD000100333333 /* ManualTimers.swift */; };
 		B0A0F0162FBC000100111111 /* TrackingCLLocationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0A0F0172FBC000100111111 /* TrackingCLLocationManager.swift */; };
 		B0A0F0182FBC000100111111 /* RadarLocationManagerSwiftBeaconSyncTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0A0F0192FBC000100111111 /* RadarLocationManagerSwiftBeaconSyncTests.swift */; };
 		B0A0F0202FBC000100111111 /* RadarLocationManagerSwiftRegionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0A0F0212FBC000100111111 /* RadarLocationManagerSwiftRegionTests.swift */; };
@@ -299,6 +300,7 @@
 		C1F0A0092FBD000100222222 /* RadarLocationManager+SwiftSend.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1F0A00A2FBD000100222222 /* RadarLocationManager+SwiftSend.swift */; };
 		C1F0A00B2FBD000100222222 /* RadarLocationManagerSwiftSendLocationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1F0A00C2FBD000100222222 /* RadarLocationManagerSwiftSendLocationTests.swift */; };
 		C1F0A0D12FBD000100222222 /* RadarLocationManager+SwiftCompletion.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1F0A0D12FBD000100333333 /* RadarLocationManager+SwiftCompletion.swift */; };
+		C1F0A0E12FBD000100222222 /* RadarLocationManager+SwiftTimers.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1F0A0E12FBD000100333333 /* RadarLocationManager+SwiftTimers.swift */; };
 		C1F0A0D22FBD000100222222 /* RadarLocationManager+SwiftMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1F0A0D22FBD000100333333 /* RadarLocationManager+SwiftMotion.swift */; };
 		C1F0A0D32FBD000100222222 /* RadarLocationManagerSwiftCompletionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1F0A0D32FBD000100333333 /* RadarLocationManagerSwiftCompletionTests.swift */; };
 		C1F0A0D42FBD000100222222 /* RadarLocationManagerSwiftMotionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1F0A0D42FBD000100333333 /* RadarLocationManagerSwiftMotionTests.swift */; };
@@ -632,6 +634,7 @@
 		B0A0F0072FBC000100111111 /* RadarLocationManagerSwiftSeamTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarLocationManagerSwiftSeamTests.swift; sourceTree = "<group>"; };
 		B0A0F0092FBC000100111111 /* RadarLocationManagerSwift.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RadarLocationManagerSwift.h; sourceTree = "<group>"; };
 		B0A0F0152FBC000100111111 /* RadarLocationManagerSwiftTestHelpers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarLocationManagerSwiftTestHelpers.swift; sourceTree = "<group>"; };
+		C1F0A0E22FBD000100333333 /* ManualTimers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManualTimers.swift; sourceTree = "<group>"; };
 		B0A0F0172FBC000100111111 /* TrackingCLLocationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackingCLLocationManager.swift; sourceTree = "<group>"; };
 		B0A0F0192FBC000100111111 /* RadarLocationManagerSwiftBeaconSyncTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarLocationManagerSwiftBeaconSyncTests.swift; sourceTree = "<group>"; };
 		B0A0F0212FBC000100111111 /* RadarLocationManagerSwiftRegionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarLocationManagerSwiftRegionTests.swift; sourceTree = "<group>"; };
@@ -749,6 +752,7 @@
 		C1F0A00A2FBD000100222222 /* RadarLocationManager+SwiftSend.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RadarLocationManager+SwiftSend.swift"; sourceTree = "<group>"; };
 		C1F0A00C2FBD000100222222 /* RadarLocationManagerSwiftSendLocationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarLocationManagerSwiftSendLocationTests.swift; sourceTree = "<group>"; };
 		C1F0A0D12FBD000100333333 /* RadarLocationManager+SwiftCompletion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RadarLocationManager+SwiftCompletion.swift"; sourceTree = "<group>"; };
+		C1F0A0E12FBD000100333333 /* RadarLocationManager+SwiftTimers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RadarLocationManager+SwiftTimers.swift"; sourceTree = "<group>"; };
 		C1F0A0D22FBD000100333333 /* RadarLocationManager+SwiftMotion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RadarLocationManager+SwiftMotion.swift"; sourceTree = "<group>"; };
 		C1F0A0D32FBD000100333333 /* RadarLocationManagerSwiftCompletionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarLocationManagerSwiftCompletionTests.swift; sourceTree = "<group>"; };
 		C1F0A0D42FBD000100333333 /* RadarLocationManagerSwiftMotionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RadarLocationManagerSwiftMotionTests.swift; sourceTree = "<group>"; };
@@ -1174,6 +1178,7 @@
 				C1F0A00A2FBD000100222222 /* RadarLocationManager+SwiftSend.swift */,
 				C1F0A0D22FBD000100333333 /* RadarLocationManager+SwiftMotion.swift */,
 				C1F0A0D12FBD000100333333 /* RadarLocationManager+SwiftCompletion.swift */,
+				C1F0A0E12FBD000100333333 /* RadarLocationManager+SwiftTimers.swift */,
 				B0A0F3012FBC000100111111 /* RadarRegionCleaner.swift */,
 				B0A0F3032FBC000100111111 /* RadarRegionCleaner+Internal.h */,
 				B0A0F0092FBC000100111111 /* RadarLocationManagerSwift.h */,
@@ -1299,6 +1304,7 @@
 				B0A0F0352FBC000100111111 /* RadarLocationManagerSwiftRTOTests.swift */,
 				B0A0F0072FBC000100111111 /* RadarLocationManagerSwiftSeamTests.swift */,
 				B0A0F0152FBC000100111111 /* RadarLocationManagerSwiftTestHelpers.swift */,
+				C1F0A0E22FBD000100333333 /* ManualTimers.swift */,
 				BA7794BE2FAD198B00E197CA /* RadarLogBufferTests.swift */,
 				BA7794BF2FAD198B00E197CA /* RadarLoggerTests.swift */,
 				F6B7E3C12F7600CC006A5A24 /* RadarNotificationHelperRefreshTest.swift */,
@@ -1891,6 +1897,7 @@
 				C1F0A0092FBD000100222222 /* RadarLocationManager+SwiftSend.swift in Sources */,
 				C1F0A0D22FBD000100222222 /* RadarLocationManager+SwiftMotion.swift in Sources */,
 				C1F0A0D12FBD000100222222 /* RadarLocationManager+SwiftCompletion.swift in Sources */,
+				C1F0A0E12FBD000100222222 /* RadarLocationManager+SwiftTimers.swift in Sources */,
 				B0A0F3002FBC000100111111 /* RadarRegionCleaner.swift in Sources */,
 				BA8647AB2F6C4CD800F1A199 /* RadarFileStorage.swift in Sources */,
 				0107AAB02622016B008AB52F /* RadarPlace.m in Sources */,
@@ -2010,6 +2017,7 @@
 				F6B7E3BF2F760001006A5A24 /* RadarNotificationTest.swift in Sources */,
 				B0A0F0032FBC000100111111 /* RadarLocationManagerSwiftSeamTests.swift in Sources */,
 				B0A0F0142FBC000100111111 /* RadarLocationManagerSwiftTestHelpers.swift in Sources */,
+				C1F0A0E22FBD000100222222 /* ManualTimers.swift in Sources */,
 				B0A0F0162FBC000100111111 /* TrackingCLLocationManager.swift in Sources */,
 				B0A0F0182FBC000100111111 /* RadarLocationManagerSwiftBeaconSyncTests.swift in Sources */,
 				B0A0F0202FBC000100111111 /* RadarLocationManagerSwiftRegionTests.swift in Sources */,
