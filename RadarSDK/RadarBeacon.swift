@@ -202,7 +202,7 @@ public final class RadarBeacon: NSObject, @unchecked Sendable {
         dict["minor"] = rawMinor
         let strength = rssi
         if strength != 0 { dict["rssi"] = strength }
-        if externalId != nil { dict["metadata"] = metadata }
+        dict["metadata"] = metadata
         dict["geometry"] = geometry?.dictionaryValue()
         return dict
     }
