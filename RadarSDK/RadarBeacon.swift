@@ -91,7 +91,7 @@ private struct GeoJSONPoint: Codable, Sendable {
 public final class RadarBeacon: NSObject, @unchecked Sendable {
     /// The Radar ID of the beacon.
     public let _id: String?  // swiftlint:disable:this identifier_name
-    /// The beacon description, separate from the NSObject description.
+    /// The description of the beacon. Not to be confused with the `NSObject` `description` property.
     public let __description: String?  // swiftlint:disable:this identifier_name
     /// The tag of the beacon.
     public let tag: String?
@@ -118,7 +118,7 @@ public final class RadarBeacon: NSObject, @unchecked Sendable {
     private let lock = NSLock()
     private var signal: Int
 
-    /// The RSSI of the beacon, or 0 if unavailable.
+    /// The RSSI of the beacon, or 0 if not available.
     public var rssi: Int { lock.withLock { signal } }
 
     func setRssi(_ value: Int) {

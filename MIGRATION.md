@@ -1,5 +1,9 @@
 # Migration guides
 
+## 4.2.x to 4.3.0
+
+- `RadarPlace`, `RadarBeacon`, and `RadarSegment` are now declared in Swift and are `final`. They keep a public `init()`, but subclasses no longer compile. Objective-C files that import only `<RadarSDK/RadarEvent.h>` and then use these classes' members must import the whole SDK instead, with `@import RadarSDK;` or `#import <RadarSDK/RadarSDK.h>`.
+
 ## 4.0.x to 4.1.0
 
 ### Public API changes

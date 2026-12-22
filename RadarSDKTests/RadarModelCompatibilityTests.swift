@@ -38,6 +38,12 @@ struct RadarModelCompatibilityTests {
         #expect(RadarBeacon.array(for: nil) == nil)
     }
 
+    @Test func placeKeepsValidCategories() throws {
+        let place = try #require(
+            RadarPlace(object: ["_id": "1", "name": "Shop", "categories": ["store", NSNull(), 1, "food"]] as [String: Any]))
+        #expect(place.categories == ["store", "food"])
+    }
+
     @Test func beaconIdentityAndSignal() throws {
         let beacon = try #require(
             RadarBeacon(object: [

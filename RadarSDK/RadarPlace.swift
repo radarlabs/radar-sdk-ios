@@ -75,18 +75,22 @@ public final class RadarPlace: NSObject {
     public let _id: String  // swiftlint:disable:this identifier_name
     /// The name of the place.
     public let name: String
-    /// The categories of the place.
+    /// The categories of the place. For a full list of categories, see https://radar.com/documentation/places/categories.
+    ///
     /// - SeeAlso: https://radar.com/documentation/places/categories
     public let categories: [String]
-    /// The chain of the place, if known.
+    /// The chain of the place, if known. May be `nil` for places without a chain. For a full list of chains, see https://radar.com/documentation/places/chains.
+    ///
     /// - SeeAlso: https://radar.com/documentation/places/chains
     public let chain: RadarChain?
     /// The location of the place.
     public let location: RadarCoordinate
-    /// The group for the place, if any.
+    /// The group for the place, if any. For a full list of groups, see https://radar.com/documentation/places/groups.
+    ///
     /// - SeeAlso: https://radar.com/documentation/places/groups
     public let group: String?
-    /// The metadata for the place, if part of a group.
+    /// The metadata for the place, if part of a group. For details of metadata fields see https://radar.com/documentation/places/groups.
+    ///
     /// - SeeAlso: https://radar.com/documentation/places/groups
     public let metadata: [AnyHashable: Any]?
     /// The address of the place.
@@ -115,8 +119,10 @@ public final class RadarPlace: NSObject {
             let name = dict["name"] as? String,
             let location = RadarCoordinate(modelPoint: dict["location"])
         else { return nil }
+        // Casting the whole array would drop every category when one element is not a string.
+        let categories = (dict["categories"] as? NSArray)?.compactMap { $0 as? String }
         self.init(
-            id: id, name: name, categories: dict["categories"] as? [String],
+            id: id, name: name, categories: categories,
             chain: dict["chain"].flatMap(RadarChain.init(object:)), location: location,
             group: dict["group"] as? String, metadata: dict["metadata"] as? [AnyHashable: Any],
             address: dict["address"].flatMap(RadarAddress.init(object:)))
@@ -128,13 +134,17 @@ public final class RadarPlace: NSObject {
         return items.map(RadarPlace.init(object:)) as? [RadarPlace]
     }
 
-    /// Returns true if the place belongs to the specified chain.
+    /// Returns a boolean indicating whether the place is part of the specified chain.
+    ///
+    /// - Returns: A boolean indicating whether the place is part of the specified chain.
     public func isChain(_ slug: String?) -> Bool {
         guard let slug else { return false }
         return chain?.slug == slug
     }
 
-    /// Returns true if the place has the specified category.
+    /// Returns a boolean indicating whether the place has the specified category.
+    ///
+    /// - Returns: A boolean indicating whether the place has the specified category.
     public func hasCategory(_ category: String?) -> Bool {
         guard let category else { return false }
         return categories.contains(category)
