@@ -182,7 +182,7 @@ xcodebuild -project RadarSDK.xcodeproj -scheme RadarSDKE2EPermissionUITests \
 
 ## Run in CI
 
-`.github/workflows/e2e.yml` runs this scheme against staging in two lanes at the same time: on BrowserStack real devices, one each on iOS 15, 16, 17, 18, 26 and 27, and on an iOS 26.2 simulator on the CI runner. It runs:
+`.github/workflows/e2e.yml` runs this scheme against staging in two lanes: on BrowserStack real devices, one each on iOS 15, 16, 17, 18, 26 and 27, and on an iOS 26.2 simulator on the CI runner. It runs:
 
 - on a PR with the `run-e2e` label, when the label is added and on each push after that: the simulator lane only
 - on each push to `master`, after the merge queue merges: the simulator lane only
@@ -253,7 +253,7 @@ Set the production secret on the `production` environment only. Restrict that en
 
 ### Testmo
 
-Each CI run reports its results to the Native SDKs project in Testmo, after failed tests too. Each lane uploads its JUnit files as an artifact. The report job runs after both lanes, even when one fails, and runs `.github/scripts/report-e2e-to-testmo.sh`. Only when there are results does it create one automation run, with source `radar-sdk-ios-e2e` and the **iOS SDK** configuration, add the results of the lanes that ran, link the Actions run and, when the BrowserStack lane ran, the BrowserStack build, and complete the run. Each JUnit file is a thread, with its name in the **Device** field: one per BrowserStack device and one for the simulator, `iOS 26.2 Simulator`. BrowserStack doesn't return failure messages, so a failed test links to its BrowserStack session.
+Each CI run reports its results to the Native SDKs project in Testmo, after failed tests too. Each lane uploads its JUnit files as an artifact. The report job runs after both lanes, even when one fails, and runs `.github/scripts/report-e2e-to-testmo.sh`. Only when there are results does it create one automation run, with source `radar-sdk-ios-e2e` and the **iOS SDK** configuration, add the results of the lanes that ran, link the Actions run and, when a BrowserStack build was started, that build, and complete the run. Each JUnit file is a thread, with its name in the **Device** field: one per BrowserStack device and one for the simulator, `iOS 26.2 Simulator`. BrowserStack doesn't return failure messages, so a failed test links to its BrowserStack session.
 
 Testmo gets whatever JUnit files the lanes uploaded, so a lane that fails before it writes results shows no thread in Testmo. Check the Actions run for it. A skipped or cancelled CI run, or one where no lane wrote results, creates no Testmo run. Re-running failed jobs reports to a new Testmo run.
 
