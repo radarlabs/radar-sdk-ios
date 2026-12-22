@@ -781,10 +781,17 @@ RADAR_API_SURFACE NSDictionary<NSString *, id> *_Nonnull call_RadarInAppMessage_
 
 #pragma mark - RadarInAppMessageDelegate
 
-RADAR_API_SURFACE Class class_RadarInAppMessageDelegate(void) { return [RadarInAppMessageDelegate class]; }
-RADAR_API_SURFACE void call_RadarInAppMessageDelegate_class_loadImage_completionHandler(NSString *_Nonnull a0, void (^_Nonnull a1)(UIImage *_Nullable)) {
-    [RadarInAppMessageDelegate loadImage:a0 completionHandler:a1];
+// Apps subclass this to customize messages. A Swift-implemented class fails to compile here.
+@interface RadarInAppMessageDelegateSubclass : RadarInAppMessageDelegate
+@end
+
+@implementation RadarInAppMessageDelegateSubclass
+- (void)onNewInAppMessage:(RadarInAppMessage *)message {
+    [super onNewInAppMessage:message];
 }
+@end
+
+RADAR_API_SURFACE Class class_RadarInAppMessageDelegate(void) { return [RadarInAppMessageDelegate class]; }
 RADAR_API_SURFACE void call_RadarInAppMessageDelegate_createInAppMessageView_onDismiss_onInAppMessageClicked_completionHandler(
     RadarInAppMessageDelegate *obj, RadarInAppMessage *_Nonnull a0, void (^_Nonnull a1)(void), void (^_Nonnull a2)(void), void (^_Nonnull a3)(UIViewController *_Nonnull)) {
     [obj createInAppMessageView:a0 onDismiss:a1 onInAppMessageClicked:a2 completionHandler:a3];

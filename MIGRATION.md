@@ -2,7 +2,8 @@
 
 ## 4.2.x to 4.3.0
 
-- `RadarPlace`, `RadarBeacon`, and `RadarSegment` are now declared in Swift and are `final`. They keep a public `init()`, but subclasses no longer compile. Objective-C files that import only `<RadarSDK/RadarEvent.h>` and then use these classes' members must import the whole SDK instead, with `@import RadarSDK;` or `#import <RadarSDK/RadarSDK.h>`.
+- `RadarPlace`, `RadarBeacon`, `RadarSegment`, `RadarGeofence`, and `RadarInAppMessage` are now declared in Swift and are `final`. They keep a public `init()`, but subclasses no longer compile. Objective-C files that import only a single header, such as `<RadarSDK/RadarEvent.h>` or `<RadarSDK/RadarInAppMessageDelegate.h>`, and then use these classes' members must import the whole SDK instead, with `@import RadarSDK;` or `#import <RadarSDK/RadarSDK.h>`.
+- `RadarInAppMessage` exposes its properties to Swift again. `RadarInAppMessage_Swift` is now another name for `RadarInAppMessage`, so existing casts still compile, but the compiler warns that a conditional cast always succeeds. Remove the cast and read the properties directly.
 
 ## 4.0.x to 4.1.0
 

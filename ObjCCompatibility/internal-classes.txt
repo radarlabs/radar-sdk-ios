@@ -3,6 +3,7 @@
 # One class per line, followed by `#` and the reason.
 
 RadarDelegateHolder_Swift          # Swift half of the RadarDelegateHolder migration; apps set delegates through Radar
+RadarInAppMessageDelegate_Swift    # Swift twin of RadarInAppMessageDelegate, which stays in RadarInAppMessageDelegate.h so Objective-C apps can subclass it
 RadarEventNotifications            # Public only so the SDK's Objective-C notification code can call it
 RadarNotificationSwizzling         # Public only so the SDK's Objective-C notification code can call it
 RadarNotificationUtils             # Public only so the SDK's Objective-C notification code can call it

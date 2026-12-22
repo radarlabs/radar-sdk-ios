@@ -8,7 +8,7 @@
 import Foundation
 import SwiftUI
 
-@objc(RadarInAppMessageDelegate)
+@objc(RadarInAppMessageDelegate_Swift)
 @objcMembers
 @MainActor
 open class RadarInAppMessageDelegate: NSObject, RadarInAppMessageProtocol {

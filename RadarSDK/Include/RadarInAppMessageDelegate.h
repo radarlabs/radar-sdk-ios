@@ -38,4 +38,15 @@ NS_SWIFT_UI_ACTOR
 
 @end
 
+// This is the default implementation class
+// you can override specific methods of this class instead of having to implement every method
+// of the protocol
+NS_SWIFT_NAME(RadarInAppMessageDelegate)
+NS_SWIFT_UI_ACTOR
+@interface RadarInAppMessageDelegate : NSObject <RadarInAppMessageProtocol>
+
+- (instancetype) init;
+
+@end
+
 NS_ASSUME_NONNULL_END

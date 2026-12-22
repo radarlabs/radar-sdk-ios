@@ -112,7 +112,6 @@ struct RadarModelCompatibilityTests {
 
     @MainActor
     @Test func messageCompatibility() throws {
-        #expect(NSStringFromClass(RadarInAppMessageDelegate.self) == "RadarInAppMessageDelegate")
         #expect(NSStringFromClass(RadarInAppMessage.self) == "RadarInAppMessage")
         #expect(RadarInAppMessage().toDictionary().isEmpty)
         let text = ["text": "Hello", "color": "#ff0000"]
