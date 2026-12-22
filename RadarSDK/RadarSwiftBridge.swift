@@ -41,7 +41,6 @@ protocol RadarSwiftBridgeProtocol {
     func logCampaignConversion(name: String, metadata: [String: Any], campaign: String?)
     func createUser(dict: [String: Any]) -> RadarUser?
     func createGeofence(dict: [String: Any]) -> RadarGeofence?
-    func createPlace(dict: [String: Any]) -> RadarPlace?
     func isForeground() -> Bool
     // `Radar.stringForMotionAuthorizationStatus` is declared in Radar+Internal.h, which Swift can't see.
     func motionAuthorizationString() -> String
@@ -90,14 +89,11 @@ protocol RadarSwiftBridgeProtocol {
         completionHandler: @escaping (RadarStatus, [RadarAddress]?) -> Void)
 }
 
-/// Builds Objective-C models whose parsers are internal. Matches `RadarModelFactoryProtocol` in
+/// Builds geofences, whose Objective-C parser is internal. Matches `RadarModelFactoryProtocol` in
 /// `RadarSwiftBridge.h`.
 @objc
 protocol RadarModelFactoryProtocol {
     func createGeofence(dict: [String: Any]) -> RadarGeofence?
-    func createPlace(dict: [String: Any]) -> RadarPlace?
-    func createBeacon(dict: [String: Any]) -> RadarBeacon?
-    func createSegment(dict: [String: Any]) -> RadarSegment?
 }
 
 /// What the Swift `RadarAPIClient` needs from Objective-C classes whose headers Swift can't see. Matches

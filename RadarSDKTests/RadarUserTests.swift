@@ -92,8 +92,7 @@ private func fullUserObject() -> [String: Any] {
     return object
 }
 
-// Geofences, beacons, places, and segments are built by `RadarSwift.modelFactory`, not
-// `RadarSwift.bridge`. These tests clear the global bridge, as before `Radar.initialize`, to check
+// Geofences are built by `RadarSwift.modelFactory`, not `RadarSwift.bridge`. These tests clear the global bridge, as before `Radar.initialize`, to check
 // that parsing doesn't depend on it.
 extension RadarSerializedTests {
     @Suite(.serialized)

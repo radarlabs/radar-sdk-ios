@@ -111,9 +111,8 @@ public final class RadarEvent: NSObject {
     // Parsing matches the Objective-C implementation: wrongly typed fields are ignored, but a
     // missing `_id` or `createdAt`, a `location` that is present but malformed, or an alternate
     // place that fails to parse returns nil. A missing `location` or `actualCreatedAt` is nil;
-    // conversion events have neither. Geofences, places, and beacons are Objective-C models with internal
-    // parsers, so they're built through `RadarSwift.modelFactory`, which is installed when the
-    // framework loads.
+    // conversion events have neither. Geofences are Objective-C models with an internal parser, so
+    // they're built through `RadarSwift.modelFactory`, which is installed when the framework loads.
     @objc(initWithObject:)
     init?(object: Any?) {
         guard let dict = object as? NSDictionary,
@@ -131,7 +130,6 @@ public final class RadarEvent: NSObject {
             location = parsed
         }
 
-        let factory = RadarSwift.modelFactory
         let alternatePlacesArray = dict["alternatePlaces"] as? NSArray
         let alternatePlaces = alternatePlacesArray.flatMap(RadarPlace.places(from:))
         if alternatePlacesArray != nil && alternatePlaces == nil {
@@ -143,14 +141,14 @@ public final class RadarEvent: NSObject {
         actualCreatedAt = Self.date(from: dict["actualCreatedAt"])
         live = (dict["live"] as? NSNumber)?.boolValue ?? false
         (type, conversionName) = Self.typeAndConversionName(from: dict["type"])
-        geofence = (dict["geofence"] as? [String: Any]).flatMap { factory?.createGeofence(dict: $0) }
-        place = (dict["place"] as? [String: Any]).flatMap { factory?.createPlace(dict: $0) }
+        geofence = (dict["geofence"] as? [String: Any]).flatMap { RadarSwift.modelFactory?.createGeofence(dict: $0) }
+        place = dict["place"].flatMap { RadarPlace(object: $0) }
         region = RadarRegion(object: dict["region"])
-        beacon = (dict["beacon"] as? [String: Any]).flatMap { factory?.createBeacon(dict: $0) }
+        beacon = dict["beacon"].flatMap { RadarBeacon(object: $0) }
         trip = dict["trip"].flatMap { RadarTrip(object: $0) }
         fraud = dict["fraud"].flatMap { RadarFraud(object: $0) }
         self.alternatePlaces = alternatePlaces
-        verifiedPlace = (dict["verifiedPlace"] as? [String: Any]).flatMap { factory?.createPlace(dict: $0) }
+        verifiedPlace = dict["verifiedPlace"].flatMap { RadarPlace(object: $0) }
         verification = Self.verification(for: dict["verification"] as? NSNumber)
         confidence = Self.confidence(for: dict["confidence"] as? NSNumber)
         duration = (dict["duration"] as? NSNumber)?.floatValue ?? 0
