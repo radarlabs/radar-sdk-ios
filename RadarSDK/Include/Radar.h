@@ -24,6 +24,8 @@ NS_ASSUME_NONNULL_BEGIN
 @protocol RadarIndoorsProtocol;
 
 @class RadarAddress;
+@class RadarBeacon;
+@class RadarPlace;
 @class RadarEvent;
 @class RadarTripOptions;
 @class RadarInAppMessage;

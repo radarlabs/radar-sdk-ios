@@ -12,7 +12,6 @@
 #import <CoreLocation/CoreLocation.h>
 #import <Foundation/Foundation.h>
 
-#import "RadarBeacon.h"
 #import "RadarGeofence.h"
 #import "Radar.h"
 #import "RadarMeta.h"

@@ -17,7 +17,6 @@ FOUNDATION_EXPORT const unsigned char RadarSDKVersionString[];
 #import "RadarDelegate.h"
 #import "RadarEvent.h"
 #import "RadarGeofence.h"
-#import "RadarPlace.h"
 #import "RadarRouteMode.h"
 #import "RadarTrackingOptions.h"
 #import "RadarTrip.h"
@@ -39,6 +38,7 @@ FOUNDATION_EXPORT const unsigned char RadarSDKVersionString[];
 // Compatibility headers for classes now declared in RadarSDK-Swift.h. Listed here so the
 // umbrella covers every public header; each one only re-imports this file.
 #import "RadarAddress.h"
+#import "RadarBeacon.h"
 #import "RadarChain.h"
 #import "RadarCircleGeometry.h"
 #import "RadarContext.h"
@@ -47,6 +47,7 @@ FOUNDATION_EXPORT const unsigned char RadarSDKVersionString[];
 #import "RadarGeofenceGeometry.h"
 #import "RadarInitializeOptions.h"
 #import "RadarOperatingHours.h"
+#import "RadarPlace.h"
 #import "RadarPolygonGeometry.h"
 #import "RadarRegion.h"
 #import "RadarRevealRiskToken.h"
@@ -56,6 +57,7 @@ FOUNDATION_EXPORT const unsigned char RadarSDKVersionString[];
 #import "RadarRouteGeometry.h"
 #import "RadarRouteMatrix.h"
 #import "RadarRoutes.h"
+#import "RadarSegment.h"
 #import "RadarTimeZone.h"
 #import "RadarTripOptions.h"
 #import "RadarUser.h"

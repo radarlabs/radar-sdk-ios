@@ -78,30 +78,30 @@ struct RadarSegmentTests {
         #expect(decoded == original)
     }
 
-    // MARK: - Parity with the legacy ObjC RadarSegment
+    // MARK: - Parity with the public RadarSegment model
 
-    @Test("matches ObjC parsing of a valid payload")
+    @Test("matches RadarSegment parsing of a valid payload")
     func parityOnValidPayload() throws {
         let dict: [String: Any] = ["description": "Starbucks Visitors", "externalId": "starbucks-visitors"]
-        let objc = try #require(RadarSegment(object: dict))
+        let segment = try #require(RadarSegment(object: dict))
         let swift = try decode(#"{"description": "Starbucks Visitors", "externalId": "starbucks-visitors"}"#)
 
-        #expect(objc.__description == swift.description)
-        #expect(objc.externalId == swift.externalId)
+        #expect(segment.__description == swift.description)
+        #expect(segment.externalId == swift.externalId)
     }
 
-    @Test("matches ObjC serialization of a valid payload")
+    @Test("matches RadarSegment serialization of a valid payload")
     func parityOnSerialization() throws {
         let swift = RadarSegmentSwift(description: "d", externalId: "e")
-        let objc = try #require(RadarSegment(object: ["description": "d", "externalId": "e"]))
+        let segment = try #require(RadarSegment(object: ["description": "d", "externalId": "e"]))
 
-        let objcDict = try #require(objc.dictionaryValue() as? [String: String])
+        let segmentDict = try #require(segment.dictionaryValue() as? [String: String])
 
-        #expect(try encodeToDictionary(swift) == objcDict)
+        #expect(try encodeToDictionary(swift) == segmentDict)
     }
 
     @Test(
-        "rejects the same payloads ObjC rejects",
+        "rejects the same payloads RadarSegment rejects",
         arguments: [
             #"{"externalId": "e"}"#,
             #"{"description": "d"}"#,

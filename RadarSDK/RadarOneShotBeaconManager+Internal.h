@@ -10,7 +10,6 @@
 #import <Foundation/Foundation.h>
 
 #import "Radar.h"
-#import "RadarBeacon.h"
 
 NS_ASSUME_NONNULL_BEGIN
 

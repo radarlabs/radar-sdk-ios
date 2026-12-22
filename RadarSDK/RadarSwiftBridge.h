@@ -10,14 +10,12 @@
 #import "RadarGeofence.h"
 #import "RadarTrackingOptions.h"
 #import "RadarState.h"
-#import "RadarBeacon.h"
-#import "RadarPlace.h"
-#import "RadarSegment.h"
 #import <CoreLocation/CoreLocation.h>
 #import "Radar.h"
 
 @class RadarConfig;
 @class RadarEvent;
+@class RadarSegment;
 @class RadarTripOptions;
 @class RadarTraceSpan;
 @class RadarUser;
