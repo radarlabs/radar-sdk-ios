@@ -133,7 +133,7 @@ public final class RadarEvent: NSObject {
 
         let factory = RadarSwift.modelFactory
         let alternatePlacesArray = dict["alternatePlaces"] as? NSArray
-        let alternatePlaces = alternatePlacesArray.flatMap { Self.places(from: $0, factory: factory) }
+        let alternatePlaces = alternatePlacesArray.flatMap(RadarPlace.places(from:))
         if alternatePlacesArray != nil && alternatePlaces == nil {
             return nil
         }
@@ -273,18 +273,6 @@ extension RadarEvent {
             return (type, nil)
         }
         return (.conversion, string)
-    }
-
-    // Returns nil if any element isn't a dictionary or fails to parse.
-    private static func places(from array: NSArray, factory: RadarModelFactoryProtocol?) -> [RadarPlace]? {
-        var places: [RadarPlace] = []
-        for element in array {
-            guard let placeDict = element as? [String: Any], let place = factory?.createPlace(dict: placeDict) else {
-                return nil
-            }
-            places.append(place)
-        }
-        return places
     }
 
     // Like the Objective-C parser, reads the value through `-intValue`; other values are unverified.

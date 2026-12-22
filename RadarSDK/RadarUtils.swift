@@ -472,3 +472,16 @@ struct RadarError: Error {
         self.message = message
     }
 }
+
+extension Sequence {
+    /// Returns nil if `transform` returns nil for any element. Model arrays use this instead of
+    /// `compactMap` because one malformed element must reject the whole array.
+    func mapAll<T>(_ transform: (Element) -> T?) -> [T]? {
+        var result: [T] = []
+        for element in self {
+            guard let value = transform(element) else { return nil }
+            result.append(value)
+        }
+        return result
+    }
+}

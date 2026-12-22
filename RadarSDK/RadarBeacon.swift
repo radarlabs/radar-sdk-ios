@@ -173,8 +173,7 @@ public final class RadarBeacon: NSObject, @unchecked Sendable {
 
     @objc(beaconsFromObject:)
     static func beacons(from object: Any) -> [RadarBeacon]? {
-        guard let items = object as? [Any] else { return nil }
-        return items.map(RadarBeacon.init(object:)) as? [RadarBeacon]
+        (object as? [Any])?.mapAll(RadarBeacon.init(object:))
     }
 
     @objc(fromCLBeaconRegion:)

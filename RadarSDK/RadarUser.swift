@@ -225,12 +225,10 @@ public final class RadarUser: NSObject {
         self.location = location
         activityType = Self.activityType(for: dict["activityType"] as? String)
         geofences = (dict["geofences"] as? NSArray).flatMap { array in
-            Self.all(array) { factory?.createGeofence(dict: $0) }
+            array.mapAll { ($0 as? [String: Any]).flatMap { factory?.createGeofence(dict: $0) } }
         }
         place = (dict["place"] as? [String: Any]).flatMap { factory?.createPlace(dict: $0) }
-        beacons = (dict["beacons"] as? NSArray).flatMap { array in
-            Self.all(array) { factory?.createBeacon(dict: $0) }
-        }
+        beacons = dict["beacons"].flatMap(RadarBeacon.beacons(from:))
         stopped = Self.bool(dict["stopped"])
         foreground = Self.bool(dict["foreground"])
         country = RadarRegion(object: dict["country"])
@@ -296,19 +294,6 @@ public final class RadarUser: NSObject {
 
     static func bool(_ object: Any?) -> Bool {
         return (object as? NSNumber)?.boolValue ?? false
-    }
-
-    /// Returns nil if any element isn't a dictionary or fails to parse, like the Objective-C
-    /// `+geofencesFromObject:` and `+beaconsFromObject:` helpers.
-    private static func all<T>(_ array: NSArray, _ parse: ([String: Any]) -> T?) -> [T]? {
-        var result: [T] = []
-        for element in array {
-            guard let elementDict = element as? [String: Any], let parsed = parse(elementDict) else {
-                return nil
-            }
-            result.append(parsed)
-        }
-        return result
     }
 
     private static func location(from locationDict: NSDictionary, accuracy: Any?) -> CLLocation? {
