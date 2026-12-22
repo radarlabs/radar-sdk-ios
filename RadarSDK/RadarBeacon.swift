@@ -173,8 +173,7 @@ public final class RadarBeacon: NSObject, @unchecked Sendable {
 
     @objc(beaconsFromObject:)
     static func beacons(from object: Any) -> [RadarBeacon]? {
-        guard let items = object as? [Any] else { return nil }
-        return items.map(RadarBeacon.init(object:)) as? [RadarBeacon]
+        (object as? [Any])?.mapAll(RadarBeacon.init(object:))
     }
 
     @objc(fromCLBeaconRegion:)
@@ -203,7 +202,7 @@ public final class RadarBeacon: NSObject, @unchecked Sendable {
         dict["minor"] = rawMinor
         let strength = rssi
         if strength != 0 { dict["rssi"] = strength }
-        if externalId != nil { dict["metadata"] = metadata }
+        dict["metadata"] = metadata
         dict["geometry"] = geometry?.dictionaryValue()
         return dict
     }
@@ -216,6 +215,10 @@ public final class RadarBeacon: NSObject, @unchecked Sendable {
     }
 
     public override var hash: Int {
-        ((rawUUID as NSString?)?.hash ?? 0) ^ ((rawMajor as NSString?)?.hash ?? 0) ^ ((rawMinor as NSString?)?.hash ?? 0)
+        var hasher = Hasher()
+        hasher.combine(rawUUID)
+        hasher.combine(rawMajor)
+        hasher.combine(rawMinor)
+        return hasher.finalize()
     }
 }

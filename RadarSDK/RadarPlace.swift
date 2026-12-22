@@ -130,8 +130,7 @@ public final class RadarPlace: NSObject {
 
     @objc(placesFromObject:)
     static func places(from object: Any) -> [RadarPlace]? {
-        guard let items = object as? [Any] else { return nil }
-        return items.map(RadarPlace.init(object:)) as? [RadarPlace]
+        (object as? [Any])?.mapAll(RadarPlace.init(object:))
     }
 
     /// Returns a boolean indicating whether the place is part of the specified chain.

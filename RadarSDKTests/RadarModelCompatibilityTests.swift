@@ -53,7 +53,7 @@ struct RadarModelCompatibilityTests {
         #expect(beacon == ranged)
         #expect(beacon.hash == ranged.hash)
         #expect(beacon != RadarBeacon(uuid: "ABC", major: "1", minor: "3", rssi: -70))
-        #expect(beacon.dictionaryValue()["metadata"] == nil)
+        #expect(beacon.dictionaryValue()["metadata"] as? [String: String] == ["key": "value"])
         #expect(beacon.dictionaryValue()["rssi"] == nil)
         beacon.setRssi(-64)
         let dict = beacon.dictionaryValue()

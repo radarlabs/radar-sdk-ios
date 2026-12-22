@@ -7,11 +7,6 @@
 
 import Foundation
 
-struct RadarSegmentSwift: Codable, Sendable, Equatable {
-    let description: String
-    let externalId: String
-}
-
 /// Represents a user segment.
 @objc(RadarSegment)
 @objcMembers

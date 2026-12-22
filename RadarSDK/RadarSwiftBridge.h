@@ -15,7 +15,6 @@
 
 @class RadarConfig;
 @class RadarEvent;
-@class RadarSegment;
 @class RadarTripOptions;
 @class RadarTraceSpan;
 @class RadarUser;
@@ -50,7 +49,6 @@
 - (BOOL)canExit;
 - (RadarUser * _Nullable)createUserWithDict:(NSDictionary * _Nonnull)dict;
 - (RadarGeofence * _Nullable)createGeofenceWithDict:(NSDictionary * _Nonnull)dict;
-- (RadarPlace * _Nullable)createPlaceWithDict:(NSDictionary * _Nonnull)dict;
 - (BOOL)isForeground;
 - (NSString * _Nonnull)motionAuthorizationString;
 - (RadarTripOptions * _Nullable)getTripOptions;
@@ -95,13 +93,10 @@
         completionHandler:(void (^_Nonnull)(RadarStatus status, NSArray<RadarAddress *> *_Nullable addresses))completionHandler;
 @end
 
-// Builds Objective-C models whose parsers are internal. Installed when the framework loads, so
+// Builds geofences, whose Objective-C parser is internal. Installed when the framework loads, so
 // Swift model parsing doesn't depend on `Radar.initialize` the way `RadarSwift.bridge` does.
 @protocol RadarModelFactoryProtocol
 - (RadarGeofence * _Nullable)createGeofenceWithDict:(NSDictionary * _Nonnull)dict;
-- (RadarPlace * _Nullable)createPlaceWithDict:(NSDictionary * _Nonnull)dict;
-- (RadarBeacon * _Nullable)createBeaconWithDict:(NSDictionary * _Nonnull)dict;
-- (RadarSegment * _Nullable)createSegmentWithDict:(NSDictionary * _Nonnull)dict;
 @end
 
 @interface RadarSwiftBridge: NSObject<RadarSwiftBridgeProtocol, RadarModelFactoryProtocol>
