@@ -746,3 +746,56 @@ RADAR_API_SURFACE NSString *_Nonnull get_RadarSegment_externalId(RadarSegment *o
 RADAR_API_SURFACE RadarSegment *_Nonnull call_RadarSegment_init(void) { return [[RadarSegment alloc] init]; }
 RADAR_API_SURFACE NSArray<NSDictionary *> *_Nullable call_RadarSegment_class_arrayForSegments(NSArray<RadarSegment *> *_Nullable a0) { return [RadarSegment arrayForSegments:a0]; }
 RADAR_API_SURFACE NSDictionary *_Nonnull call_RadarSegment_dictionaryValue(RadarSegment *obj) { return [obj dictionaryValue]; }
+
+#pragma mark - RadarGeofence
+
+RADAR_API_SURFACE Class class_RadarGeofence(void) { return [RadarGeofence class]; }
+RADAR_API_SURFACE NSString *_Nonnull get_RadarGeofence__id(RadarGeofence *obj) { return obj._id; }
+RADAR_API_SURFACE NSString *_Nonnull get_RadarGeofence___description(RadarGeofence *obj) { return obj.__description; }
+RADAR_API_SURFACE NSString *_Nullable get_RadarGeofence_tag(RadarGeofence *obj) { return obj.tag; }
+RADAR_API_SURFACE NSString *_Nullable get_RadarGeofence_externalId(RadarGeofence *obj) { return obj.externalId; }
+RADAR_API_SURFACE NSDictionary *_Nullable get_RadarGeofence_metadata(RadarGeofence *obj) { return obj.metadata; }
+RADAR_API_SURFACE RadarGeofenceGeometry *_Nonnull get_RadarGeofence_geometry(RadarGeofence *obj) { return obj.geometry; }
+RADAR_API_SURFACE RadarOperatingHours *_Nullable get_RadarGeofence_operatingHours(RadarGeofence *obj) { return obj.operatingHours; }
+RADAR_API_SURFACE NSNumber *_Nullable get_RadarGeofence_dwellThreshold(RadarGeofence *obj) { return obj.dwellThreshold; }
+RADAR_API_SURFACE NSNumber *_Nullable get_RadarGeofence_geofenceStopDetection(RadarGeofence *obj) { return obj.geofenceStopDetection; }
+RADAR_API_SURFACE NSString *_Nullable get_RadarGeofence_activeIndoorModelId(RadarGeofence *obj) { return obj.activeIndoorModelId; }
+RADAR_API_SURFACE RadarGeofence *_Nonnull call_RadarGeofence_init(void) { return [[RadarGeofence alloc] init]; }
+RADAR_API_SURFACE NSArray<NSDictionary *> *_Nullable call_RadarGeofence_class_arrayForGeofences(NSArray<RadarGeofence *> *_Nullable a0) {
+    return [RadarGeofence arrayForGeofences:a0];
+}
+RADAR_API_SURFACE NSDictionary *_Nonnull call_RadarGeofence_dictionaryValue(RadarGeofence *obj) { return [obj dictionaryValue]; }
+
+#pragma mark - RadarInAppMessage
+
+RADAR_API_SURFACE Class class_RadarInAppMessage(void) { return [RadarInAppMessage class]; }
+RADAR_API_SURFACE RadarInAppMessage *_Nonnull call_RadarInAppMessage_init(void) { return [[RadarInAppMessage alloc] init]; }
+RADAR_API_SURFACE RadarInAppMessage *_Nullable call_RadarInAppMessage_class_fromDictionary(NSDictionary<NSString *, id> *_Nonnull a0) {
+    return [RadarInAppMessage fromDictionary:a0];
+}
+RADAR_API_SURFACE NSArray<RadarInAppMessage *> *_Nonnull call_RadarInAppMessage_class_fromArray(id _Nonnull a0) { return [RadarInAppMessage fromArray:a0]; }
+RADAR_API_SURFACE NSDictionary<NSString *, id> *_Nonnull call_RadarInAppMessage_toDictionary(RadarInAppMessage *obj) { return [obj toDictionary]; }
+
+#pragma mark - RadarInAppMessageDelegate
+
+// Apps subclass this to customize messages. A Swift-implemented class fails to compile here.
+@interface RadarInAppMessageDelegateSubclass : RadarInAppMessageDelegate
+@end
+
+@implementation RadarInAppMessageDelegateSubclass
+- (void)onNewInAppMessage:(RadarInAppMessage *)message {
+    [super onNewInAppMessage:message];
+}
+@end
+
+RADAR_API_SURFACE Class class_RadarInAppMessageDelegate(void) { return [RadarInAppMessageDelegate class]; }
+RADAR_API_SURFACE void call_RadarInAppMessageDelegate_createInAppMessageView_onDismiss_onInAppMessageClicked_completionHandler(
+    RadarInAppMessageDelegate *obj, RadarInAppMessage *_Nonnull a0, void (^_Nonnull a1)(void), void (^_Nonnull a2)(void), void (^_Nonnull a3)(UIViewController *_Nonnull)) {
+    [obj createInAppMessageView:a0 onDismiss:a1 onInAppMessageClicked:a2 completionHandler:a3];
+}
+RADAR_API_SURFACE void call_RadarInAppMessageDelegate_onInAppMessageButtonClicked(RadarInAppMessageDelegate *obj, RadarInAppMessage *_Nonnull a0) {
+    [obj onInAppMessageButtonClicked:a0];
+}
+RADAR_API_SURFACE void call_RadarInAppMessageDelegate_onInAppMessageDismissed(RadarInAppMessageDelegate *obj, RadarInAppMessage *_Nonnull a0) { [obj onInAppMessageDismissed:a0]; }
+RADAR_API_SURFACE void call_RadarInAppMessageDelegate_onNewInAppMessage(RadarInAppMessageDelegate *obj, RadarInAppMessage *_Nonnull a0) { [obj onNewInAppMessage:a0]; }
+RADAR_API_SURFACE RadarInAppMessageDelegate *_Nonnull call_RadarInAppMessageDelegate_init(void) { return [[RadarInAppMessageDelegate alloc] init]; }

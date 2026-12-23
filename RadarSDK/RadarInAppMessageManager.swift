@@ -19,7 +19,7 @@ class RadarInAppMessageManager: NSObject {
     @nonobjc var view: UIView?
 
     var messageShownTime: Date?
-    var currentMessage: RadarInAppMessage_Swift?
+    var currentMessage: RadarInAppMessage?
 
     internal var getKeyWindow: () -> UIWindow? = {
         return UIApplication.shared.windows.first(where: { $0.isKeyWindow })
@@ -52,9 +52,7 @@ class RadarInAppMessageManager: NSObject {
     }
 
     func showInAppMessage(_ message: RadarInAppMessage) async {
-        guard let message = message as? RadarInAppMessage_Swift else {
-            return
-        }
+        guard !message.isEmpty else { return }
         // check before getting the view that there is no existing IAM shown
         if view != nil {
             RadarLogger.shared.debug("Existing in-app message view, new in-app message ignored")

@@ -5,6 +5,9 @@
 //  Copyright © 2025 Radar Labs, Inc. All rights reserved.
 //
 
+// objc-only: Do not migrate to Swift. The compiler marks every Swift class in RadarSDK-Swift.h with
+// objc_subclassing_restricted, so Objective-C apps can only subclass a class declared in a header.
+
 #import "RadarInAppMessageDelegate.h"
 
 #if __has_include(<RadarSDK/RadarSDK-Swift.h>)

@@ -99,7 +99,7 @@ extension RadarAPIClient {
         let token = RadarVerifiedLocationToken(object: res)
 
         // Called on every track, with no messages when the response has none, as the Objective-C client did.
-        nonisolated(unsafe) let inAppMessages = RadarInAppMessage_Swift.fromArray(res["inAppMessages"] as Any)
+        nonisolated(unsafe) let inAppMessages = RadarInAppMessage.fromArray(res["inAppMessages"] as Any)
         // The helper calls back on the main thread.
         MainActor.assumeIsolated {
             RadarInAppMessageManager.shared.onInAppMessageReceived(messages: inAppMessages)
