@@ -182,10 +182,12 @@ xcodebuild -project RadarSDK.xcodeproj -scheme RadarSDKE2EPermissionUITests \
 
 ## Run in CI
 
-`.github/workflows/e2e.yml` runs this scheme against staging in two lanes at the same time: on BrowserStack real devices, one each on iOS 15, 16, 17, 18, 26 and 27, and on an iOS 26.2 simulator on the CI runner:
+`.github/workflows/e2e.yml` runs this scheme against staging in two lanes: on BrowserStack real devices, one each on iOS 15, 16, 17, 18, 26 and 27, and on an iOS 26.2 simulator on the CI runner. It runs:
 
-- on a PR with the `run-e2e` label, when the label is added and on each push after that
-- on each push to `master`, after the merge queue merges
+- on a PR with the `run-e2e` label, when the label is added and on each push after that: the simulator lane only
+- on each push to `master`, after the merge queue merges: the simulator lane only
+- every night at 07:00 UTC: both lanes with `custom` tracking options, whether or not `master` changed
+- on Tuesday and Thursday at 09:00 UTC: both lanes again with `preset` tracking options, two hours after the custom run, which gives that run time to finish first
 
 The check is optional and never blocks merging. PRs from forks don't run it, because they don't get repository secrets.
 
@@ -198,7 +200,7 @@ To run it by hand, open the workflow in the Actions tab and choose **Run workflo
 | `runner` | `both` (default), `browserstack` or `simulator`. `both` runs the two lanes in parallel, and the simulator lane runs only when `ios_26` is ticked. `simulator` alone runs only the iOS 26.2 simulator lane on the CI runner. |
 | `ios_15`, `ios_16`, `ios_17`, `ios_18`, `ios_26`, `ios_27` | One box per iOS version and its device: iPhone 13, 14, 15, 16, 17 Pro and 18 Pro. All are ticked by default. Untick a box to skip that version. At least one must stay ticked. |
 | `tests` | Optional. Comma-separated test classes or `class/test` ids. Empty runs the whole suite. A pasted `RadarSDKE2EPermissionUITests/` prefix is fine. An unknown id fails the run before the build. |
-| `tracking_options` | `custom` (default) runs the tracking tests with a 10 s timer and a 5 s sync interval. `preset` runs them with the SDK presets: 30 s for `continuous` and 2.5 min for `responsive`. PR and push runs always use `custom`. |
+| `tracking_options` | `custom` (default) runs the tracking tests with a 10 s timer and a 5 s sync interval. `preset` runs them with the SDK presets: 30 s for `continuous` and 2.5 min for `responsive`. Only manual runs choose it. PR and push runs use `custom`, and the nightlies use the options listed above. |
 
 For example:
 
@@ -211,7 +213,7 @@ The simulator lane covers iOS 26 only. With `runner: simulator` alone it takes e
 
 When the simulator tests fail, the lane saves the simulator's log since the tests started for `locationd`, `tccd`, `RadarE2ETestHost` and `SpringBoard` as the `e2e-simulator-log` artifact of the run. Read it with `permissionSteps` when a permission prompt never came.
 
-A run that skips an iOS version or sets `tests` is tagged `[partial]` in its GitHub run title, BrowserStack build and Testmo run. Full runs keep their usual names.
+A run that skips an iOS version or sets `tests` is tagged `[partial]` in its GitHub run title, BrowserStack build and Testmo run. A nightly run is tagged `[nightly]` and a `preset` run `[preset]` in its BrowserStack build and Testmo run. Other runs keep their usual names.
 
 Use `preset` to check the suite under production intervals, for example before a release or when a timing change in the SDK is suspected. Preset runs are long: each lane's job allows 120 minutes and BrowserStack 105 minutes, and the BrowserStack lane holds the single BrowserStack queue meanwhile. Narrow it with `tests` (for example `RadarTrackingPermissionUITests`) and one iOS box. The Selection summary shows `Tracking options: preset` on those runs.
 
@@ -219,7 +221,7 @@ Use `preset` to check the suite under production intervals, for example before a
 
 The workflow builds the host app and test runner for devices without signing them; BrowserStack re-signs both. `.github/scripts/run-browserstack-e2e.sh` uploads both, starts one BrowserStack build on every selected device with the fixture location spoofed, and waits for it. The run summary opens with a Selection section, from the start job, that lists the devices and tests the run covers. The BrowserStack job adds each device's result and a link to the BrowserStack build. On a fresh launch, a low-accuracy (kilometre) `trackOnce` got either a real coarse fix from BrowserStack's lab, about 5 km accuracy, or no fix at all (`ERROR_LOCATION`). On iOS 16.4 and later, each test sets the fixture as the device location with `XCUIDevice.shared.location`. The tracking tests skip below iOS 16.4, because they need it too, so those devices run only the `trackOnce` tests. `testStartTrackingResponsiveWithAlwaysSetsBubbleGeofence` and `RadarMovementUITests` run only in the simulator lane; on BrowserStack devices they skip. The job fails unless every selected device passes. A device whose selected tests all skip doesn't fail it.
 
-The plan's parallels fit one build at a time, so BrowserStack runs wait in one queue (`queue: max`) and start one at a time, oldest first. A new push to a PR doesn't cancel its earlier run; both run in turn. Only the BrowserStack lane waits in that queue (`e2e-browserstack`). The simulator lane has no concurrency group, so it never queues behind BrowserStack.
+The plan's parallels fit one build at a time, so BrowserStack runs wait in one queue (`queue: max`) and start one at a time, oldest first. BrowserStack runs come from the nightly and from manual runs. A new run doesn't cancel an earlier one; both run in turn, so a manual BrowserStack run started during the nightly waits for it. Only the BrowserStack lane waits in that queue (`e2e-browserstack`). The simulator lane has no concurrency group, so it never queues behind BrowserStack.
 
 It reads the BrowserStack App Automate credentials from the `BROWSERSTACK_USERNAME` and `BROWSERSTACK_ACCESS_KEY` repository secrets.
 
@@ -251,7 +253,7 @@ Set the production secret on the `production` environment only. Restrict that en
 
 ### Testmo
 
-Each CI run reports its results to the Native SDKs project in Testmo, after failed tests too. Each lane uploads its JUnit files as an artifact. The report job runs after both lanes, even when one fails, and runs `.github/scripts/report-e2e-to-testmo.sh`. Only when there are results does it create one automation run, with source `radar-sdk-ios-e2e` and the **iOS SDK** configuration, add both lanes' results, link the Actions run and, when the BrowserStack lane ran, the BrowserStack build, and complete the run. Each JUnit file is a thread, with its name in the **Device** field: one per BrowserStack device and one for the simulator, `iOS 26.2 Simulator`. BrowserStack doesn't return failure messages, so a failed test links to its BrowserStack session.
+Each CI run reports its results to the Native SDKs project in Testmo, after failed tests too. Each lane uploads its JUnit files as an artifact. The report job runs after both lanes, even when one fails, and runs `.github/scripts/report-e2e-to-testmo.sh`. Only when there are results does it create one automation run, with source `radar-sdk-ios-e2e` and the **iOS SDK** configuration, add the results of the lanes that ran, link the Actions run and, when a BrowserStack build was started, that build, and complete the run. Each JUnit file is a thread, with its name in the **Device** field: one per BrowserStack device and one for the simulator, `iOS 26.2 Simulator`. BrowserStack doesn't return failure messages, so a failed test links to its BrowserStack session.
 
 Testmo gets whatever JUnit files the lanes uploaded, so a lane that fails before it writes results shows no thread in Testmo. Check the Actions run for it. A skipped or cancelled CI run, or one where no lane wrote results, creates no Testmo run. Re-running failed jobs reports to a new Testmo run.
 

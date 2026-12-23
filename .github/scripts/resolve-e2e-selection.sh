@@ -3,15 +3,21 @@
 #
 # Usage: resolve-e2e-selection.sh                   resolve the selection
 #        resolve-e2e-selection.sh default-devices   print every supported device as a JSON array
-# Env:   INPUTS (optional): toJSON(inputs). Unset, "", "null" and "{}" select every device and the whole suite.
-#        RUNNER: "both", "browserstack" or "simulator". The simulator covers iOS 26 only: "both" skips it when
-#        iOS 26 isn't selected, and "simulator" fails unless every iOS version or only iOS 26 is.
-#        GITHUB_OUTPUT, GITHUB_STEP_SUMMARY (set by Actions)
+# Env:   SCHEDULE (optional): github.event.schedule, the cron that fired.
+#        PRESET_SCHEDULE: the preset nightly's cron, which e2e.yml aliases from its on.schedule entry.
+#        INPUTS (optional): toJSON(inputs). Unset, "", "null" and "{}" select every device and the whole suite.
+#        GITHUB_EVENT_NAME, GITHUB_OUTPUT, GITHUB_STEP_SUMMARY (set by Actions)
+# The event picks the runner ("both", "browserstack" or "simulator") and tracking_options ("custom" or "preset"):
+#        workflow_dispatch  the runner and tracking_options inputs, defaulting to both and custom
+#        schedule           both lanes; preset when SCHEDULE is PRESET_SCHEDULE, else custom
+#        any other event    the simulator lane only, custom
+#        The simulator covers iOS 26 only: "both" skips it when iOS 26 isn't selected, and "simulator" fails
+#        unless every iOS version or only iOS 26 is.
 # Inputs: ios_<N> booleans pick the iOS versions (none present means all of them).
 #        tests: comma-separated class or class/test ids; empty means the whole suite.
-#        tracking_options: "preset" adds a "Tracking options: preset" line to the Selection summary.
-# Writes devices, only_testing (Class/test ids, [] for the whole suite), partial and simulator
-# (true when the simulator lane runs) to GITHUB_OUTPUT.
+# Writes devices, only_testing (Class/test ids, [] for the whole suite), partial, simulator (true when the
+# simulator lane runs), runner and tracking_options to GITHUB_OUTPUT. A preset run adds a
+# "Tracking options: preset" line to the Selection summary.
 set -euo pipefail
 
 # Each device name ends in its iOS major version.
@@ -31,11 +37,8 @@ fail() {
   exit 1
 }
 
-: "${RUNNER:?}" "${GITHUB_OUTPUT:?}" "${GITHUB_STEP_SUMMARY:?}"
-case "$RUNNER" in
-  both | browserstack | simulator) ;;
-  *) fail "RUNNER must be both, browserstack or simulator." ;;
-esac
+# PRESET_SCHEDULE is required, so a broken alias fails every run instead of turning the preset nightly custom.
+: "${GITHUB_EVENT_NAME:?}" "${PRESET_SCHEDULE:?}" "${GITHUB_OUTPUT:?}" "${GITHUB_STEP_SUMMARY:?}"
 
 # shortcut: sees only direct "[final] class X: RadarE2EPermissionUITestCase" subclasses, their extensions and their
 # one-line "[attributes] func test…" (types end at a column-0 "}"); any other *Tests type fails, upgrade if tests move.
@@ -68,6 +71,30 @@ IDS=$(awk '
 
 # One value only, so a stray second one can't slip past the checks below.
 IN=$(jq -sc 'if length == 1 then .[0] // {} else error("INPUTS must be one JSON value") end' <<<"${INPUTS:-null}")
+
+# A missing or empty dispatch input takes its default.
+case "$GITHUB_EVENT_NAME" in
+  workflow_dispatch)
+    RUNNER=$(jq -r '(.runner // "") | if . == "" then "both" else . end' <<<"$IN")
+    TRACKING=$(jq -r '(.tracking_options // "") | if . == "" then "custom" else . end' <<<"$IN")
+    ;;
+  schedule)
+    RUNNER=both
+    if [ "${SCHEDULE:-}" = "$PRESET_SCHEDULE" ]; then TRACKING=preset; else TRACKING=custom; fi
+    ;;
+  *)
+    RUNNER=simulator
+    TRACKING=custom
+    ;;
+esac
+case "$RUNNER" in
+  both | browserstack | simulator) ;;
+  *) fail "runner must be both, browserstack or simulator." ;;
+esac
+case "$TRACKING" in
+  custom | preset) ;;
+  *) fail "tracking_options must be custom or preset." ;;
+esac
 
 NL=$'\n'
 majors() { sed 's/.*-//'; }
@@ -128,7 +155,6 @@ PARTIAL=false
 if [ "$SELECTED" != "$ALL" ] || [ -n "$TESTS" ]; then PARTIAL=true; fi
 SIMULATOR=false
 if [ "$RUNNER" != browserstack ] && grep -qx 26 <<<"$(majors <<<"$SELECTED")"; then SIMULATOR=true; fi
-PRESET=$(jq -r '.tracking_options == "preset"' <<<"$IN")
 
 json_array() { jq -Rnc '[inputs | select(. != "")]'; }
 SELECTED_JSON=$(json_array <<<"$SELECTED")
@@ -138,6 +164,8 @@ ONLY_JSON=$(awk '!($0 in seen) { seen[$0] = 1; print }' <<<"$ONLY" | json_array)
   echo "only_testing=$ONLY_JSON"
   echo "partial=$PARTIAL"
   echo "simulator=$SIMULATOR"
+  echo "runner=$RUNNER"
+  echo "tracking_options=$TRACKING"
 } >>"$GITHUB_OUTPUT"
 
 {
@@ -156,7 +184,7 @@ ONLY_JSON=$(awk '!($0 in seen) { seen[$0] = 1; print }' <<<"$ONLY" | json_array)
     done <<<"$TESTS"
   fi
   echo
-  if [ "$PRESET" = true ]; then
+  if [ "$TRACKING" = preset ]; then
     echo 'Tracking options: preset'
     echo
   fi
