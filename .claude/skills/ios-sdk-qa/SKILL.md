@@ -8,10 +8,8 @@ description: Build the Radar iOS SDK's Example app, run it on a simulator and on
 Drive the Example app and check what the SDK sent, what it got back and what it told the app. Run every command
 from the repo root, in one shell session or with the variables set again.
 
-1. Build (section 1) and run the cases on a simulator against **staging**, which has the latest server changes (section 3).
-2. Switch to the fake API for the cases staging cannot give you, such as errors and odd answers.
-3. Run the main cases again on a real iPhone whenever one is plugged in (section 4). Without one, say which cases were not
-   run on a real phone.
+Run every case on a simulator, against **staging** unless section 3 says otherwise. Then run the main cases again on a real
+iPhone whenever one is plugged in (section 4). Without one, say which cases still need a real phone.
 
 This repo is public. Never put keys, tokens, install IDs, a phone's name or its real location in a commit, PR or
 comment.
@@ -22,13 +20,17 @@ comment.
 export QA="${TMPDIR:-/tmp}/ios-sdk-qa"
 mkdir -p "$QA/override"
 git submodule update --init --recursive
+build() {   # build <simulator or phone ID>
+  xcodebuild -project Example/Example.xcodeproj -scheme Example -configuration Debug -destination "id=$1" \
+    -derivedDataPath "$QA/dd" -skipMacroValidation build > "$QA/build.log" 2>&1
+  grep -E ': error:|^error:|\*\* BUILD' "$QA/build.log"
+}
 SIM=$(xcrun simctl create sdk-qa "iPhone 17") && echo "$SIM" > "$QA/sim"
 xcrun simctl boot "$SIM" && xcrun simctl bootstatus "$SIM" -b > /dev/null
-xcodebuild -project Example/Example.xcodeproj -scheme Example -configuration Debug -destination "id=$SIM" \
-  -derivedDataPath "$QA/dd" -skipMacroValidation build > "$QA/build.log" 2>&1; grep -E ': error:|^error:|\*\* BUILD' "$QA/build.log"
+build "$SIM"
 ```
 
-- A first build takes 1 to 3 minutes. Do not add `-sdk`: it conflicts with `-destination`.
+- A first build takes 1 to 3 minutes.
 - To compare with the base branch, build it in its own worktree with its own `QA` folder and simulator. If Xcode rejects an
   old commit's iOS version, add `IPHONEOS_DEPLOYMENT_TARGET=15.0` to the command.
 - Prove which build you installed: find a string only your change has with
@@ -48,7 +50,7 @@ the real notification or location system belong here.
 
 | Server | Use it for |
 | --- | --- |
-| Staging (default) | Every case the real API can answer |
+| Staging (default) | Every case the real API can answer. It has the latest server changes |
 | Fake API | Errors, broken answers, SDK settings, and reading the exact requests |
 | Local Radar server | A server change that is not on staging yet. Needs access to Radar's private server repo |
 
@@ -80,54 +82,30 @@ the server's own log instead.
 
 **Verified calls need the server's own fraud key.** The app encrypts them with the production key. On staging that gives
 `400 Invalid encrypted request body.` until the user pastes the staging public key for iOS into the gear's fraud public
-key field. Each platform has its own key, so do not guess. A local server has no fraud keys unless you set them, and
-answers `503`.
+key field. Each platform has its own key, so do not guess. A local server has no fraud keys by default and answers `503`.
 
 **Never use production** unless the user asks for it. Two things reach it anyway: the app's key check sends the current
 key to staging and production once at launch, and `trackVerified` retries on a fixed production host when it gets no
 Radar answer from `/v1/config`. So do not stop a server, or make the fake API fail `config`, while testing verified
-calls. A `401` you cannot explain on a verified call is often that retry. Test the failover in a unit test.
+calls. An odd `401` on a verified call is often that retry. Test the failover in a unit test.
 
 ### Fake API
 
-**Change an answer.** The fake API replies with the unit tests' fixtures. To replace one, save a file named
-`<route>.<status>.json`. It applies to the next request; delete it to undo. The text does not have to be JSON, so you can
-send an empty, cut-off or HTML answer too.
+The fake API replies with the unit tests' fixtures. To change an answer, save it as `<route>.<status>.json`. It can be any
+text, such as cut-off JSON or HTML. It applies to the next request; delete it to undo. SDK settings go in the `config`
+answer: relaunch after a change, and keep `logLevel` at `debug` or the logs stop.
 
 ```bash
 echo '{"meta":{"code":500}}' > "$QA/override/track.500.json"
+echo '{"meta":{"code":200,"sdkConfiguration":{"logLevel":"debug","useSwiftLocationManagerV2":true}}}' > "$QA/override/config.200.json"
 ```
 
-**Change an SDK setting.** Put it in `config.200.json` and relaunch. Keep `logLevel` at `debug`, or the logs stop.
-
-```bash
-echo '{"meta":{"code":200,"sdkConfiguration":{"logLevel":"debug","useSwiftLocationManagerV2":true}}}' \
-  > "$QA/override/config.200.json"
-```
+`fake_api.py` is also in radar-sdk-android's `android-sdk-qa`. Change both.
 
 ## 4. Plugged-in iPhone
 
-Pick a physical iPhone whose state is `connected`. If there are several, ask which one to use. Installing replaces the
-Example app that is on it, so tell the user first. Their saved settings stay.
-
-```bash
-xcrun devicectl list devices | grep physical
-PHONE=<udid>
-xcodebuild -project Example/Example.xcodeproj -scheme Example -configuration Debug -destination "id=$PHONE" \
-  -derivedDataPath "$QA/dd" -skipMacroValidation build > "$QA/build-phone.log" 2>&1; grep -E ': error:|^error:|\*\* BUILD' "$QA/build-phone.log"
-xcrun devicectl device install app --device "$PHONE" "$QA/dd/Build/Products/Debug-iphoneos/Example.app"
-xcrun devicectl device process launch --console --terminate-existing -e '{"OS_ACTIVITY_DT_MODE":"enable"}' \
-  --device "$PHONE" -- io.radar.iosexample -settings.environment staging > "$QA/phone.log" 2>&1 &
-```
-
-- The phone must be unlocked. `Locked` in the output means it was not: ask the user, then launch again.
-- `phone.log` gets the SDK's logs while that command runs, and stopping it closes the app. Request and response bodies
-  need the project's SDK log level at `debug`. The log can hold the key and the phone's location, so never paste it.
-- `-settings.environment staging` applies to that launch only. The `radar-env` line must say `env = Staging`. If it says
-  `key = (none)`, ask the user to save a staging test key in the Tests tab's gear, under Environment.
-- If signing fails, the user must add an Apple account for the project's team in Xcode. Do not change the team.
-- Most device tools cannot tap a physical iPhone. Then ask the user to tap, one short list at a time, and read the log.
-- The fake API listens on this Mac only, so the phone cannot use it. Do not change the Mac's firewall to get around that.
+If `xcrun devicectl list devices | grep physical` lists a `connected` iPhone, follow [iphone.md](iphone.md) to build,
+install, launch on staging and read the logs.
 
 ## 5. Check what happened
 
@@ -172,8 +150,7 @@ the name was wrong, even when the run succeeded.
 
 ## 6. Known variants
 
-Settings and kinds of data that change how the same code behaves. Give each one the change touches a case. Add a line
-here when a bug turns out to need one.
+Give each one the change touches a case. Add a line here when a bug turns out to need one.
 
 - **Objective-C or Swift.** `useSwiftLocationManagerV2` and `useSwiftVerificationManager` in the SDK config switch to a
   second implementation of the same behaviour. Test with each on and off.
@@ -187,15 +164,13 @@ here when a bug turns out to need one.
 - **iOS limits.** iOS keeps 20 region and 64 pending notifications for the whole app, including the app's own.
 - **Tracking options.** Each preset, `replay` set to `none`, `stops` and `all`, and each `sync` value.
 - **Callers.** Swift and Objective-C apps see different names and optionals for the same call.
-- **iOS version.** The oldest version the change can run on, as well as the newest.
+- **iOS version.** The oldest the change can run on, and the newest.
 
 ## 7. Limits
 
-- A simulator has no Bluetooth and does not run in the background like a phone does. Anything that needs beacons, real
-  movement or a verified result with `passed` true needs a real phone.
-- Say where each location came from: set by you, mocked by the app, or the phone's own. Stay miles inside one state, because
-  a verified result expires sooner near a border. For a geofence case, look up its centre and radius first: a point across
-  the street can still be inside.
+- Beacons, real movement, real background behaviour and a verified result with `passed` true all need a real phone.
+- Say whether each location was set by you or is the phone's own. Stay miles inside one state, because a verified result
+  expires sooner near a border. Look up a geofence's radius before you call a point outside it.
 - Saved settings can take about 10 seconds to reach disk. Wait that long before you kill the app to test a relaunch.
 - The fake API does not check requests or link them to each other. Whether the real API accepts a new field needs staging.
 - A change that breaks apps on an older SDK version is a finding, even when the new version works.
@@ -213,10 +188,3 @@ git status --short
 ```
 
 Stop a local server only if you started it. Tell the user that the phone still has your build of the Example app.
-
-## 9. Changing this skill
-
-1. Run every command before you add it.
-2. Add a step only if the repo does not make it obvious and it would cost the next person real time.
-3. Fix or delete a stale line instead of adding a workaround.
-4. `fake_api.py` is also in radar-sdk-android's `android-sdk-qa`. Change both.
