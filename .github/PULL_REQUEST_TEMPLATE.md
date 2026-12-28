@@ -23,16 +23,13 @@ Before opening, please run the same checks CI runs:
 <!-- Link any related GitHub issue, e.g. Closes #123. -->
 
 
-## Manual test steps
+## Verification
 
 <!--
-How did you verify this? Give steps a reviewer can follow when possible — ideally
-via the example app in `Example/`. Include device / OS / simulator and any setup.
+Show that the change works. Radar team: paste the Verification block from `/radar-qa`.
+Everyone else: give steps a reviewer can follow when possible, ideally via the example app in `Example/`.
+Include device / OS / simulator and any setup. This repo is public, so leave out keys, customer names and real locations.
 -->
-
-1.
-2.
-3.
 
 ## Checklist
 
