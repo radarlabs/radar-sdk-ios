@@ -15,8 +15,8 @@ final class RadarE2EServerUserTests: XCTestCase {
             geofences: geofences.map { RadarE2EServerUser.Geofence(tag: $0.tag, externalId: $0.externalId) })
     }
 
-    private func mismatch(of user: RadarE2EServerUser, stopped: Bool? = nil, sources: Set<String>? = nil, geofences: Set<String> = []) -> String? {
-        user.mismatch(userId: "ios-e2e-1", near: Self.fixtureLocation, within: 100, stopped: stopped, sources: sources, geofences: geofences)
+    private func mismatch(of user: RadarE2EServerUser, stopped: Bool? = nil, expectedSource: String? = nil, geofences: Set<String> = []) -> String? {
+        user.mismatch(userId: "ios-e2e-1", near: Self.fixtureLocation, within: 100, stopped: stopped, source: expectedSource, geofences: geofences)
     }
 
     func testServerUserMatchesWhenIdLocationAndTaggedGeofencesAgree() {
@@ -49,15 +49,15 @@ final class RadarE2EServerUserTests: XCTestCase {
         }
     }
 
-    func testServerUserNamesSourceOnlyWhenItIsNotAnExpectedOne() {
-        let cases: [((server: String?, expected: Set<String>?), text: String?)] = [
-            (("GEOFENCE_EXIT", ["GEOFENCE_EXIT", "BACKGROUND_LOCATION"]), nil),
-            (("FOREGROUND_LOCATION", ["GEOFENCE_EXIT", "BACKGROUND_LOCATION"]), #"user.source was FOREGROUND_LOCATION, not one of ["BACKGROUND_LOCATION", "GEOFENCE_EXIT"]."#),
-            ((nil, ["GEOFENCE_EXIT"]), #"user.source was missing, not one of ["GEOFENCE_EXIT"]."#),
-            (("FOREGROUND_LOCATION", nil), nil),
+    func testServerUserNamesSourceOnlyWhenItDiffersFromTheExpectedValue() {
+        let cases: [((server: String?, expected: String?), text: String?)] = [
+            (("GEOFENCE_EXIT", "GEOFENCE_EXIT"), nil),
+            (("BACKGROUND_LOCATION", "GEOFENCE_EXIT"), "user.source was BACKGROUND_LOCATION, not GEOFENCE_EXIT."),
+            ((nil, "GEOFENCE_EXIT"), "user.source was missing, not GEOFENCE_EXIT."),
+            (("BACKGROUND_LOCATION", nil), nil),
         ]
         for (inputs, text) in cases {
-            XCTAssertEqual(mismatch(of: serverUser(source: inputs.server), sources: inputs.expected), text, "\(inputs)")
+            XCTAssertEqual(mismatch(of: serverUser(source: inputs.server), expectedSource: inputs.expected), text, "\(inputs)")
         }
     }
 

@@ -7,7 +7,8 @@ extension RadarMovementUITests {
     /// How long iOS may take to change the host's state. A region exit relaunched it in about 1.2 s on the iOS 26.2 simulator.
     private nonisolated static let stateChangeTimeout: TimeInterval = 30
     /// locationd reports an exit only from a region it has seen the device inside, and says nothing when it has.
-    private nonisolated static let bubbleSettleSeconds: TimeInterval = 10
+    /// The SDK drops an exit that comes within `desiredSyncInterval` of its last track, 20 s at most here, and it counts across the kill.
+    private nonisolated static let bubbleSettleSeconds: TimeInterval = 25
 
     // @TestmoId:1788
     func testBackgroundMoveSendsTracksAndEntersGeofenceOnce() throws {
@@ -40,13 +41,10 @@ extension RadarMovementUITests {
     func testMoveAfterSystemKillRelaunchesHostAndSendsTrack() throws {
         let form = RadarE2ETrackingForm(preset: .responsive, script: .keepTracking, intervals: Self.intervals)
         let server = try Self.stagingServer()
-        let (host, first) = try launchJourney(form, fixtures: [], on: server, request: .always, answers: [.allowWhileUsing, .changeToAlwaysAllow])
-        let settled = try laterResult(of: host, after: first, seconds: Self.bubbleSettleSeconds)
-        let bubbled = try XCTUnwrap(
-            try result(of: host, within: form.trackAfterMoveTimeout) { $0.bubbleRegions.count == 1 },
-            "The host did not monitor one bubble geofence before the kill. \(describeLatestResult(of: host))")
+        let (host, _) = try launchJourney(form, fixtures: [], on: server, request: .always, answers: [.allowWhileUsing, .changeToAlwaysAllow])
+        let settled = try settledBubble(of: host, form: form, for: Self.bubbleSettleSeconds)
         assertTracksSucceeded(settled)
-        let lastTrackMs = try XCTUnwrap(bubbled.respondedTracks.last?.userUpdatedAtMs, "The last track before the kill had no user.updatedAt.")
+        let lastTrackMs = try XCTUnwrap(settled.respondedTracks.last?.userUpdatedAtMs, "The last track before the kill had no user.updatedAt.")
 
         host.terminate()
         XCTAssertTrue(host.wait(for: .notRunning, timeout: Self.stateChangeTimeout), "The host still ran after the kill: state \(host.state.rawValue).")
@@ -57,9 +55,8 @@ extension RadarMovementUITests {
             host.wait(for: .runningBackground, timeout: Self.stateChangeTimeout),
             "iOS did not relaunch the host in the background within \(Self.stateChangeTimeout) s of the move: state \(host.state.rawValue).")
         // No scene connects in a system relaunch, so the host has no label and only the server can show the track.
-        // The relaunched SDK's timer can send the next track before the server is read, so its source counts too.
         assertServerUser(
             try XCTUnwrap(host.launchEnvironment[RadarE2EEnvironment.userID]), near: moved, stoppedAsOfMs: nil, updatedNotBeforeMs: lastTrackMs + 1,
-            sources: ["GEOFENCE_EXIT", "BACKGROUND_LOCATION"], geofences: [], within: form.trackAfterMoveTimeout, on: server)
+            source: "GEOFENCE_EXIT", geofences: [], within: form.trackAfterMoveTimeout, on: server)
     }
 }
