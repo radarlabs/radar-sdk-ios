@@ -25,20 +25,14 @@ extension RadarMovementUITests {
             within: form.trackAfterMoveTimeout, on: server)
 
         host.activate()
-        // One more track after the entry, so a duplicate entry shows before the count.
-        let snapshot = try XCTUnwrap(
-            try result(of: host, within: form.trackAfterMoveTimeout) { result in
-                let tracks = result.respondedTracks
-                guard let entry = tracks.firstIndex(where: { $0.entries(into: entryExit) > 0 }) else { return false }
-                return tracks.count > entry + 1
-            },
-            "The host published no entry into \(entryExit.externalId) with a later track within \(form.trackAfterMoveTimeout) s of returning to the foreground. \(describeLatestResult(of: host))")
+        let entered = GeofenceEvent(type: Self.entered, externalId: entryExit.externalId)
+        let snapshot = try hold(host, form: form, for: [entered])
 
         let backgroundTracks = snapshot.respondedTracks.dropFirst(first.respondedTracks.count).filter { $0.foreground == false }
         XCTAssertTrue(
             backgroundTracks.contains { $0.distance(from: entryExit.center) <= Self.stopTolerance },
             "No background track was within \(Self.stopTolerance) m of \(entryExit.externalId)'s centre. \(describeLatestResult(of: host))")
-        XCTAssertEqual(snapshot.respondedTracks.map { $0.entries(into: entryExit) }.reduce(0, +), 1, "\(entryExit.externalId) was not entered exactly once.")
+        XCTAssertEqual(snapshot.trackIndexes(of: entered).count, 1, "\(entryExit.externalId) was not entered exactly once.")
         assertTracksSucceeded(snapshot, eventsInForeground: false)
     }
 
@@ -67,12 +61,5 @@ extension RadarMovementUITests {
         assertServerUser(
             try XCTUnwrap(host.launchEnvironment[RadarE2EEnvironment.userID]), near: moved, stoppedAsOfMs: nil, updatedNotBeforeMs: lastTrackMs + 1,
             sources: ["GEOFENCE_EXIT", "BACKGROUND_LOCATION"], geofences: [], within: form.trackAfterMoveTimeout, on: server)
-    }
-}
-
-private extension RadarE2EResult.Track {
-    /// How many entry events into `spec` this track's response carries.
-    func entries(into spec: RadarE2EGeofenceSpec) -> Int {
-        (events ?? []).filter { $0.type == RadarMovementUITests.entered && $0.geofenceExternalId == spec.externalId }.count
     }
 }

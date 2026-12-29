@@ -11,11 +11,20 @@ private extension CLLocation {
 }
 
 /// A geofence event a hold waits for.
-private struct GeofenceEvent: Sendable {
+struct GeofenceEvent: Sendable {
     let type: String
     let externalId: String
 
     var description: String { "\(type) \(externalId)" }
+}
+
+extension RadarE2EResult {
+    /// The position among the responded tracks of each track that carries `event`, one for each such event.
+    func trackIndexes(of event: GeofenceEvent) -> [Int] {
+        respondedTracks.enumerated().flatMap { index, track in
+            (track.events ?? []).filter { $0.type == event.type && $0.geofenceExternalId == event.externalId }.map { _ in index }
+        }
+    }
 }
 
 private extension RadarE2EResult {
@@ -23,13 +32,6 @@ private extension RadarE2EResult {
     var geofenceEvents: [String] {
         respondedTracks.flatMap { $0.events ?? [] }.compactMap { event in
             event.geofenceExternalId.map { "\(event.type ?? "no type") \($0)" }
-        }
-    }
-
-    /// The position among the responded tracks of each track that carries `event`, one for each such event.
-    func trackIndexes(of event: GeofenceEvent) -> [Int] {
-        respondedTracks.enumerated().flatMap { index, track in
-            (track.events ?? []).filter { $0.type == event.type && $0.geofenceExternalId == event.externalId }.map { _ in index }
         }
     }
 
@@ -158,7 +160,7 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
 
     /// Waits until the responded tracks carry each of `events` and a later track follows them, so a duplicate event would show before the route moves on.
     /// With `inside`, that later track must also list each of those geofences among the user's. With `near`, it must also be within `serverTolerance` of that location, so a track sent mid-walk doesn't end the hold.
-    private func hold(
+    func hold(
         _ host: XCUIApplication, form: RadarE2ETrackingForm, for events: [GeofenceEvent], inside: Set<String> = [], near location: CLLocation? = nil
     ) throws -> RadarE2EResult {
         let timeout = form.trackAfterMoveTimeout + form.updateInterval
