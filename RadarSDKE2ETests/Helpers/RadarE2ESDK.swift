@@ -44,7 +44,7 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
     private let regionMonitor = CLLocationManager()
     private var failureStatuses: [RadarStatus] = []
     private var regionsAtStop: [RadarE2EResult.Region]?
-    /// The form a tracking run launched with, and the options `startTracking` last got. Nil until tracking has started.
+    /// The form a tracking run launched with, and the options tracking runs with or, with `waitForTrip`, will start with. Nil until the run takes commands.
     private var launchForm: RadarE2ETrackingForm?
     private var requestedOptions: RadarTrackingOptions?
     private var commands: [RadarE2EResult.CommandAck] = []
