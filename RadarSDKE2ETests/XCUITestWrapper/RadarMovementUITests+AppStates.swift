@@ -7,8 +7,10 @@ extension RadarMovementUITests {
     /// How long iOS may take to change the host's state. A region exit relaunched it in about 1.2 s on the iOS 26.2 simulator.
     private nonisolated static let stateChangeTimeout: TimeInterval = 30
     /// locationd reports an exit only from a region it has seen the device inside, and says nothing when it has.
-    /// The SDK drops an exit that comes within `desiredSyncInterval` of its last track, 20 s at most here, and it counts across the kill.
+    /// The SDK drops an exit that comes within `desiredSyncInterval` of its last track, 20 s in `presetResponsive`, and it counts across the kill.
     private nonisolated static let bubbleSettleSeconds: TimeInterval = 25
+    /// How long the exit's track may take to reach the server after the relaunch, short of the 150 s timer whose track would replace its source.
+    private nonisolated static let exitTrackTimeout: TimeInterval = 45
 
     // @TestmoId:1788
     func testBackgroundMoveSendsTracksAndEntersGeofenceOnce() throws {
@@ -39,7 +41,8 @@ extension RadarMovementUITests {
 
     // @TestmoId:1790
     func testMoveAfterSystemKillRelaunchesHostAndSendsTrack() throws {
-        let form = RadarE2ETrackingForm(preset: .responsive, script: .keepTracking, intervals: Self.intervals)
+        // Always the preset's own intervals: the server keeps only the last track's source, and a 10 s timer could replace the exit's before a read.
+        let form = RadarE2ETrackingForm(preset: .responsive, script: .keepTracking, intervals: .preset)
         let server = try Self.stagingServer()
         let (host, _) = try launchJourney(form, fixtures: [], on: server, request: .always, answers: [.allowWhileUsing, .changeToAlwaysAllow])
         let settled = try settledBubble(of: host, form: form, for: Self.bubbleSettleSeconds)
@@ -57,6 +60,6 @@ extension RadarMovementUITests {
         // No scene connects in a system relaunch, so the host has no label and only the server can show the track.
         assertServerUser(
             try XCTUnwrap(host.launchEnvironment[RadarE2EEnvironment.userID]), near: moved, stoppedAsOfMs: nil, updatedNotBeforeMs: lastTrackMs + 1,
-            source: "GEOFENCE_EXIT", geofences: [], within: form.trackAfterMoveTimeout, on: server)
+            source: "GEOFENCE_EXIT", geofences: [], within: Self.exitTrackTimeout, on: server)
     }
 }
