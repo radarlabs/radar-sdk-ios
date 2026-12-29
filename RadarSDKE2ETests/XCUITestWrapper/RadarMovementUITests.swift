@@ -73,8 +73,8 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
     /// The device parks inside or outside the edge at the end of each crossing, so the pace only has to keep the steps in order.
     private nonisolated static let speed: CLLocationSpeed = 20
     private nonisolated static let stepMeters: CLLocationDistance = 50
-    /// How long the server may take to show the user a track just answered, as a replica can lag.
-    private nonisolated static let serverLagTimeout: TimeInterval = 10
+    /// How long the server may take to show what a call just answered: a replica can lag, and one stalled read uses up its own 10 s request timeout before the next.
+    private nonisolated static let serverLagTimeout: TimeInterval = 25
     private nonisolated static let serverTolerance: CLLocationDistance = 100
     /// How far each side of a geofence's edge a crossing starts and ends.
     nonisolated static let crossingMargin: CLLocationDistance = 50
