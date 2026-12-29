@@ -34,8 +34,8 @@ final class RadarE2EServerTripTests: XCTestCase {
         let first = leg("entry-exit", arrived: 1, completed: 3)
         let cases: [(legs: [RadarE2EServerTripLeg]?, name: String)] = [
             (nil, "no legs"),
-            ([leg("overlap-a", arrived: 4, completed: 5), first], "another order"),
-            ([first, leg("overlap-a", status: "arrived", arrived: 4, completed: nil)], "a leg not completed"),
+            ([leg("overlap-a", arrived: 1, completed: 2), leg("entry-exit", arrived: 3, completed: 4)], "another order"),
+            ([first, leg("overlap-a", status: "arrived", arrived: 4, completed: 5)], "a leg not completed"),
             ([first, leg("overlap-a", arrived: nil, completed: 5)], "a leg that never arrived"),
             ([first, leg("overlap-a", arrived: 2, completed: 5)], "a leg that arrived before the one ahead of it completed"),
         ]

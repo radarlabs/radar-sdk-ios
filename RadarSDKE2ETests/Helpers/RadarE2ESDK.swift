@@ -50,7 +50,7 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
     private var commands: [RadarE2EResult.CommandAck] = []
     private var commandFailure: String?
     private var startedAt = ProcessInfo.processInfo.systemUptime
-    /// Seconds since `startTracking` was called, or since the scenario started on `resumeTracking`, on a monotonic clock.
+    /// Seconds since `startTracking` was called, since the config arrived with `waitForTrip`, or since the scenario started on `resumeTracking`, on a monotonic clock.
     private var elapsed: TimeInterval { ProcessInfo.processInfo.systemUptime - startedAt }
 
     /// With `resume`, keeps the settings and regions an earlier run left, so the SDK starts tracking again by itself. Throws unless the persisted user ID is the configured one.
@@ -327,9 +327,9 @@ extension RadarE2ESDK {
             requestedOptions = options
             finish(.success)
         case .startTrip(let destinations): startTrip(to: destinations, trackingOptions: Radar.isTracking() ? nil : requestedOptions, completion: finish)
-        case .completeTripLeg: completeTripLeg(completion: finish)
-        case .completeTrip: completeTrip(completion: finish)
-        case .cancelTrip: cancelTrip(completion: finish)
+        case .completeTripLeg: Radar.updateCurrentTripLeg(status: .completed) { status, _, _, _ in MainActor.assumeIsolated { finish(status) } }
+        case .completeTrip: Radar.completeTrip { status, _, _ in MainActor.assumeIsolated { finish(status) } }
+        case .cancelTrip: Radar.cancelTrip { status, _, _ in MainActor.assumeIsolated { finish(status) } }
         }
     }
 
@@ -344,11 +344,13 @@ extension RadarE2ESDK {
     }
 
     private func shouldStop(for script: RadarE2ETrackingScript) -> Bool {
-        script == .stopAfterFirstTrack && trackLog.exchanges.contains { $0.statusCode != nil }
-            && regionMonitor.monitoredRegions.contains { $0.identifier.hasPrefix("radar_") }
+        switch script {
+        case .keepTracking, .waitForTrip: false
+        case .stopAfterFirstTrack: trackLog.exchanges.contains { $0.statusCode != nil } && regionMonitor.monitoredRegions.contains { $0.identifier.hasPrefix("radar_") }
+        }
     }
 
-    /// What the SDK has sent and monitors so far. `status` is the first failure the delegate got. `failure` names a harness precondition that broke: a command it couldn't run, or remote tracking options.
+    /// What the SDK has sent and monitors so far. `status` is the first failure the delegate got. `failure` names a harness precondition that broke: a command it couldn't run or that ended in an error, or remote tracking options.
     private func trackingResult() -> RadarE2EResult {
         let tracks = trackLog.exchanges.map { exchange in
             RadarE2EResult.Track(

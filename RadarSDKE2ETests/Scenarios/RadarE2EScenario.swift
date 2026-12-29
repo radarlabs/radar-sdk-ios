@@ -15,7 +15,7 @@ enum RadarE2EEnvironment {
 /// A journey the host app can run, named by `RadarE2EEnvironment.scenario`.
 enum RadarE2EScenario: String {
     case trackOnce
-    /// Calls `startTracking` and keeps reporting what the SDK sent and monitors until the app ends.
+    /// Calls `startTracking`, unless the script is `waitForTrip`, and keeps reporting what the SDK sent and monitors until the app ends.
     case startTracking
     /// Keeps the settings and monitored regions a `startTracking` run left, never calls `startTracking`, and reports like `startTracking`.
     case resumeTracking
@@ -171,7 +171,7 @@ struct RadarE2EResult: Codable {
     var tracks: [Track]?
     /// Every region the app monitors. Set for tracking scenarios.
     var regions: [Region]?
-    /// Seconds since `startTracking` was called, or since the scenario started on `resumeTracking`, on a monotonic clock. A UI test waits for it to advance, so a host that stopped publishing can't pass a quiet window. Set for tracking scenarios.
+    /// Seconds since `startTracking` was called, since the config arrived with `waitForTrip`, or since the scenario started on `resumeTracking`, on a monotonic clock. A UI test waits for it to advance, so a host that stopped publishing can't pass a quiet window. Set for tracking scenarios.
     var elapsed: Double?
     /// The SDK config's `useSwiftLocationManagerV2`, which tells which location manager the run exercised. Set for every scenario that ran. `trackOnce` reads it when its callback arrives, or when it gives up waiting for one.
     var useSwiftLocationManager: Bool?

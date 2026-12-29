@@ -14,22 +14,4 @@ extension RadarE2ESDK {
             MainActor.assumeIsolated { completion(status) }
         }
     }
-
-    func completeTripLeg(completion: @escaping @MainActor (RadarStatus) -> Void) {
-        Radar.updateCurrentTripLeg(status: .completed) { status, _, _, _ in
-            MainActor.assumeIsolated { completion(status) }
-        }
-    }
-
-    func completeTrip(completion: @escaping @MainActor (RadarStatus) -> Void) {
-        Radar.completeTrip { status, _, _ in
-            MainActor.assumeIsolated { completion(status) }
-        }
-    }
-
-    func cancelTrip(completion: @escaping @MainActor (RadarStatus) -> Void) {
-        Radar.cancelTrip { status, _, _ in
-            MainActor.assumeIsolated { completion(status) }
-        }
-    }
 }

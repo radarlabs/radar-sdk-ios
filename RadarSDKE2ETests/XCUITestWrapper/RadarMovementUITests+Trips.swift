@@ -11,26 +11,68 @@ private extension RadarE2EResult {
 }
 
 extension RadarMovementUITests {
+    /// Starts a trip to `destinations` while `continuous` tracks. Walks into each in turn, waits for its arrival event, and completes it: the trip when there is one destination, its leg when there are several.
+    /// Then checks that each destination was arrived at exactly once, on a track inside it, that tracking stayed on, and that the server has the user inside the last one and the trip completed, with its legs in order.
+    private func runTrip(to destinations: [RadarE2EGeofenceSpec]) throws {
+        let hasLegs = destinations.count > 1
+        let server = try Self.stagingServer()
+        let form = RadarE2ETrackingForm(preset: .continuous, script: .keepTracking, intervals: Self.intervals)
+        let (host, first) = try launchJourney(form, fixtures: destinations, on: server)
+        let userID = try XCTUnwrap(host.launchEnvironment[RadarE2EEnvironment.userID])
+        let externalId = RadarE2EConfiguration.tripExternalId(userID: userID)
+        let timeout = form.trackAfterMoveTimeout + form.updateInterval
+
+        var snapshot = try send(.startTrip(destinations: destinations.map(\.externalId)), to: host, after: first).snapshot
+        if hasLegs {
+            assertServer("trip") {
+                let legs = try server.fetchTrip(externalId).legs ?? []
+                return legs.count == destinations.count
+                    ? nil : "Staging fixtures missing: the trip has \(legs.count) legs, not \(destinations.count). Turn on multiple-destination trips for the project."
+            }
+        }
+        for (visited, destination) in destinations.enumerated() {
+            snapshot = try jumpAndWalk(host, from: snapshot, through: destination.entryCrossing(margin: Self.crossingMargin))
+            // One more track after the arrival, so a duplicate shows before the count.
+            snapshot = try XCTUnwrap(
+                try result(of: host, within: timeout) { result in
+                    let arrivals = result.arrivals(onTrip: externalId)
+                    return arrivals.count > visited && result.respondedTracks.count > arrivals[visited].index + 1
+                },
+                "No track carried the trip's arrival at \(destination.externalId) and was followed by a later one within \(timeout) s. \(describeLatestResult(of: host))")
+            snapshot = try send(hasLegs ? .completeTripLeg : .completeTrip, to: host, after: snapshot).snapshot
+        }
+        // One timer track may already be on its way when the trip ends, so only a second one shows the timer still runs.
+        let requestsAtEnd = snapshot.trackRequestCount
+        snapshot = try XCTUnwrap(
+            try result(of: host, within: form.trackAfterMoveTimeout) { $0.timerTracks(after: requestsAtEnd).filter { $0.statusCode != nil }.count >= 2 },
+            "Fewer than two timer tracks followed the end of the trip within \(form.trackAfterMoveTimeout) s. \(describeLatestResult(of: host))")
+
+        let arrivals = snapshot.arrivals(onTrip: externalId)
+        XCTAssertEqual(arrivals.count, destinations.count, "The trip had \(arrivals.count) arrival events for \(destinations.count) destinations.")
+        for (arrival, destination) in zip(arrivals, destinations) {
+            XCTAssertLessThanOrEqual(arrival.track.distance(from: destination.center), destination.radius, "The arrival at \(destination.externalId) came on a track outside it.")
+        }
+        XCTAssertEqual(snapshot.isTracking, true, "Tracking was on before the trip, but not after it.")
+        assertTracksSucceeded(snapshot)
+        let last = try XCTUnwrap(destinations.last)
+        assertServerUser(
+            userID, near: last.entryCrossing(margin: Self.crossingMargin)[1], stoppedAsOfMs: nil,
+            updatedNotBeforeMs: try XCTUnwrap(snapshot.respondedTracks.last?.userUpdatedAtMs, "The last track had no user.updatedAt."), geofences: [last.externalId], on: server)
+        assertServer("trip") {
+            let trip = try server.fetchTrip(externalId)
+            return trip.mismatch(userId: userID, status: "completed", destination: hasLegs ? nil : last.externalId)
+                ?? (hasLegs ? trip.legsMismatch(completedInOrder: destinations.map(\.externalId)) : nil)
+        }
+    }
+
     // @TestmoId:1819
     func testTripArrivesAtItsDestinationOnceAndCompletes() throws {
-        let destination = RadarE2EConfiguration.entryExit
-        let server = try Self.stagingServer()
-        let trip = try runTrip(to: [destination], completingWith: .completeTrip, on: server)
-        assertServer("trip") {
-            try server.fetchTrip(trip.externalId).mismatch(userId: trip.userID, status: "completed", destination: destination.externalId)
-        }
+        try runTrip(to: [RadarE2EConfiguration.entryExit])
     }
 
     // @TestmoId:2000
     func testTripWithSeveralDestinationsCompletesThemInOrder() throws {
-        let destinations = [RadarE2EConfiguration.entryExit, RadarE2EConfiguration.overlapA]
-        let server = try Self.stagingServer()
-        let trip = try runTrip(to: destinations, completingWith: .completeTripLeg, on: server)
-        assertServer("trip") {
-            let trip = (server: try server.fetchTrip(trip.externalId), userID: trip.userID)
-            return trip.server.mismatch(userId: trip.userID, status: "completed", destination: nil)
-                ?? trip.server.legsMismatch(completedInOrder: destinations.map(\.externalId))
-        }
+        try runTrip(to: [RadarE2EConfiguration.entryExit, RadarE2EConfiguration.overlapA])
     }
 
     // @TestmoId:1822
@@ -69,54 +111,5 @@ extension RadarMovementUITests {
         assertServer("trip") {
             try server.fetchTrip(RadarE2EConfiguration.tripExternalId(userID: userID)).mismatch(userId: userID, status: "canceled", destination: destination.externalId)
         }
-    }
-
-    /// Starts a trip to `destinations` while `continuous` tracks. Walks into each in turn, waits for its arrival event, and sends `command`.
-    /// Then checks that each destination was arrived at exactly once, on a track inside it, that tracking stayed on, and that the server has the user inside the last one.
-    private func runTrip(
-        to destinations: [RadarE2EGeofenceSpec], completingWith command: RadarE2ECommand, on server: RadarE2EServer
-    ) throws -> (externalId: String, userID: String) {
-        let form = RadarE2ETrackingForm(preset: .continuous, script: .keepTracking, intervals: Self.intervals)
-        let (host, first) = try launchJourney(form, fixtures: destinations, on: server)
-        let userID = try XCTUnwrap(host.launchEnvironment[RadarE2EEnvironment.userID])
-        let externalId = RadarE2EConfiguration.tripExternalId(userID: userID)
-        let timeout = form.trackAfterMoveTimeout + form.updateInterval
-
-        var snapshot = try send(.startTrip(destinations: destinations.map(\.externalId)), to: host, after: first).snapshot
-        if destinations.count > 1 {
-            assertServer("trip") {
-                let legs = try server.fetchTrip(externalId).legs ?? []
-                return legs.count == destinations.count
-                    ? nil : "Staging fixtures missing: the trip has \(legs.count) legs, not \(destinations.count). Turn on multiple-destination trips for the project."
-            }
-        }
-        for (visited, destination) in destinations.enumerated() {
-            snapshot = try jumpAndWalk(host, from: snapshot, through: destination.entryCrossing(margin: Self.crossingMargin))
-            // One more track after the arrival, so a duplicate shows before the count.
-            snapshot = try XCTUnwrap(
-                try result(of: host, within: timeout) { result in
-                    let arrivals = result.arrivals(onTrip: externalId)
-                    return arrivals.count > visited && result.respondedTracks.count > arrivals[visited].index + 1
-                },
-                "No track carried the trip's arrival at \(destination.externalId) and was followed by a later one within \(timeout) s. \(describeLatestResult(of: host))")
-            snapshot = try send(command, to: host, after: snapshot).snapshot
-        }
-        let completedAt = snapshot.respondedTracks.count
-        snapshot = try XCTUnwrap(
-            try result(of: host, within: form.trackAfterMoveTimeout) { $0.respondedTracks.dropFirst(completedAt).contains { $0.source == "BACKGROUND_LOCATION" } },
-            "No timer track followed the end of the trip within \(form.trackAfterMoveTimeout) s. \(describeLatestResult(of: host))")
-
-        let arrivals = snapshot.arrivals(onTrip: externalId)
-        XCTAssertEqual(arrivals.count, destinations.count, "The trip had \(arrivals.count) arrival events for \(destinations.count) destinations.")
-        for (arrival, destination) in zip(arrivals, destinations) {
-            XCTAssertLessThanOrEqual(arrival.track.distance(from: destination.center), destination.radius, "The arrival at \(destination.externalId) came on a track outside it.")
-        }
-        XCTAssertEqual(snapshot.isTracking, true, "Tracking was on before the trip, but not after it.")
-        assertTracksSucceeded(snapshot)
-        let last = try XCTUnwrap(destinations.last)
-        assertServerUser(
-            userID, near: last.entryCrossing(margin: Self.crossingMargin)[1], stoppedAsOfMs: nil,
-            updatedNotBeforeMs: try XCTUnwrap(snapshot.respondedTracks.last?.userUpdatedAtMs, "The last track had no user.updatedAt."), geofences: [last.externalId], on: server)
-        return (externalId, userID)
     }
 }

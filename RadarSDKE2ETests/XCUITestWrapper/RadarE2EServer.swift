@@ -49,11 +49,7 @@ struct RadarE2EServerTripLeg: Decodable {
     }
 
     struct Source: Decodable {
-        let data: Geofence?
-    }
-
-    struct Geofence: Decodable {
-        let externalId: String?
+        let data: RadarE2ETrackResponse.Geofence?
     }
 
     let status: String?

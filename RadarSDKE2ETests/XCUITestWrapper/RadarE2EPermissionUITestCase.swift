@@ -118,7 +118,7 @@ class RadarE2EPermissionUITestCase: XCTestCase {
     }
 
     /// Describes what the host's result label shows now, for a failure message. It reads the label once, so call it only after a wait has failed.
-    /// It names no user ID, key or URL: only the label text, the result's state, the host's permission steps, the commands it ran, each track's source, status and distance from the fixture, and the SDK's location outcomes.
+    /// It names no user ID, key or URL: only the label text, the result's state, the host's permission steps, the commands it ran, each track's source, status, distance from the fixture and whether its response had the trip, and the SDK's location outcomes.
     func describeLatestResult(of host: XCUIApplication) -> String {
         let label = host.staticTexts["radar-e2e-result"]
         guard label.exists else { return "The host showed no result label." }
