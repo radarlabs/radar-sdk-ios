@@ -91,16 +91,25 @@ enum RadarE2ETrackingScript: String, Codable {
     case keepTracking
     /// Calls `stopTracking` once, when a track has a response and the app monitors a region of the SDK's, and keeps reporting.
     case stopAfterFirstTrack
+    /// Never calls `startTracking`: the host reports without tracking until a `startTrip` command starts it.
+    case waitForTrip
 }
 
-/// A command a UI test sends the running host through its URL scheme. New commands (FENCE-3297's trip calls) add a case, its URL and its parse.
+/// A command a UI test sends the running host through its URL scheme.
 enum RadarE2ECommand: Codable, Equatable, CustomStringConvertible {
     /// Calls `startTracking` with the preset at the launch form's intervals and script.
     case setPreset(RadarE2ETrackingPreset)
+    /// Calls `startTrip` for the run's one trip. `destinations` are the external IDs of the movement geofences it visits, in order: one makes a plain trip, more make a trip with a leg for each.
+    /// When the host isn't tracking, the trip starts tracking with the launch form's options.
+    case startTrip(destinations: [String])
+    /// Calls `updateCurrentTripLeg` with `completed`, which starts the next leg, or completes the trip after its last one.
+    case completeTripLeg
+    case completeTrip
+    case cancelTrip
 
     static let scheme = "radare2e"
 
-    /// `radare2e://setPreset?preset=<RadarE2ETrackingPreset.rawValue>`.
+    /// `radare2e://<name>`, with the command's value in a query parameter: `preset=<RadarE2ETrackingPreset.rawValue>` or `destinations=<JSON array of strings>`.
     var url: URL {
         var components = URLComponents()
         components.scheme = Self.scheme
@@ -108,6 +117,12 @@ enum RadarE2ECommand: Codable, Equatable, CustomStringConvertible {
         case .setPreset(let preset):
             components.host = "setPreset"
             components.queryItems = [URLQueryItem(name: "preset", value: preset.rawValue)]
+        case .startTrip(let destinations):
+            components.host = "startTrip"
+            components.queryItems = [URLQueryItem(name: "destinations", value: (try? JSONEncoder().encode(destinations)).flatMap { String(data: $0, encoding: .utf8) })]
+        case .completeTripLeg: components.host = "completeTripLeg"
+        case .completeTrip: components.host = "completeTrip"
+        case .cancelTrip: components.host = "cancelTrip"
         }
         return components.url!
     }
@@ -117,9 +132,17 @@ enum RadarE2ECommand: Codable, Equatable, CustomStringConvertible {
     /// Nil for any URL that isn't a command the host runs.
     init?(url: URL) {
         guard url.scheme == Self.scheme, let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
-        let preset = components.queryItems?.first { $0.name == "preset" }?.value.flatMap(RadarE2ETrackingPreset.init(rawValue:))
-        switch (components.host, preset) {
-        case ("setPreset", let preset?): self = .setPreset(preset)
+        func value(_ name: String) -> String? { components.queryItems?.first { $0.name == name }?.value }
+        switch components.host {
+        case "setPreset":
+            guard let preset = value("preset").flatMap(RadarE2ETrackingPreset.init(rawValue:)) else { return nil }
+            self = .setPreset(preset)
+        case "startTrip":
+            guard let json = value("destinations"), let destinations = try? JSONDecoder().decode([String].self, from: Data(json.utf8)), !destinations.isEmpty else { return nil }
+            self = .startTrip(destinations: destinations)
+        case "completeTripLeg": self = .completeTripLeg
+        case "completeTrip": self = .completeTrip
+        case "cancelTrip": self = .cancelTrip
         default: return nil
         }
     }
@@ -160,7 +183,7 @@ struct RadarE2EResult: Codable {
     var locationEvents: [String]?
     /// The steps the host took to get its location permission, each with the seconds since launch, such as `0.3 s requested whenInUse`. The host app sets it on every result.
     var permissionSteps: [String]?
-    /// Every command the host ran, in order. Set for tracking scenarios.
+    /// Every command that has finished, in order. A trip command finishes when the SDK calls back. Set for tracking scenarios.
     var commands: [CommandAck]?
 
     /// The status of the result the host publishes while it waits for a permission answer, before the run starts.
@@ -174,10 +197,11 @@ struct RadarE2EResult: Codable {
         RadarE2EResult(status: waitingStatus, userIdMatches: false, foreground: nil, source: nil, trackRequestCount: 0, failure: nil)
     }
 
-    /// An event in a track response. A geofence event names its geofence.
+    /// An event in a track response. A geofence event names its geofence, and a trip event its trip.
     struct Event: Codable {
         let type: String?
         let geofenceExternalId: String?
+        let tripExternalId: String?
     }
 
     /// One logged track exchange: the request the SDK sent and what its response said.
@@ -202,6 +226,8 @@ struct RadarE2EResult: Codable {
         let userUpdatedAtMs: Int?
         /// The external IDs of the response's `user.geofences`. Nil until the SDK logs a response that carries them.
         let geofences: [String]?
+        /// The external ID of the response's `user.trip`. Nil when the response carries none, which makes the SDK drop its trip.
+        let tripExternalId: String?
     }
 
     /// One region the app monitors. The center and radius are nil for a region that isn't circular, such as a beacon region.
@@ -212,7 +238,7 @@ struct RadarE2EResult: Codable {
         let radius: Double?
     }
 
-    /// The host's record of a command it ran.
+    /// The host's record of a command that finished.
     struct CommandAck: Codable, Equatable {
         let command: RadarE2ECommand
         /// The track requests the SDK had logged when the command ran. Tracks at this index and later came after it.

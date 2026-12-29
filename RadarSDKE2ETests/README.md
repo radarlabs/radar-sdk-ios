@@ -6,10 +6,10 @@ These tests run the Radar SDK on an iOS simulator against the live Radar API and
 
 | Folder | Contents |
 |---|---|
-| `Helpers/` | Code the host app uses: configuration, the SDK driver (`RadarE2ESDK`), the SDK log parser (`RadarE2ETrackLog.swift`), and the permission steps and re-ask rule (`RadarE2EPermissionFlow.swift`). The parser, the permission flow, the configuration and the scenario types are also compiled into `RadarSDKTests`, whose `RadarE2ETrackLogTests`, `RadarE2EPermissionFlowTests`, `RadarE2EServerTests`, `RadarE2EServerUserTests` and `RadarE2EScenarioTests` run with the unit tests (`make test`, and CI). |
+| `Helpers/` | Code the host app uses: configuration, the SDK driver (`RadarE2ESDK`, whose trip calls sit in `RadarE2ESDK+Trips.swift`), the SDK log parser (`RadarE2ETrackLog.swift`), and the permission steps and re-ask rule (`RadarE2EPermissionFlow.swift`). The parser, the permission flow, the configuration and the scenario types are also compiled into `RadarSDKTests`, whose `RadarE2ETrackLogTests`, `RadarE2EPermissionFlowTests`, `RadarE2EServerTests`, `RadarE2EServerUserTests`, `RadarE2EServerTripTests` and `RadarE2EScenarioTests` run with the unit tests (`make test`, and CI). |
 | `Scenarios/` | The scenarios and `trackOnce` forms the host app can run, and the result it reports. The XCUITests share this code. |
 | `TestHost/` | The `RadarE2ETestHost` app. XCUITests launch it. Its `Info.plist` registers the `radare2e` URL scheme that commands use and the `location` background mode, and Xcode merges it into the generated one. |
-| `XCUITestWrapper/` | XCUITests that launch the host app and answer system permission prompts: `RadarTrackOncePermissionUITests`, `RadarTrackingPermissionUITests` and `RadarMovementUITests`, whose nearby-sync and preset-switch journeys sit in `RadarMovementUITests+PresetsAndSync.swift`, and whose background and killed-app journeys sit in `RadarMovementUITests+AppStates.swift`. `RadarE2EServer.swift` is not a test: it reads the staging test project with its secret key, and is also compiled into `RadarSDKTests`. The host app never gets it. |
+| `XCUITestWrapper/` | XCUITests that launch the host app and answer system permission prompts: `RadarTrackOncePermissionUITests`, `RadarTrackingPermissionUITests` and `RadarMovementUITests`, whose nearby-sync and preset-switch journeys sit in `RadarMovementUITests+PresetsAndSync.swift`, whose background and killed-app journeys sit in `RadarMovementUITests+AppStates.swift`, and whose trip journeys sit in `RadarMovementUITests+Trips.swift`. `RadarE2EServer.swift` is not a test: it reads the staging test project with its secret key, and is also compiled into `RadarSDKTests`. The host app never gets it. |
 
 One suite, `RadarSDKE2EPermissionUITests`, launches the host app, resets its location permission for each test, taps the system prompts, and checks what the host reports. When a test ends, it resets the permission again before it terminates the host, so a region the run left can't relaunch the host in the background, where the next test's launch would attach to it. Put every test that varies permissions or `trackOnce` options in `RadarTrackOncePermissionUITests`. Put every `startTracking` and `stopTracking` journey in `RadarTrackingPermissionUITests`. Put every journey that moves the device along a route in `RadarMovementUITests`; it runs only on the simulator lane against staging.
 
@@ -50,7 +50,7 @@ The UI test passes the form to the host as JSON in `RADAR_E2E_TRACKING_FORM`. Wh
 | Field | Values |
 |---|---|
 | `preset` | `continuous` is `presetContinuous`. `responsive` is `presetResponsive`. |
-| `script` | `keepTracking` tracks until the app ends. `stopAfterFirstTrack` calls `stopTracking` once, when a track has a response and the app monitors a region of the SDK's, and keeps publishing. |
+| `script` | `keepTracking` tracks until the app ends. `stopAfterFirstTrack` calls `stopTracking` once, when a track has a response and the app monitors a region of the SDK's, and keeps publishing. `waitForTrip` never calls `startTracking`: a `startTrip` command starts it. |
 | `intervals` | `custom` sets the preset's moving interval, and its stopped interval when nonzero, to 10 s and its sync interval to 5 s (`responsive` keeps its stopped interval of 0, no updates while stopped), and its stop duration to 20 s (`stopDistance` stays 70 m), so a test waits seconds for a timer tick or a stop, not minutes. `preset` runs the SDK preset unchanged, with its 140 s stop duration. |
 
 Each published result carries:
@@ -78,7 +78,19 @@ What the tracking tests rely on:
 - Every other launch wipes the host's stored settings and stops monitoring every region the app still has, then waits until none is listed. Regions outlive the process, so without this a tracking test's regions would reach the next test's region checks.
 - A fresh tracking launch calls `startTracking` only once the SDK has stored its config, because the config selects the location manager `startTracking` uses.
 
-**Commands.** A test can change a running host's tracking by opening a URL in it: `radare2e://setPreset?preset=continuous` or `preset=responsive`. The host calls `startTracking` with that preset at the launch form's intervals and script, then adds a `CommandAck` to `commands` and publishes it. `send(_:to:after:)` opens the URL with `XCUIDevice.shared.system.open` and waits for the ack within 10 s, so a test never sleeps. It doesn't use `XCUIApplication.open`, which terminates the host and launches it again with the URL. It needs iOS 16.4 or later and skips below it. Commands are for a foreground tracking run that has started: a URL the host can't parse, or one that arrives first, becomes a `failure` and fails the wait at once. A `failure` published with the ack, such as remote tracking options rejecting the switch, fails `send` too. The host never echoes the URL.
+**Commands.** A test can drive a running host by opening a URL in it. Once the command finishes, the host adds a `CommandAck` to `commands` and publishes it.
+
+| URL | What the host calls |
+|---|---|
+| `radare2e://setPreset?preset=continuous` or `preset=responsive` | `startTracking` with that preset at the launch form's intervals and script |
+| `radare2e://startTrip?destinations=["entry-exit"]` (percent-encoded) | `startTrip` to the movement geofences with those external IDs. Two or more make a trip with a leg for each, in order. If the host isn't tracking, it passes the launch form's tracking options |
+| `radare2e://completeTripLeg` | `updateCurrentTripLeg` with `completed` |
+| `radare2e://completeTrip` | `completeTrip` |
+| `radare2e://cancelTrip` | `cancelTrip` |
+
+A trip command finishes when the SDK calls back. Any status but `SUCCESS` becomes a `failure`. Each run has one trip, whose external ID is `trip-` and the run's user ID.
+
+`send(_:to:after:)` opens the URL with `XCUIDevice.shared.system.open` and waits for the ack within 20 s, so a test never sleeps. It doesn't use `XCUIApplication.open`, which terminates the host and launches it again with the URL. It needs iOS 16.4 or later and skips below it. Commands are for a foreground run of `startTracking` that has started, which with the `waitForTrip` script doesn't track until `startTrip`: a URL the host can't parse, or one that arrives first, becomes a `failure` and fails the wait at once. A `failure` published with the ack, such as remote tracking options rejecting the switch, fails `send` too. The host never echoes the URL.
 
 ## Setup
 
@@ -149,6 +161,15 @@ Below the skip, the device keeps moving through the switch: every half tick of t
 - `app.terminate()` is a system kill, as when iOS reclaims memory. It isn't the user's swipe-up force quit, after which iOS doesn't relaunch the app. Check that one by hand.
 - A relaunched host has no scenario in its environment and no scene connects, so it publishes nothing. It initializes the SDK with the key and host the last run stored, and the SDK resumes tracking by itself. With no stored key, it does nothing.
 - Only `responsive` is relaunched: `continuous` sets no bubble geofence, so no region exit wakes the host.
+
+`testTripArrivesAtItsDestinationOnceAndCompletes` and `testTripWithSeveralDestinationsCompletesThemInOrder` track with `continuous` under While Using and start a trip: the first to `entry-exit`, the second to `entry-exit` and then `overlap-a`. For each destination the device jumps to just outside its edge and walks in. The test waits for `user.arrived_at_trip_destination` in a logged `/v1/track` response and one more track, so a duplicate shows. Then it sends `completeTrip`, or `completeTripLeg` for each leg, where completing the last leg completes the trip.
+
+- Each destination has exactly one arrival event, on a track inside it. A timer track follows the end of the trip, so tracking is still on.
+- The server must show the user in the last destination and the trip as `completed`. With several destinations, each leg must also have arrived and completed before the next one arrived.
+- `user.approaching_trip_destination` isn't checked: it depends on the routing ETA.
+- The second journey needs multiple-destination trips enabled on the staging test project. Without them the server ignores the legs, and the journey fails at the start with `Staging fixtures missing:`.
+
+`testCancelingATripStartedWithTrackingOffTurnsTrackingOff` launches the host with the `waitForTrip` script, so nothing tracks. Starting a trip turns tracking on and sends a timer track. Canceling it must turn tracking off: `isTracking` is false at the ack and after more than three ticks, with at most one timer track in between, which may have been on its way. The server must show the trip as `canceled`.
 
 ## Movement fixtures
 

@@ -169,6 +169,28 @@ final class RadarE2EServerTests: XCTestCase {
         XCTAssertEqual(sent.value(forHTTPHeaderField: "Authorization"), Self.secretKey)
     }
 
+    func testFetchTripReadsTheTripAndItsLegsFromItsExternalIdPath() throws {
+        StubURLProtocol.answer(
+            with: .response(
+                statusCode: 200,
+                body: """
+                    {"meta":{"code":200},"trip":{"externalId":"trip-1","userId":"ios-e2e-1","status":"completed","legs":[\
+                    {"status":"completed","arrivedAt":"2026-01-02T03:04:05.678Z","completedAt":"2026-01-02T03:04:06.678Z",\
+                    "destination":{"type":"geofence","source":{"data":{"tag":"e2e-movement","externalId":"entry-exit"},"geofence":"abc"}}}]}}
+                    """))
+
+        let trip = try makeServer().fetchTrip("trip-1")
+
+        XCTAssertEqual(StubURLProtocol.requests.first?.url?.absoluteString, "https://api.example.com/v1/trips/trip-1")
+        XCTAssertEqual(trip.userId, "ios-e2e-1")
+        XCTAssertEqual(trip.status, "completed")
+        let leg = try XCTUnwrap(trip.legs?.first)
+        XCTAssertEqual(leg.status, "completed")
+        XCTAssertEqual(leg.destination?.source?.data?.externalId, "entry-exit")
+        XCTAssertEqual(leg.arrivedAt, "2026-01-02T03:04:05.678Z")
+        XCTAssertEqual(leg.completedAt, "2026-01-02T03:04:06.678Z")
+    }
+
     func testFetchErrorTextNamesRouteTemplateNeverKeyHostOrUserId() {
         let replies: [StubURLProtocol.Reply] = [
             .response(statusCode: 404, body: "{}"), .response(statusCode: 401, body: "{}"), .response(statusCode: 500, body: "{}"),

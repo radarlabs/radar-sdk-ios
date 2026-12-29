@@ -119,6 +119,23 @@ final class RadarE2ETrackLogTests: XCTestCase {
         XCTAssertEqual(events?.map { $0.geofence?.externalId }, ["entry-exit", "overlap-a"])
     }
 
+    func testRecordDecodesTheTripOfATripEvent() {
+        var log = makeLog()
+        log.record(requestLine("/v1/track"))
+        log.record(
+            responseLine(
+                "/v1/track",
+                res: #"{"user":\#(Self.foregroundUser),"events":[{"type":"user.arrived_at_trip_destination","trip":{"externalId":"trip-1","status":"arrived"}}]}"#))
+        XCTAssertEqual(log.exchanges.first?.response?.events?.map { $0.trip?.externalId }, ["trip-1"])
+    }
+
+    func testRecordDecodesTheTripOfTheResponseUser() {
+        var log = makeLog()
+        log.record(requestLine("/v1/track"))
+        log.record(responseLine("/v1/track", res: #"{"user":{"userId":"ios-e2e-1","trip":{"externalId":"trip-1","status":"started"}}}"#))
+        XCTAssertEqual(log.exchanges.first?.response?.user?.trip?.externalId, "trip-1")
+    }
+
     func testRecordKeepsEventTypeWhenEventHasNoGeofence() {
         var log = makeLog()
         log.record(requestLine("/v1/track"))

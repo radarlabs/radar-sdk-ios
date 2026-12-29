@@ -28,6 +28,8 @@ extension RadarE2ETrackingForm {
     var firstTrackTimeout: TimeInterval { Self.regionsClearedWait + Self.configWait + 2 * updateInterval + Self.margin }
     /// A fix taken before the move costs a tick and a failed fix another, so the track at the moved location can take three.
     var trackAfterMoveTimeout: TimeInterval { 3 * updateInterval + Self.margin }
+    /// More than three ticks: a timer that ran would still send two tracks after one failed fix, and one track is allowed from the SDK's location monitoring.
+    var timerQuietWindow: TimeInterval { 3 * updateInterval + Self.margin }
 }
 
 /// Base class for UI tests that run a `RadarE2ETestHost` scenario behind the system location prompts.
@@ -44,8 +46,8 @@ class RadarE2EPermissionUITestCase: XCTestCase {
 
     private static let promptTimeout: TimeInterval = 20
     private static let resultTimeout: TimeInterval = 60
-    /// How long the host may take to ack a command: the URL's hand-off to the app plus about a second to publish.
-    static let commandAckTimeout: TimeInterval = 10
+    /// How long the host may take to ack a command: the URL's hand-off to the app, a trip command's request, which the SDK gives 10 s, and about a second to publish.
+    static let commandAckTimeout: TimeInterval = 20
     /// The host publishes about once a second.
     static let snapshotTimeout: TimeInterval = 5
     /// `RADAR_E2E_TRACKING_OPTIONS=preset` runs the SDK presets unchanged. Unset, empty or anything else runs the custom intervals.
@@ -124,7 +126,8 @@ class RadarE2EPermissionUITestCase: XCTestCase {
         func text<T>(_ value: T?) -> String { value.map { "\($0)" } ?? "missing" }
         let tracks = (result.tracks ?? []).map { track in
             let metres = track.distance(from: RadarE2EConfiguration.location)
-            return "\(track.source ?? "no source") \(track.statusCode.map(String.init) ?? "no response") \(metres.isFinite ? "\(Int(metres.rounded())) m" : "no location")"
+            let distance = metres.isFinite ? "\(Int(metres.rounded())) m" : "no location"
+            return "\(track.source ?? "no source") \(track.statusCode.map(String.init) ?? "no response") \(distance)\(track.tripExternalId == nil ? "" : " on trip")"
         }
         let commands = (result.commands ?? []).map { "\($0.command) after \($0.trackRequestCount) track requests" }
         return """

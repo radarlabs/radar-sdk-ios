@@ -22,8 +22,6 @@ private extension RadarE2ETrackingForm {
     var resumeTimeout: TimeInterval { 2 * updateInterval + 3 * Self.margin }
     /// More than one interval: a timer that still ran would send a track in it.
     var quietWindow: TimeInterval { updateInterval + Self.margin }
-    /// More than three ticks: a timer that ran would still send two tracks after one failed fix, and one track is allowed from the SDK's location monitoring.
-    var timerQuietWindow: TimeInterval { 3 * updateInterval + Self.margin }
 }
 
 final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
