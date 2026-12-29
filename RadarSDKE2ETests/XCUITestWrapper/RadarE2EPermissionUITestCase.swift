@@ -30,6 +30,8 @@ extension RadarE2ETrackingForm {
     var trackAfterMoveTimeout: TimeInterval { 3 * updateInterval + Self.margin }
     /// More than three ticks: a timer that ran would still send two tracks after one failed fix, and one track is allowed from the SDK's location monitoring.
     var timerQuietWindow: TimeInterval { 3 * updateInterval + Self.margin }
+    /// The stop comes `stopDuration` after the last move, on the next tick; a failed fix costs another.
+    var stopTimeout: TimeInterval { stopDuration + 2 * updateInterval + Self.margin }
 }
 
 /// Base class for UI tests that run a `RadarE2ETestHost` scenario behind the system location prompts.
@@ -245,6 +247,22 @@ class RadarE2EPermissionUITestCase: XCTestCase {
         return try XCTUnwrap(
             try result(of: host, within: seconds + Self.snapshotTimeout) { ($0.elapsed ?? 0) >= target },
             "The host published no result \(seconds) s later within \(seconds + Self.snapshotTimeout) s. \(describeLatestResult(of: host))")
+    }
+
+    /// Waits until the host has monitored one and the same bubble geofence for `seconds` by its own clock, and returns the snapshot that showed it.
+    /// The SDK replaces the bubble on every fix it handles, so each new bubble starts the clock again, and a bubble that lasts `seconds` also means the SDK sent no track in that time.
+    func settledBubble(of host: XCUIApplication, form: RadarE2ETrackingForm, for seconds: TimeInterval) throws -> RadarE2EResult {
+        // While the device counts as moving, a tick can replace the bubble before `seconds` pass, so allow for the stop.
+        let timeout = form.stopTimeout + seconds
+        let deadline = Date(timeIntervalSinceNow: timeout)
+        var latest = try result(of: host, within: timeout) { $0.bubbleRegions.count == 1 }
+        while let start = latest, deadline.timeIntervalSinceNow > 0 {
+            let bubble = start.bubbleRegions.map(\.identifier)
+            let settledAt = try XCTUnwrap(start.elapsed, "The host published no elapsed time.") + seconds
+            latest = try result(of: host, within: seconds + Self.snapshotTimeout) { ($0.elapsed ?? 0) >= settledAt || $0.bubbleRegions.map(\.identifier) != bubble }
+            if let latest, bubble.count == 1, latest.bubbleRegions.map(\.identifier) == bubble { return latest }
+        }
+        throw WaitError(errorDescription: "The host did not monitor the same single bubble geofence for \(seconds) s within \(timeout) s. \(describeLatestResult(of: host))")
     }
 
     /// Opens `command`'s URL through the system, so the running host gets it, then waits for the host to ack it, and returns the snapshot that first showed the ack and the ack itself.

@@ -27,8 +27,6 @@ private extension RadarE2ETrackingForm {
 final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
     private static let continuousForm = RadarE2ETrackingForm(preset: .continuous, script: .keepTracking, intervals: intervals)
     private static let responsiveForm = RadarE2ETrackingForm(preset: .responsive, script: .keepTracking, intervals: intervals)
-    /// A bubble that a later fix replaces is listed twice, or not at all, for a moment.
-    private static let bubbleSettleWindow: TimeInterval = 10
     /// A track queued before `stopTracking` logs its request once the one ahead of it releases the API semaphore, after that response and the SDK's 1 s pause.
     private static let stopSettleWindow: TimeInterval = 3
     /// How long a slow device may take to start tracking once the permission prompts close.
@@ -143,20 +141,11 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
         let form = Self.responsiveForm
         let host = try launchTracking(form, request: .always, answers: [.allowWhileUsing, .changeToAlwaysAllow])
 
-        let bubbled = try XCTUnwrap(
-            try result(of: host, within: form.firstTrackTimeout) {
-                $0.respondedTracks.contains { $0.statusCode == 200 } && $0.bubbleRegions.count == 1
-            },
-            "No track got a 200 response, with one bubble geofence set, within \(form.firstTrackTimeout) s. \(describeLatestResult(of: host))")
+        _ = try XCTUnwrap(
+            try result(of: host, within: form.firstTrackTimeout) { $0.respondedTracks.contains { $0.statusCode == 200 } },
+            "No track got a 200 response within \(form.firstTrackTimeout) s. \(describeLatestResult(of: host))")
 
-        let settledAt = try XCTUnwrap(bubbled.elapsed, "The host published no elapsed time.") + Self.bubbleSettleWindow
-        let settleTimeout = Self.bubbleSettleWindow + form.updateInterval + Self.snapshotTimeout
-        let snapshot = try XCTUnwrap(
-            try result(of: host, within: settleTimeout) { ($0.elapsed ?? 0) >= settledAt && $0.bubbleRegions.count == 1 },
-            """
-            No snapshot with one bubble geofence came \(Self.bubbleSettleWindow) s after the first one, within \(settleTimeout) s. \
-            \(describeLatestResult(of: host))
-            """)
+        let snapshot = try settledBubble(of: host, form: form, for: 10)
         let bubble = try XCTUnwrap(snapshot.bubbleRegions.first)
         XCTAssertEqual(bubble.radius, 100)
         let center = CLLocation(latitude: try XCTUnwrap(bubble.latitude), longitude: try XCTUnwrap(bubble.longitude))
