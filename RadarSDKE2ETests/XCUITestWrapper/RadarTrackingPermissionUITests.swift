@@ -2,9 +2,6 @@ import CoreLocation
 import XCTest
 
 private extension RadarE2EResult {
-    /// The regions the SDK's bubble geofence made.
-    var bubbleRegions: [Region] { (regions ?? []).bubbles }
-
     /// The first timer track with a 200 response within `tolerance` of `location`, among the responded ones after the first `count`. A response to an earlier fix, still in flight when the device moved, isn't one, nor is a geofence track.
     func firstRespondedTrack(after count: Int, near location: CLLocation, within tolerance: CLLocationDistance) -> Track? {
         respondedTracks.dropFirst(count).first {
@@ -14,7 +11,6 @@ private extension RadarE2EResult {
 }
 
 private extension [RadarE2EResult.Region] {
-    var bubbles: [Element] { filter { $0.identifier.hasPrefix("radar_bubble_") } }
     /// Every region the SDK registers: its bubble, synced geofences and beacons.
     var sdkRegions: [Element] { filter { $0.identifier.hasPrefix("radar_") } }
 }

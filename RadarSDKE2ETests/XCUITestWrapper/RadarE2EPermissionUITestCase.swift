@@ -11,6 +11,13 @@ extension RadarE2EResult.Track {
 extension RadarE2EResult {
     /// The tracks whose server response the host has logged.
     var respondedTracks: [Track] { (tracks ?? []).filter { $0.statusCode != nil } }
+
+    /// The regions the SDK's bubble geofence made.
+    var bubbleRegions: [Region] { (regions ?? []).bubbles }
+}
+
+extension [RadarE2EResult.Region] {
+    var bubbles: [Element] { filter { $0.identifier.hasPrefix("radar_bubble_") } }
 }
 
 extension RadarE2ETrackingForm {

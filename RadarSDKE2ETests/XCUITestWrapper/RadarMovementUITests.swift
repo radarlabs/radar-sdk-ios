@@ -77,11 +77,11 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
     private nonisolated static let speed: CLLocationSpeed = 20
     private nonisolated static let stepMeters: CLLocationDistance = 50
     /// How long the server may take to show the user a track just answered, as a replica can lag.
-    private nonisolated static let serverLagTimeout: TimeInterval = 10
+    nonisolated static let serverLagTimeout: TimeInterval = 10
     private nonisolated static let serverTolerance: CLLocationDistance = 100
     /// How far each side of a geofence's edge a crossing starts and ends.
     private nonisolated static let crossingMargin: CLLocationDistance = 50
-    private nonisolated static let entered = "user.entered_geofence"
+    nonisolated static let entered = "user.entered_geofence"
     private nonisolated static let exited = "user.exited_geofence"
     private nonisolated static let dwelled = "user.dwelled_in_geofence"
     /// How close a track must be to a stop point. The two stop points are 120 m apart, so a track at one never counts for the other.
@@ -226,14 +226,14 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
         return (host, first)
     }
 
-    /// Fails unless the SDK reported nothing but `ERROR_LOCATION`, and every responded track has status 200 and this run's user ID, and was sent in the foreground when it carried a geofence event.
-    func assertTracksSucceeded(_ snapshot: RadarE2EResult) {
+    /// Fails unless the SDK reported nothing but `ERROR_LOCATION`, and every responded track has status 200 and this run's user ID, and was sent in the foreground, or in the background when `eventsInForeground` is false, when it carried a geofence event.
+    func assertTracksSucceeded(_ snapshot: RadarE2EResult, eventsInForeground: Bool = true) {
         assertTrackedCleanly(snapshot)
         for track in snapshot.respondedTracks {
             XCTAssertEqual(track.statusCode, 200)
             XCTAssertTrue(track.userIdMatches)
             if (track.events ?? []).contains(where: { $0.geofenceExternalId != nil }) {
-                XCTAssertEqual(track.foreground, true, "A track that carried a geofence event was not sent in the foreground.")
+                XCTAssertEqual(track.foreground, eventsInForeground, "A track that carried a geofence event had the wrong foreground flag.")
             }
         }
     }
@@ -257,8 +257,10 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
     /// Polls the server's user until it is `userId`, near `location`, and in exactly `geofences` of the movement geofences, because the server can lag the tracks it answered.
     /// With `stoppedAsOfMs`, a track's `user.updatedAt`, the user must also be stopped and updated no earlier than that, so a replica that hasn't seen the track can't pass.
     /// With `updatedNotBeforeMs` instead, the user must be updated no earlier than that, stopped or not.
+    /// With `sources`, the user's last track must have come from one of them. `timeout` covers only the server's lag by default: a journey the host can't report on allows for the track itself too.
     func assertServerUser(
-        _ userId: String, near location: CLLocation, stoppedAsOfMs: Int?, updatedNotBeforeMs: Int? = nil, geofences: Set<String>, on server: RadarE2EServer
+        _ userId: String, near location: CLLocation, stoppedAsOfMs: Int?, updatedNotBeforeMs: Int? = nil, sources: Set<String>? = nil, geofences: Set<String>,
+        within timeout: TimeInterval = serverLagTimeout, on server: RadarE2EServer
     ) {
         let seen = LastSeen()
         let matches = XCTNSPredicateExpectation(
@@ -267,7 +269,7 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
                     let user = try server.fetchUser(userId)
                     let mismatch =
                         user.mismatch(
-                            userId: userId, near: location, within: Self.serverTolerance, stopped: stoppedAsOfMs == nil ? nil : true, geofences: geofences)
+                            userId: userId, near: location, within: Self.serverTolerance, stopped: stoppedAsOfMs == nil ? nil : true, sources: sources, geofences: geofences)
                         ?? (stoppedAsOfMs ?? updatedNotBeforeMs).flatMap(user.staleness(notBeforeMs:))
                     seen.keep(mismatch ?? "no mismatch")
                     return mismatch == nil
@@ -276,8 +278,8 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
                     return false
                 }
             }, object: nil)
-        if XCTWaiter.wait(for: [matches], timeout: Self.serverLagTimeout) != .completed {
-            XCTFail("The server's user did not match within \(Self.serverLagTimeout) s. Last check: \(seen.text)")
+        if XCTWaiter.wait(for: [matches], timeout: timeout) != .completed {
+            XCTFail("The server's user did not match within \(timeout) s. Last check: \(seen.text)")
         }
     }
 

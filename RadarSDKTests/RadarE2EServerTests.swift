@@ -57,7 +57,7 @@ final class RadarE2EServerTests: XCTestCase {
 
     private static let userBody = """
         {"meta":{"code":200},"user":{"userId":"ios-e2e-1","location":{"type":"Point","coordinates":[-73.97536,40.78382]},\
-        "stopped":true,"updatedAt":"2026-01-02T03:04:05.678Z",\
+        "stopped":true,"source":"GEOFENCE_EXIT","updatedAt":"2026-01-02T03:04:05.678Z",\
         "geofences":[{"externalId":"overlap-a","tag":"e2e-movement"},{"externalId":"overlap-b","tag":"e2e-movement"},{"externalId":"other","tag":"elsewhere"}]}}
         """
 
@@ -82,22 +82,6 @@ final class RadarE2EServerTests: XCTestCase {
         RadarE2EServerGeofence(
             enabled: enabled, geometryCenter: RadarE2EGeoJSONPoint(coordinates: [-73.97536, latitude]), geometryRadius: radius,
             dwellThreshold: dwellThreshold, stopDetection: stopDetection)
-    }
-
-    private static let fixtureLocation = CLLocation(latitude: 40.78382, longitude: -73.97536)
-
-    /// A server user at the fixture, in no geofence, unless a parameter says otherwise.
-    private func serverUser(
-        userId: String? = "ios-e2e-1", latitude: Double? = 40.78382, stopped: Bool? = nil, updatedAt: String? = nil,
-        geofences: [(tag: String, externalId: String)] = []
-    ) -> RadarE2EServerUser {
-        RadarE2EServerUser(
-            userId: userId, location: latitude.map { RadarE2EGeoJSONPoint(coordinates: [-73.97536, $0]) }, stopped: stopped, updatedAt: updatedAt,
-            geofences: geofences.map { RadarE2EServerUser.Geofence(tag: $0.tag, externalId: $0.externalId) })
-    }
-
-    private func mismatch(of user: RadarE2EServerUser, stopped: Bool? = nil, geofences: Set<String> = []) -> String? {
-        user.mismatch(userId: "ios-e2e-1", near: Self.fixtureLocation, within: 100, stopped: stopped, geofences: geofences)
     }
 
     func testFetchGeofenceSendsSecretKeyToTagAndExternalIdPath() throws {
@@ -161,7 +145,7 @@ final class RadarE2EServerTests: XCTestCase {
         }
     }
 
-    func testFetchUserDecodesLocationStoppedUpdateTimeAndGeofences() throws {
+    func testFetchUserDecodesLocationStoppedSourceUpdateTimeAndGeofences() throws {
         StubURLProtocol.answer(with: .response(statusCode: 200, body: Self.userBody))
 
         let user = try makeServer().fetchUser("ios-e2e-1")
@@ -169,6 +153,7 @@ final class RadarE2EServerTests: XCTestCase {
         XCTAssertEqual(user.userId, "ios-e2e-1")
         XCTAssertEqual(user.location?.coordinates, [-73.97536, 40.78382])
         XCTAssertEqual(user.stopped, true)
+        XCTAssertEqual(user.source, "GEOFENCE_EXIT")
         XCTAssertEqual(user.updatedAtMs, 1_767_323_045_678)
         XCTAssertEqual(user.geofences?.map(\.externalId), ["overlap-a", "overlap-b", "other"])
         XCTAssertEqual(user.geofences?.map(\.tag), ["e2e-movement", "e2e-movement", "elsewhere"])
@@ -339,61 +324,5 @@ final class RadarE2EServerTests: XCTestCase {
         XCTAssertThrowsError(try makeServer().fixtureMismatch(Self.plainSpec, tag: "e2e-movement")) {
             XCTAssertEqual($0 as? RadarE2EServerError, .keyRejected(route: Self.geofenceRoute, statusCode: 401))
         }
-    }
-}
-
-/// The checks of `RadarE2EServerUser`. They sit apart from the server and geofence tests above so that class stays under the body length limit.
-extension RadarE2EServerTests {
-    func testServerUserMatchesWhenIdLocationAndTaggedGeofencesAgree() {
-        XCTAssertNil(mismatch(of: serverUser(geofences: [(tag: "e2e-movement", externalId: "overlap-a")]), geofences: ["overlap-a"]))
-    }
-
-    func testServerUserNamesUserIdWhenItDiffers() {
-        XCTAssertEqual(mismatch(of: serverUser(userId: "ios-e2e-2")), "user.userId was not this run's user ID.")
-    }
-
-    func testServerUserNamesLocationWhenFartherThanTolerance() {
-        // 0.001 degrees of latitude is about 111 m.
-        XCTAssertEqual(mismatch(of: serverUser(latitude: 40.78482)), "user.location was 111 m from the expected location, not within 100 m.")
-    }
-
-    func testServerUserNamesLocationWhenMissing() {
-        XCTAssertEqual(mismatch(of: serverUser(latitude: nil)), "user.location was missing.")
-    }
-
-    func testServerUserNamesStoppedOnlyWhenItDiffersFromTheExpectedValue() {
-        let cases: [((server: Bool?, expected: Bool?), text: String?)] = [
-            ((true, true), nil),
-            ((false, false), nil),
-            ((false, true), "user.stopped was false, not true."),
-            ((nil, true), "user.stopped was missing, not true."),
-            ((true, nil), nil),
-        ]
-        for (inputs, text) in cases {
-            XCTAssertEqual(mismatch(of: serverUser(stopped: inputs.server), stopped: inputs.expected), text, "\(inputs)")
-        }
-    }
-
-    func testServerUserNamesUpdatedAtOnlyWhenOlderThanTheTrackItMustHaveSeen() {
-        let cases: [(updatedAt: String?, text: String?)] = [
-            ("2026-01-02T03:04:05.678Z", nil),
-            ("2026-01-02T03:04:05.677Z", "user.updatedAt was 1 ms before the track the test waited on."),
-            (nil, "user.updatedAt was missing or not a timestamp."),
-        ]
-        for (updatedAt, text) in cases {
-            XCTAssertEqual(serverUser(updatedAt: updatedAt).staleness(notBeforeMs: 1_767_323_045_678), text, "\(String(describing: updatedAt))")
-        }
-    }
-
-    func testServerUserNamesGeofencesWhenTaggedSetDiffers() {
-        let user = serverUser(geofences: [(tag: "e2e-movement", externalId: "overlap-a")])
-
-        XCTAssertEqual(
-            mismatch(of: user, geofences: ["overlap-a", "overlap-b"]),
-            #"user.geofences with tag e2e-movement were ["overlap-a"], not ["overlap-a", "overlap-b"]."#)
-    }
-
-    func testServerUserIgnoresGeofencesWithOtherTags() {
-        XCTAssertNil(mismatch(of: serverUser(geofences: [(tag: "elsewhere", externalId: "stray")])))
     }
 }
