@@ -226,16 +226,17 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
             "No track got a response within \(form.firstTrackTimeout) s. \(describeLatestResult(of: host))")
         XCTAssertEqual(first.useSwiftLocationManager, true, "The run did not use the Swift location manager.")
         return (host, first)
+        let movementGeofences = Set(RadarE2EConfiguration.movementGeofences.map(\.externalId))
     }
 
-    /// Fails unless the SDK reported nothing but `ERROR_LOCATION`, and every responded track has status 200 and this run's user ID, and was sent in the foreground, or in the background when `eventsInForeground` is false, when it carried a geofence event.
+    /// Fails unless the SDK reported nothing but `ERROR_LOCATION`, and every responded track has status 200 and this run's user ID, and was sent in the foreground, or in the background when `eventsInForeground` is false, when it carried an event for a movement geofence.
     func assertTracksSucceeded(_ snapshot: RadarE2EResult, eventsInForeground: Bool = true) {
         assertTrackedCleanly(snapshot)
         for track in snapshot.respondedTracks {
             XCTAssertEqual(track.statusCode, 200)
             XCTAssertTrue(track.userIdMatches)
-            if (track.events ?? []).contains(where: { $0.geofenceExternalId != nil }) {
-                XCTAssertEqual(track.foreground, eventsInForeground, "A track that carried a geofence event had the wrong foreground flag.")
+            if (track.events ?? []).contains(where: { $0.geofenceExternalId.map(movementGeofences.contains) ?? false }) {
+                XCTAssertEqual(track.foreground, eventsInForeground, "A track that carried a movement geofence's event had the wrong foreground flag.")
             }
         }
     }

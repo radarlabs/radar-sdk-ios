@@ -75,7 +75,7 @@ What the tracking tests rely on:
 - Tracking sends `BACKGROUND_LOCATION` with `foreground: true` while the host is open.
 - `startTracking` sends no track at once. Under While Using with `continuous`, the first track comes on the first timer tick of the interval in use, and the next one a tick later. That interval is 10 s with `custom` and 30 s with `preset`. A failed location fix costs a whole tick, so the tests allow extra ticks for it.
 - `resumeTracking` is the scenario `relaunch(_:)` starts after it terminates the host. It keeps the settings and regions the earlier run left, fails unless the persisted user ID is `RADAR_E2E_USER_ID`, and never calls `startTracking`. The SDK starts tracking again from its stored settings. `relaunch(_:)` doesn't reset the permission or set the device location.
-- Every other launch wipes the host's stored settings and stops monitoring every region the app still has, then waits until none is listed. Regions outlive the process, so without this a tracking test's regions would reach the next test's region checks.
+- Every other launch that names a scenario wipes the host's stored settings and stops monitoring every region the app still has, then waits until none is listed. Regions outlive the process, so without this a tracking test's regions would reach the next test's region checks.
 - A fresh tracking launch calls `startTracking` only once the SDK has stored its config, because the config selects the location manager `startTracking` uses.
 
 **Commands.** A test can change a running host's tracking by opening a URL in it: `radare2e://setPreset?preset=continuous` or `preset=responsive`. The host calls `startTracking` with that preset at the launch form's intervals and script, then adds a `CommandAck` to `commands` and publishes it. `send(_:to:after:)` opens the URL with `XCUIDevice.shared.system.open` and waits for the ack within 10 s, so a test never sleeps. It doesn't use `XCUIApplication.open`, which terminates the host and launches it again with the URL. It needs iOS 16.4 or later and skips below it. Commands are for a foreground tracking run that has started: a URL the host can't parse, or one that arrives first, becomes a `failure` and fails the wait at once. A `failure` published with the ack, such as remote tracking options rejecting the switch, fails `send` too. The host never echoes the URL.
@@ -148,7 +148,7 @@ Below the skip, the device keeps moving through the switch: every half tick of t
 
 - `app.terminate()` is a system kill, as when iOS reclaims memory. It isn't the user's swipe-up force quit, after which iOS doesn't relaunch the app. Check that one by hand.
 - A relaunched host has no scenario in its environment and no scene connects, so it publishes nothing. It initializes the SDK with the key and host the last run stored, and the SDK resumes tracking by itself. With no stored key, it does nothing.
-- Only `responsive` is relaunched: `continuous` sets no bubble geofence, so no region exit wakes the host.
+- Only `responsive` is relaunched at the fixture: `continuous` sets no bubble geofence, and no geofence is close enough to sync, so it monitors no region there. Near synced geofences it does monitor regions.
 
 ## Movement fixtures
 
