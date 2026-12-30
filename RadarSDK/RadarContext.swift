@@ -73,9 +73,9 @@ public final class RadarContext: NSObject {
     }
 
     // Keeps the Objective-C parser declared in RadarContext+Internal.h working.
-    // Geofences, places, and regions are built through `RadarSwift.bridge`, because their parsers
-    // are internal Objective-C. The bridge is installed by `Radar.initialize`, which runs before
-    // any context request.
+    // Geofences are built through `RadarSwift.bridge`, because their parser is internal
+    // Objective-C. The bridge is installed by `Radar.initialize`, which runs before any context
+    // request.
     @objc(initWithObject:)
     convenience init?(object: Any) {
         guard let dict = object as? NSDictionary else {
@@ -95,7 +95,7 @@ public final class RadarContext: NSObject {
             }
         }
 
-        let place = (dict["place"] as? [String: Any]).flatMap { RadarSwift.bridge?.createPlace(dict: $0) }
+        let place = dict["place"].flatMap { RadarPlace(object: $0) }
 
         func region(_ key: String) -> RadarRegion? {
             RadarRegion(object: dict[key])

@@ -88,8 +88,6 @@ final class MockRadarSwiftBridge: NSObject, RadarSwiftBridgeProtocol, @unchecked
     func createUser(dict: [String: Any]) -> RadarUser? { nil }
     var createGeofenceHandler: (([String: Any]) -> RadarGeofence?)?
     func createGeofence(dict: [String: Any]) -> RadarGeofence? { createGeofenceHandler?(dict) }
-    var createPlaceHandler: (([String: Any]) -> RadarPlace?)?
-    func createPlace(dict: [String: Any]) -> RadarPlace? { createPlaceHandler?(dict) }
     var mockIsForeground = false
     func isForeground() -> Bool { mockIsForeground }
     var mockMotionAuthorizationString = "NOT_DETERMINED"

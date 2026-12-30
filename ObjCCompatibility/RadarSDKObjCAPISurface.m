@@ -690,3 +690,59 @@ RADAR_API_SURFACE RadarEvent * _Nonnull call_RadarEvent_init(void) { return [[Ra
 RADAR_API_SURFACE NSString * _Nullable call_RadarEvent_class_stringForType(RadarEventType a0) { return [RadarEvent stringForType:a0]; }
 RADAR_API_SURFACE NSArray<NSDictionary *> * _Nullable call_RadarEvent_class_arrayForEvents(NSArray<RadarEvent *> * _Nullable a0) { return [RadarEvent arrayForEvents:a0]; }
 RADAR_API_SURFACE NSDictionary * _Nonnull call_RadarEvent_dictionaryValue(RadarEvent *obj) { return [obj dictionaryValue]; }
+
+#pragma mark - RadarBeacon
+
+RADAR_API_SURFACE Class class_RadarBeacon(void) { return [RadarBeacon class]; }
+RADAR_API_SURFACE NSString *_Nullable get_RadarBeacon__id(RadarBeacon *obj) { return obj._id; }
+RADAR_API_SURFACE NSString *_Nullable get_RadarBeacon___description(RadarBeacon *obj) { return obj.__description; }
+RADAR_API_SURFACE NSString *_Nullable get_RadarBeacon_tag(RadarBeacon *obj) { return obj.tag; }
+RADAR_API_SURFACE NSString *_Nullable get_RadarBeacon_externalId(RadarBeacon *obj) { return obj.externalId; }
+RADAR_API_SURFACE NSString *_Nonnull get_RadarBeacon_uuid(RadarBeacon *obj) { return obj.uuid; }
+RADAR_API_SURFACE NSString *_Nonnull get_RadarBeacon_major(RadarBeacon *obj) { return obj.major; }
+RADAR_API_SURFACE NSString *_Nonnull get_RadarBeacon_minor(RadarBeacon *obj) { return obj.minor; }
+RADAR_API_SURFACE NSDictionary *_Nullable get_RadarBeacon_metadata(RadarBeacon *obj) { return obj.metadata; }
+RADAR_API_SURFACE RadarCoordinate *_Nullable get_RadarBeacon_geometry(RadarBeacon *obj) { return obj.geometry; }
+RADAR_API_SURFACE NSInteger get_RadarBeacon_rssi(RadarBeacon *obj) { return obj.rssi; }
+RADAR_API_SURFACE RadarBeacon *_Nonnull call_RadarBeacon_init(void) { return [[RadarBeacon alloc] init]; }
+RADAR_API_SURFACE RadarBeacon *_Nullable call_RadarBeacon_initWithId_description_tag_externalId_uuid_major_minor_metadata_geometry(NSString *_Nonnull a0,
+                                                                                                                                   NSString *_Nullable a1,
+                                                                                                                                   NSString *_Nonnull a2,
+                                                                                                                                   NSString *_Nonnull a3,
+                                                                                                                                   NSString *_Nonnull a4,
+                                                                                                                                   NSString *_Nullable a5,
+                                                                                                                                   NSString *_Nullable a6,
+                                                                                                                                   NSDictionary *_Nullable a7,
+                                                                                                                                   RadarCoordinate *_Nonnull a8) {
+    return [[RadarBeacon alloc] initWithId:a0 description:a1 tag:a2 externalId:a3 uuid:a4 major:a5 minor:a6 metadata:a7 geometry:a8];
+}
+RADAR_API_SURFACE NSArray<NSDictionary *> *_Nullable call_RadarBeacon_class_arrayForBeacons(NSArray<RadarBeacon *> *_Nullable a0) { return [RadarBeacon arrayForBeacons:a0]; }
+RADAR_API_SURFACE NSDictionary *_Nonnull call_RadarBeacon_dictionaryValue(RadarBeacon *obj) { return [obj dictionaryValue]; }
+RADAR_API_SURFACE BOOL call_RadarBeacon_isEqual(RadarBeacon *obj, id _Nullable a0) { return [obj isEqual:a0]; }
+RADAR_API_SURFACE NSUInteger get_RadarBeacon_hash(RadarBeacon *obj) { return obj.hash; }
+
+#pragma mark - RadarPlace
+
+RADAR_API_SURFACE Class class_RadarPlace(void) { return [RadarPlace class]; }
+RADAR_API_SURFACE NSString *_Nonnull get_RadarPlace__id(RadarPlace *obj) { return obj._id; }
+RADAR_API_SURFACE NSString *_Nonnull get_RadarPlace_name(RadarPlace *obj) { return obj.name; }
+RADAR_API_SURFACE NSArray<NSString *> *_Nonnull get_RadarPlace_categories(RadarPlace *obj) { return obj.categories; }
+RADAR_API_SURFACE RadarChain *_Nullable get_RadarPlace_chain(RadarPlace *obj) { return obj.chain; }
+RADAR_API_SURFACE RadarCoordinate *_Nonnull get_RadarPlace_location(RadarPlace *obj) { return obj.location; }
+RADAR_API_SURFACE NSString *_Nullable get_RadarPlace_group(RadarPlace *obj) { return obj.group; }
+RADAR_API_SURFACE NSDictionary *_Nullable get_RadarPlace_metadata(RadarPlace *obj) { return obj.metadata; }
+RADAR_API_SURFACE RadarAddress *_Nullable get_RadarPlace_address(RadarPlace *obj) { return obj.address; }
+RADAR_API_SURFACE RadarPlace *_Nonnull call_RadarPlace_init(void) { return [[RadarPlace alloc] init]; }
+RADAR_API_SURFACE BOOL call_RadarPlace_isChain(RadarPlace *obj, NSString *_Nullable a0) { return [obj isChain:a0]; }
+RADAR_API_SURFACE BOOL call_RadarPlace_hasCategory(RadarPlace *obj, NSString *_Nullable a0) { return [obj hasCategory:a0]; }
+RADAR_API_SURFACE NSArray<NSDictionary *> *_Nullable call_RadarPlace_class_arrayForPlaces(NSArray<RadarPlace *> *_Nullable a0) { return [RadarPlace arrayForPlaces:a0]; }
+RADAR_API_SURFACE NSDictionary *_Nonnull call_RadarPlace_dictionaryValue(RadarPlace *obj) { return [obj dictionaryValue]; }
+
+#pragma mark - RadarSegment
+
+RADAR_API_SURFACE Class class_RadarSegment(void) { return [RadarSegment class]; }
+RADAR_API_SURFACE NSString *_Nonnull get_RadarSegment___description(RadarSegment *obj) { return obj.__description; }
+RADAR_API_SURFACE NSString *_Nonnull get_RadarSegment_externalId(RadarSegment *obj) { return obj.externalId; }
+RADAR_API_SURFACE RadarSegment *_Nonnull call_RadarSegment_init(void) { return [[RadarSegment alloc] init]; }
+RADAR_API_SURFACE NSArray<NSDictionary *> *_Nullable call_RadarSegment_class_arrayForSegments(NSArray<RadarSegment *> *_Nullable a0) { return [RadarSegment arrayForSegments:a0]; }
+RADAR_API_SURFACE NSDictionary *_Nonnull call_RadarSegment_dictionaryValue(RadarSegment *obj) { return [obj dictionaryValue]; }

@@ -197,9 +197,8 @@ public final class RadarUser: NSObject {
 
     // Parsing matches the Objective-C implementation: wrongly typed fields are ignored, but a
     // `location` without two or three numeric coordinates, or a missing `_id` or `location`,
-    // returns nil. Geofences, beacons, places, and segments are Objective-C models with internal
-    // parsers, so they're built through `RadarSwift.modelFactory`, which is installed when the
-    // framework loads.
+    // returns nil. Geofences are Objective-C models with an internal parser, so they're built
+    // through `RadarSwift.modelFactory`, which is installed when the framework loads.
     public init?(object: Any) {
         guard let dict = object as? NSDictionary else {
             return nil
@@ -225,12 +224,10 @@ public final class RadarUser: NSObject {
         self.location = location
         activityType = Self.activityType(for: dict["activityType"] as? String)
         geofences = (dict["geofences"] as? NSArray).flatMap { array in
-            Self.all(array) { factory?.createGeofence(dict: $0) }
+            array.mapAll { ($0 as? [String: Any]).flatMap { factory?.createGeofence(dict: $0) } }
         }
-        place = (dict["place"] as? [String: Any]).flatMap { factory?.createPlace(dict: $0) }
-        beacons = (dict["beacons"] as? NSArray).flatMap { array in
-            Self.all(array) { factory?.createBeacon(dict: $0) }
-        }
+        place = dict["place"].flatMap { RadarPlace(object: $0) }
+        beacons = dict["beacons"].flatMap(RadarBeacon.beacons(from:))
         stopped = Self.bool(dict["stopped"])
         foreground = Self.bool(dict["foreground"])
         country = RadarRegion(object: dict["country"])
@@ -238,9 +235,7 @@ public final class RadarUser: NSObject {
         dma = RadarRegion(object: dict["dma"])
         postalCode = RadarRegion(object: dict["postalCode"])
         nearbyPlaceChains = (dict["nearbyPlaceChains"] as? NSArray)?.compactMap { RadarChain(object: $0) }
-        segments = (dict["segments"] as? NSArray)?.compactMap { element in
-            (element as? [String: Any]).flatMap { factory?.createSegment(dict: $0) }
-        }
+        segments = (dict["segments"] as? NSArray)?.compactMap { RadarSegment(object: $0) }
         topChains = (dict["topChains"] as? NSArray)?.compactMap { RadarChain(object: $0) }
         source = Self.locationSource(for: dict["source"] as? String)
         trip = dict["trip"].flatMap { RadarTrip(object: $0) }
@@ -296,19 +291,6 @@ public final class RadarUser: NSObject {
 
     static func bool(_ object: Any?) -> Bool {
         return (object as? NSNumber)?.boolValue ?? false
-    }
-
-    /// Returns nil if any element isn't a dictionary or fails to parse, like the Objective-C
-    /// `+geofencesFromObject:` and `+beaconsFromObject:` helpers.
-    private static func all<T>(_ array: NSArray, _ parse: ([String: Any]) -> T?) -> [T]? {
-        var result: [T] = []
-        for element in array {
-            guard let elementDict = element as? [String: Any], let parsed = parse(elementDict) else {
-                return nil
-            }
-            result.append(parsed)
-        }
-        return result
     }
 
     private static func location(from locationDict: NSDictionary, accuracy: Any?) -> CLLocation? {

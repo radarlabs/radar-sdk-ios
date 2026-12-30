@@ -14,7 +14,6 @@
 #import "RadarEvent+Internal.h"
 #import "RadarGeofence+Internal.h"
 #import "RadarPlace+Internal.h"
-#import "RadarSegment+Internal.h"
 #import "RadarReplayBuffer.h"
 #import "Radar+Internal.h"
 #import "RadarState.h"
@@ -200,18 +199,6 @@
 
 - (RadarGeofence * _Nullable)createGeofenceWithDict:(NSDictionary *)dict {
     return [[RadarGeofence alloc] initWithObject:dict];
-}
-
-- (RadarPlace * _Nullable)createPlaceWithDict:(NSDictionary *)dict {
-    return [[RadarPlace alloc] initWithObject:dict];
-}
-
-- (RadarBeacon * _Nullable)createBeaconWithDict:(NSDictionary *)dict {
-    return [[RadarBeacon alloc] initWithObject:dict];
-}
-
-- (RadarSegment * _Nullable)createSegmentWithDict:(NSDictionary *)dict {
-    return [[RadarSegment alloc] initWithObject:dict];
 }
 
 - (BOOL)isForeground {

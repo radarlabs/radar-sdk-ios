@@ -1,0 +1,83 @@
+import CoreLocation
+import Testing
+
+@testable import RadarSDK
+
+struct RadarModelCompatibilityTests {
+    @Test func placeFields() throws {
+        let place = try #require(
+            RadarPlace(object: [
+                "_id": "1", "name": "Shop", "categories": ["store"],
+                "chain": ["slug": "shop", "name": "Shop"],
+                "location": ["coordinates": [-73.987654, 40.123456]],
+                "metadata": ["key": "value"], "group": "group",
+            ]))
+        #expect(place.hasCategory("store"))
+        #expect(!place.hasCategory(nil))
+        #expect(place.isChain("shop"))
+        #expect(!place.isChain(nil))
+        #expect(place.location.latitude == Double(Float(40.123456)))
+        #expect(place.location.longitude == Double(Float(-73.987654)))
+        let dict = try #require(RadarPlace.array(for: [place])?.first)
+        #expect((dict["chain"] as? [String: Any])?["slug"] as? String == "shop")
+        #expect((dict["metadata"] as? [String: String])?["key"] == "value")
+        #expect(dict["group"] as? String == "group")
+    }
+
+    @Test func missingAndMalformedFields() throws {
+        let minimal = ["_id": "1", "name": "Shop"]
+        let place = try #require(RadarPlace(object: minimal))
+        #expect(place.categories.isEmpty)
+        #expect(!place.isChain(nil))
+        #expect(place.location.latitude == 0)
+        #expect(RadarPlace.places(from: [minimal, ["_id": "2"]]) == nil)
+        #expect(RadarPlace(object: ["_id": "1", "name": "Shop", "location": ["coordinates": [1]]]) == nil)
+        #expect(RadarBeacon.beacons(from: [[:], ["geometry": ["coordinates": ["x", "y"]]]]) == nil)
+        #expect(RadarPlace.array(for: nil) == nil)
+        #expect(RadarSegment.array(for: [])?.isEmpty == true)
+        #expect(RadarBeacon.array(for: nil) == nil)
+    }
+
+    @Test func placeKeepsValidCategories() throws {
+        let place = try #require(
+            RadarPlace(object: ["_id": "1", "name": "Shop", "categories": ["store", NSNull(), 1, "food"]] as [String: Any]))
+        #expect(place.categories == ["store", "food"])
+    }
+
+    @Test func beaconIdentityAndSignal() throws {
+        let beacon = try #require(
+            RadarBeacon(object: [
+                "uuid": "ABC", "major": "1", "minor": "2", "metadata": ["key": "value"],
+            ]))
+        let ranged = RadarBeacon(uuid: "ABC", major: "1", minor: "2", rssi: -70)
+        #expect(beacon == ranged)
+        #expect(beacon.hash == ranged.hash)
+        #expect(beacon != RadarBeacon(uuid: "ABC", major: "1", minor: "3", rssi: -70))
+        #expect(beacon.dictionaryValue()["metadata"] as? [String: String] == ["key": "value"])
+        #expect(beacon.dictionaryValue()["rssi"] == nil)
+        beacon.setRssi(-64)
+        let dict = beacon.dictionaryValue()
+        #expect(dict["rssi"] as? Int == -64)
+        #expect(dict["uuid"] as? String == "abc")
+        #expect(dict["type"] as? String == "ibeacon")
+        #expect(beacon == ranged)
+    }
+
+    @Test func partialRegion() {
+        let region = CLBeaconRegion(uuid: UUID(), identifier: "region")
+        let beacon = RadarBeacon.from(region)
+        let dict = beacon.dictionaryValue()
+        #expect(dict["major"] == nil)
+        #expect(dict["minor"] == nil)
+        #expect(dict["geometry"] == nil)
+        #expect(beacon != RadarBeacon.from(region))
+    }
+
+    @Test func internalSelectors() {
+        #expect(RadarSegment.instancesRespond(to: NSSelectorFromString("initWithDescription:externalId:")))
+        #expect(RadarPlace.responds(to: NSSelectorFromString("placesFromObject:")))
+        #expect(RadarBeacon.responds(to: NSSelectorFromString("beaconsFromObject:")))
+        #expect(RadarBeacon.instancesRespond(to: NSSelectorFromString("setRssi:")))
+        #expect(RadarBeacon.instancesRespond(to: NSSelectorFromString("initWithUUID:major:minor:rssi:")))
+    }
+}

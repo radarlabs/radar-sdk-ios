@@ -8,7 +8,6 @@
 #import <Foundation/Foundation.h>
 
 #import "Radar.h"
-#import "RadarBeacon.h"
 #import "RadarConfig.h"
 #import "RadarEvent.h"
 #import "RadarTraceSpan+Internal.h"

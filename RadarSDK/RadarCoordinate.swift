@@ -111,3 +111,15 @@ public final class RadarCoordinate: NSObject, Codable, Sendable {
         return latitude == other.latitude && longitude == other.longitude
     }
 }
+
+extension RadarCoordinate {
+    // Places and beacons used zero for missing points and rounded both values to Float.
+    convenience init?(modelPoint: Any?) {
+        guard let point = modelPoint as? NSDictionary else {
+            self.init()
+            return
+        }
+        guard let values = point["coordinates"] as? [NSNumber], values.count == 2 else { return nil }
+        self.init(latitude: Double(values[1].floatValue), longitude: Double(values[0].floatValue))
+    }
+}
