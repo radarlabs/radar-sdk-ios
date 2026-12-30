@@ -11,11 +11,20 @@ private extension CLLocation {
 }
 
 /// A geofence event a hold waits for.
-private struct GeofenceEvent: Sendable {
+struct GeofenceEvent: Sendable {
     let type: String
     let externalId: String
 
     var description: String { "\(type) \(externalId)" }
+}
+
+extension RadarE2EResult {
+    /// The position among the responded tracks of each track that carries `event`, one for each such event.
+    func trackIndexes(of event: GeofenceEvent) -> [Int] {
+        respondedTracks.enumerated().flatMap { index, track in
+            (track.events ?? []).filter { $0.type == event.type && $0.geofenceExternalId == event.externalId }.map { _ in index }
+        }
+    }
 }
 
 private extension RadarE2EResult {
@@ -23,13 +32,6 @@ private extension RadarE2EResult {
     var geofenceEvents: [String] {
         respondedTracks.flatMap { $0.events ?? [] }.compactMap { event in
             event.geofenceExternalId.map { "\(event.type ?? "no type") \($0)" }
-        }
-    }
-
-    /// The position among the responded tracks of each track that carries `event`, one for each such event.
-    func trackIndexes(of event: GeofenceEvent) -> [Int] {
-        respondedTracks.enumerated().flatMap { index, track in
-            (track.events ?? []).filter { $0.type == event.type && $0.geofenceExternalId == event.externalId }.map { _ in index }
         }
     }
 
@@ -46,11 +48,6 @@ private extension RadarE2EResult {
         let firsts = events.map { trackIndexes(of: $0).first }
         return firsts.contains { $0 == nil } ? nil : firsts.compactMap { $0 }.max()
     }
-}
-
-private extension RadarE2ETrackingForm {
-    /// The stop comes `stopDuration` after the last move, on the next tick; a failed fix costs another.
-    var stopTimeout: TimeInterval { stopDuration + 2 * updateInterval + Self.margin }
 }
 
 /// The last thing a poll saw. XCTest evaluates the poll's predicate off the main actor, so a lock guards it.
@@ -81,7 +78,7 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
     private nonisolated static let serverTolerance: CLLocationDistance = 100
     /// How far each side of a geofence's edge a crossing starts and ends.
     private nonisolated static let crossingMargin: CLLocationDistance = 50
-    private nonisolated static let entered = "user.entered_geofence"
+    nonisolated static let entered = "user.entered_geofence"
     private nonisolated static let exited = "user.exited_geofence"
     private nonisolated static let dwelled = "user.dwelled_in_geofence"
     /// How close a track must be to a stop point. The two stop points are 120 m apart, so a track at one never counts for the other.
@@ -158,7 +155,7 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
 
     /// Waits until the responded tracks carry each of `events` and a later track follows them, so a duplicate event would show before the route moves on.
     /// With `inside`, that later track must also list each of those geofences among the user's. With `near`, it must also be within `serverTolerance` of that location, so a track sent mid-walk doesn't end the hold.
-    private func hold(
+    func hold(
         _ host: XCUIApplication, form: RadarE2ETrackingForm, for events: [GeofenceEvent], inside: Set<String> = [], near location: CLLocation? = nil
     ) throws -> RadarE2EResult {
         let timeout = form.trackAfterMoveTimeout + form.updateInterval
@@ -226,14 +223,15 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
         return (host, first)
     }
 
-    /// Fails unless the SDK reported nothing but `ERROR_LOCATION`, and every responded track has status 200 and this run's user ID, and was sent in the foreground when it carried a geofence event.
-    func assertTracksSucceeded(_ snapshot: RadarE2EResult) {
+    /// Fails unless the SDK reported nothing but `ERROR_LOCATION`, and every responded track has status 200 and this run's user ID, and was sent in the foreground, or in the background when `eventsInForeground` is false, when it carried an event for a movement geofence.
+    func assertTracksSucceeded(_ snapshot: RadarE2EResult, eventsInForeground: Bool = true) {
         assertTrackedCleanly(snapshot)
+        let movementGeofences = Set(RadarE2EConfiguration.movementGeofences.map(\.externalId))
         for track in snapshot.respondedTracks {
             XCTAssertEqual(track.statusCode, 200)
             XCTAssertTrue(track.userIdMatches)
-            if (track.events ?? []).contains(where: { $0.geofenceExternalId != nil }) {
-                XCTAssertEqual(track.foreground, true, "A track that carried a geofence event was not sent in the foreground.")
+            if (track.events ?? []).contains(where: { $0.geofenceExternalId.map(movementGeofences.contains) ?? false }) {
+                XCTAssertEqual(track.foreground, eventsInForeground, "A track that carried a movement geofence's event had the wrong foreground flag.")
             }
         }
     }
@@ -257,8 +255,10 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
     /// Polls the server's user until it is `userId`, near `location`, and in exactly `geofences` of the movement geofences, because the server can lag the tracks it answered.
     /// With `stoppedAsOfMs`, a track's `user.updatedAt`, the user must also be stopped and updated no earlier than that, so a replica that hasn't seen the track can't pass.
     /// With `updatedNotBeforeMs` instead, the user must be updated no earlier than that, stopped or not.
+    /// With `source`, the user's last track must have come from it. `timeout` covers only the server's lag by default: a journey the host can't report on allows for the track itself too.
     func assertServerUser(
-        _ userId: String, near location: CLLocation, stoppedAsOfMs: Int?, updatedNotBeforeMs: Int? = nil, geofences: Set<String>, on server: RadarE2EServer
+        _ userId: String, near location: CLLocation, stoppedAsOfMs: Int?, updatedNotBeforeMs: Int? = nil, source: String? = nil, geofences: Set<String>,
+        within timeout: TimeInterval = serverLagTimeout, on server: RadarE2EServer
     ) {
         let seen = LastSeen()
         let matches = XCTNSPredicateExpectation(
@@ -267,7 +267,7 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
                     let user = try server.fetchUser(userId)
                     let mismatch =
                         user.mismatch(
-                            userId: userId, near: location, within: Self.serverTolerance, stopped: stoppedAsOfMs == nil ? nil : true, geofences: geofences)
+                            userId: userId, near: location, within: Self.serverTolerance, stopped: stoppedAsOfMs == nil ? nil : true, source: source, geofences: geofences)
                         ?? (stoppedAsOfMs ?? updatedNotBeforeMs).flatMap(user.staleness(notBeforeMs:))
                     seen.keep(mismatch ?? "no mismatch")
                     return mismatch == nil
@@ -276,8 +276,8 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
                     return false
                 }
             }, object: nil)
-        if XCTWaiter.wait(for: [matches], timeout: Self.serverLagTimeout) != .completed {
-            XCTFail("The server's user did not match within \(Self.serverLagTimeout) s. Last check: \(seen.text)")
+        if XCTWaiter.wait(for: [matches], timeout: timeout) != .completed {
+            XCTFail("The server's user did not match within \(timeout) s. Last check: \(seen.text)")
         }
     }
 

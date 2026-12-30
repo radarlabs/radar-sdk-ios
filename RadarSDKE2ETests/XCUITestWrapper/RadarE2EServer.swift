@@ -23,6 +23,8 @@ struct RadarE2EServerUser: Decodable {
     let userId: String?
     let location: RadarE2EGeoJSONPoint?
     let stopped: Bool?
+    /// The location source of the user's last track, such as `GEOFENCE_EXIT`.
+    let source: String?
     /// ISO 8601 text: when the server dated the user's last track. Compare it through `updatedAtMs`.
     let updatedAt: String?
     let geofences: [Geofence]?
@@ -158,10 +160,11 @@ extension RadarE2EGeofenceSpec {
 }
 
 extension RadarE2EServerUser {
-    /// Nil when this is the user `userId`, within `within` metres of `near`, stopped as `stopped` says (nil skips the check), and in exactly the geofences `geofences` (external IDs) among those tagged `RadarE2EConfiguration.movementTag`.
+    /// Nil when this is the user `userId`, within `within` metres of `near`, stopped as `stopped` says (nil skips the check), last tracked from `source` (nil skips the check), and in exactly the geofences `geofences` (external IDs) among those tagged `RadarE2EConfiguration.movementTag`.
     /// Otherwise names the first field that isn't. Text never includes the user ID.
     func mismatch(
-        userId expectedUserId: String, near: CLLocation, within: CLLocationDistance, stopped expectedStopped: Bool?, geofences expected: Set<String>
+        userId expectedUserId: String, near: CLLocation, within: CLLocationDistance, stopped expectedStopped: Bool?, source expectedSource: String? = nil,
+        geofences expected: Set<String>
     ) -> String? {
         let tag = RadarE2EConfiguration.movementTag
         guard userId == expectedUserId else { return "user.userId was not this run's user ID." }
@@ -170,6 +173,9 @@ extension RadarE2EServerUser {
         guard metresOff <= within else { return "user.location was \(Int(metresOff.rounded())) m from the expected location, not within \(Int(within)) m." }
         if let expectedStopped, stopped != expectedStopped {
             return "user.stopped was \(stopped.map { "\($0)" } ?? "missing"), not \(expectedStopped)."
+        }
+        if let expectedSource, source != expectedSource {
+            return "user.source was \(source ?? "missing"), not \(expectedSource)."
         }
         let seen = Set((geofences ?? []).filter { $0.tag == tag }.compactMap(\.externalId))
         guard seen == expected else { return "user.geofences with tag \(tag) were \(seen.sorted()), not \(expected.sorted())." }

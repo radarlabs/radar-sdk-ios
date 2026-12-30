@@ -3,6 +3,14 @@ import UIKit
 
 @main
 final class RadarE2ETestHost: UIResponder, UIApplicationDelegate {
+    /// A UI test always names a scenario. A launch without one is normally the system relaunching a killed host, where no scene connects. Opening the host by hand after a run does the same.
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        if ProcessInfo.processInfo.environment[RadarE2EEnvironment.scenario] == nil {
+            RadarE2ESDK.initializeFromLastRun()
+        }
+        return true
+    }
+
     func application(
         _ application: UIApplication,
         configurationForConnecting connectingSceneSession: UISceneSession,

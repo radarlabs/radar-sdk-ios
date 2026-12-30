@@ -88,6 +88,15 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
         }
     }
 
+    /// Initializes the SDK with the key and host the last scenario run stored, as an app does when iOS relaunches it, so the SDK resumes tracking by itself.
+    /// Does nothing when no run stored a key.
+    static func initializeFromLastRun() {
+        guard let publishableKey = RadarSettings.publishableKey else { return }
+        // With no override the SDK prints its log, request headers and key included, to the console.
+        RadarLogger.shared.logLevelOverride = RadarLogLevel.none
+        Radar.initialize(publishableKey: publishableKey)
+    }
+
     nonisolated func didLog(message: String) {
         MainActor.assumeIsolated {
             trackLog.record(message)
