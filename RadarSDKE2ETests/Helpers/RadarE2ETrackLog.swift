@@ -89,6 +89,8 @@ struct RadarE2ETrackLog {
     /// How the SDK's location requests ended, in log order: `handled <SOURCE>` for a fix it handled, `timeout`, or `error <domain> <code>` for a Core Location error.
     /// `other` replaces a source or domain that isn't a plain identifier, and a code that isn't a number is dropped. Nothing else from the line is kept.
     private(set) var locationEvents: [String] = []
+    /// How many times the SDK scheduled its update timer.
+    private(set) var timerStartCount = 0
     private var unmatchedResponses: [Exchange] = []
     private let trackURLs: Set<String>
 
@@ -99,6 +101,7 @@ struct RadarE2ETrackLog {
     mutating func record(_ message: String) {
         let line = Self.withoutLogSuffix(message)
         guard line.contains("Radar API ") else {
+            if line.contains("Starting timer | ") { timerStartCount += 1 }
             if let event = Self.locationEvent(in: line) { locationEvents.append(event) }
             return
         }

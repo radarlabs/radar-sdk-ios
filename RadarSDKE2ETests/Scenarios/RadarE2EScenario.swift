@@ -169,6 +169,8 @@ struct RadarE2EResult: Codable {
     var isTracking: Bool?
     /// Every track exchange the SDK logged since the run started. Set for tracking scenarios.
     var tracks: [Track]?
+    /// How many times the SDK scheduled its update timer since the run started. Set for tracking scenarios.
+    var timerStartCount: Int?
     /// Every region the app monitors. Set for tracking scenarios.
     var regions: [Region]?
     /// Seconds since `startTracking` was called, since the config arrived with `waitForTrip`, or since the scenario started on `resumeTracking`, on a monotonic clock. A UI test waits for it to advance, so a host that stopped publishing can't pass a quiet window. Set for tracking scenarios.
@@ -253,7 +255,7 @@ struct RadarE2EResult: Codable {
         return commands[count]
     }
 
-    /// The tracks the SDK sent from its timer (BACKGROUND_LOCATION), among those logged after the first `requestCount` track requests. A region event's or a visit's track isn't one.
+    /// The tracks the SDK sent from its timer (BACKGROUND_LOCATION), among those logged after the first `requestCount` track requests. A region event's track isn't one.
     func timerTracks(after requestCount: Int) -> [Track] {
         (tracks ?? []).dropFirst(requestCount).filter { $0.source == "BACKGROUND_LOCATION" }
     }

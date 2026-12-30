@@ -366,7 +366,7 @@ extension RadarE2ESDK {
         return RadarE2EResult(
             status: failureStatuses.first.map(Radar.stringForStatus) ?? "SUCCESS", userIdMatches: tracks.allSatisfy(\.userIdMatches), foreground: nil, source: nil, trackRequestCount: tracks.count,
             failure: commandFailure ?? (ranWithOtherOptions ? "Tracking used options other than the requested preset: the project returned remote tracking options." : nil),
-            isTracking: isTracking, tracks: tracks, regions: monitoredRegions(),
+            isTracking: isTracking, tracks: tracks, timerStartCount: trackLog.timerStartCount, regions: monitoredRegions(),
             elapsed: elapsed, useSwiftLocationManager: RadarSettings.sdkConfiguration?.useSwiftLocationManagerV2,
             regionsAtStop: regionsAtStop, failures: failureStatuses.map(Radar.stringForStatus), locationEvents: Array(trackLog.locationEvents.suffix(Self.trackingLocationEventCount)),
             commands: commands)

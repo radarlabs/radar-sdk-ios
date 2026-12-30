@@ -80,6 +80,8 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
                 "A track location was \(String(describing: track.latitude)), \(String(describing: track.longitude)), more than 100 m from the fixture.")
         }
         XCTAssertEqual(snapshot.isTracking, true)
+        // Proves the log line behind timerStartCount still matches, so a test asserting 0 can fail.
+        XCTAssertGreaterThan(try XCTUnwrap(snapshot.timerStartCount), 0, "No timer start was counted. \(describeLatestResult(of: host))")
         assertTrackedCleanly(snapshot)
 
         let respondedBeforeMove = respondedTracks.count
@@ -168,8 +170,7 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
             try result(of: host, within: Self.trackingStartTimeout) { $0.isTracking == true },
             "Tracking did not start within \(Self.trackingStartTimeout) s. \(describeLatestResult(of: host))")
         let later = try laterResult(of: host, after: started, seconds: form.timerQuietWindow)
-        let timerTracks = later.timerTracks(after: 0).count
-        XCTAssertLessThanOrEqual(timerTracks, 1, "\(timerTracks) timer tracks were sent within \(form.timerQuietWindow) s, so a timer ran. \(describeLatestResult(of: host))")
+        XCTAssertEqual(later.timerStartCount, 0, "The SDK started its update timer under While Using. \(describeLatestResult(of: host))")
         XCTAssertEqual(later.locationAuthorization, "authorizedWhenInUse")
         XCTAssertNil(later.failure)
     }

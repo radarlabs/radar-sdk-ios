@@ -59,6 +59,7 @@ Each published result carries:
 |---|---|
 | `isTracking` | `Radar.isTracking()`. |
 | `tracks` | One `Track` for each track request the SDK logged since launch: whether the user ID matches, `foreground`, `source`, `latitude`, `longitude`, `accuracy`, `updatedAtMsDiff` (the location's age in milliseconds) and `requestStopped` (`stopped`: what the SDK sent) from the request, and, from the response, `statusCode`, `events` (each event's type and, for a geofence or trip event, that geofence's or trip's `externalId`), `stopped` (`user.stopped`), `userUpdatedAtMs` (`user.updatedAt`, in milliseconds since 1970), `geofences` (the `externalId` of each of `user.geofences`) and `tripExternalId` (the `externalId` of `user.trip`). All six are nil until the response is logged, and the last five stay nil when it doesn't carry them. A nil `tripExternalId` while a trip is active means the SDK drops its trip. |
+| `timerStartCount` | How many times the SDK scheduled its update timer since the run started, from its debug log. |
 | `regions` | One `Region` for each region the app monitors: its `identifier`, and its center and radius, which are nil for a beacon region. |
 | `status` | The first `didFail(status:)` the delegate got, otherwise `SUCCESS`. |
 | `failure` | A broken precondition: remote tracking options, which replace the preset, a fresh launch that couldn't start cleanly (the SDK config never arrived, or regions from an earlier run were still monitored), or a command the host couldn't run or that ended in an error. |
