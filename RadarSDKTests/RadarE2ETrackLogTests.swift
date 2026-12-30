@@ -212,22 +212,6 @@ final class RadarE2ETrackLogTests: XCTestCase {
         XCTAssertEqual(log.exchanges(since: 1).map(\.url), ["\(Self.host)/v1/track/replay"])
     }
 
-    func testRecordCountsTimerStart() {
-        for prefix in Self.locationLogPrefixes {
-            var log = makeLog()
-            log.record("\(prefix)Starting timer | interval = 150; continuousUpdates = false\(Self.backgroundSuffix)")
-            XCTAssertEqual(log.timerStartCount, 1, "prefix \"\(prefix)\"")
-        }
-    }
-
-    func testRecordIgnoresOtherTimerLinesForTimerStartCount() {
-        var log = makeLog()
-        for line in ["Already started timer", "Stopping timer", "Timer fired"] {
-            log.record("🦅 \(line)\(Self.backgroundSuffix)")
-        }
-        XCTAssertEqual(log.timerStartCount, 0)
-    }
-
     func testRecordKeepsHandledLocationSourceAsLocationEvent() {
         for prefix in Self.locationLogPrefixes {
             var log = makeLog()
@@ -290,5 +274,23 @@ final class RadarE2ETrackLogTests: XCTestCase {
         var log = makeLog()
         log.record("🦅 CLLocation manager error | error = Error Domain=kCLErrorDomain Code=secret \"(null)\"\(Self.backgroundSuffix)")
         XCTAssertEqual(log.locationEvents, ["error other"])
+    }
+}
+
+extension RadarE2ETrackLogTests {
+    func testRecordCountsTimerStart() {
+        for prefix in Self.locationLogPrefixes {
+            var log = makeLog()
+            log.record("\(prefix)Starting timer | interval = 150; continuousUpdates = false\(Self.backgroundSuffix)")
+            XCTAssertEqual(log.timerStartCount, 1, "prefix \"\(prefix)\"")
+        }
+    }
+
+    func testRecordIgnoresOtherTimerLinesForTimerStartCount() {
+        var log = makeLog()
+        for line in ["Already started timer", "Stopping timer", "Timer fired"] {
+            log.record("🦅 \(line)\(Self.backgroundSuffix)")
+        }
+        XCTAssertEqual(log.timerStartCount, 0)
     }
 }
