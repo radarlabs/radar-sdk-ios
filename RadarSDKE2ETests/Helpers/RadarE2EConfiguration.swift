@@ -62,6 +62,9 @@ struct RadarE2EConfiguration {
 
     static let location = CLLocation(latitude: 40.78382, longitude: -73.97536)
 
+    /// The external ID of the one trip a run starts. The host and the UI test both derive it, so runs never share a trip.
+    static func tripExternalId(userID: String) -> String { "trip-" + userID }
+
     init(environment: [String: String] = ProcessInfo.processInfo.environment) throws {
         guard let rawURL = environment["RADAR_E2E_BASE_URL"], let baseURL = URL(string: rawURL) else {
             throw ConfigurationError.invalidBaseURL

@@ -41,9 +41,15 @@ struct RadarE2ETrackResponse: Decodable {
         let externalId: String?
     }
 
+    /// A trip in `events` or in `user.trip`.
+    struct Trip: Decodable {
+        let externalId: String?
+    }
+
     struct Event: Decodable {
         let type: String?
         let geofence: Geofence?
+        let trip: Trip?
     }
 
     struct User: Decodable {
@@ -55,6 +61,7 @@ struct RadarE2ETrackResponse: Decodable {
         /// When the server dated the user's location: the timestamp it measures dwell from. ISO 8601 text.
         let updatedAt: String?
         let geofences: [Geofence]?
+        let trip: Trip?
 
         /// `updatedAt` in milliseconds since 1970. Nil when it is missing or isn't a timestamp.
         var updatedAtMs: Int? { RadarE2EServerTimestamp.milliseconds(updatedAt) }

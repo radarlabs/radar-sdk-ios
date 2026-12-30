@@ -14,7 +14,7 @@ final class RadarE2EScenarioTests: XCTestCase {
     private static func track(source: String, userUpdatedAtMs: Int?, requestStopped: Bool? = nil, statusCode: Int? = 200) -> RadarE2EResult.Track {
         RadarE2EResult.Track(
             userIdMatches: true, foreground: true, source: source, latitude: nil, longitude: nil, accuracy: nil, updatedAtMsDiff: nil,
-            requestStopped: requestStopped, statusCode: statusCode, events: nil, stopped: nil, userUpdatedAtMs: userUpdatedAtMs, geofences: nil)
+            requestStopped: requestStopped, statusCode: statusCode, events: nil, stopped: nil, userUpdatedAtMs: userUpdatedAtMs, geofences: nil, tripExternalId: nil)
     }
 
     private static func timerTrack(atMs userUpdatedAtMs: Int?) -> RadarE2EResult.Track {
@@ -38,9 +38,26 @@ final class RadarE2EScenarioTests: XCTestCase {
         XCTAssertEqual(RadarE2ECommand.setPreset(.continuous).url.absoluteString, "radare2e://setPreset?preset=continuous")
     }
 
+    func testStartTripUrlCarriesItsDestinationsAsJson() {
+        XCTAssertEqual(
+            RadarE2ECommand.startTrip(destinations: ["entry-exit", "overlap-a"]).url.absoluteString,
+            "radare2e://startTrip?destinations=%5B%22entry-exit%22,%22overlap-a%22%5D")
+    }
+
     func testCommandParsesItsOwnUrl() {
-        for command in [RadarE2ECommand.setPreset(.responsive), .setPreset(.continuous)] {
+        let commands: [RadarE2ECommand] = [
+            .setPreset(.responsive), .setPreset(.continuous), .startTrip(destinations: ["entry-exit"]), .startTrip(destinations: ["overlap-a", "entry-exit"]),
+            .completeTripLeg, .completeTrip, .cancelTrip,
+        ]
+        for command in commands {
             XCTAssertEqual(RadarE2ECommand(url: command.url), command)
+        }
+    }
+
+    func testCommandIsNilForAStartTripWithoutDestinations() throws {
+        for query in ["", "?destinations=", "?destinations=%5B%5D", "?destinations=entry-exit", "?destinations=%7B%7D"] {
+            let url = try XCTUnwrap(URL(string: "radare2e://startTrip\(query)"))
+            XCTAssertNil(RadarE2ECommand(url: url), query)
         }
     }
 

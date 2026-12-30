@@ -73,11 +73,11 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
     /// The device parks inside or outside the edge at the end of each crossing, so the pace only has to keep the steps in order.
     private nonisolated static let speed: CLLocationSpeed = 20
     private nonisolated static let stepMeters: CLLocationDistance = 50
-    /// How long the server may take to show the user a track just answered, as a replica can lag.
-    private nonisolated static let serverLagTimeout: TimeInterval = 10
+    /// How long the server may take to show what a call just answered: a replica can lag, and one stalled read uses up its own 10 s request timeout before the next.
+    private nonisolated static let serverLagTimeout: TimeInterval = 25
     private nonisolated static let serverTolerance: CLLocationDistance = 100
     /// How far each side of a geofence's edge a crossing starts and ends.
-    private nonisolated static let crossingMargin: CLLocationDistance = 50
+    nonisolated static let crossingMargin: CLLocationDistance = 50
     nonisolated static let entered = "user.entered_geofence"
     private nonisolated static let exited = "user.exited_geofence"
     private nonisolated static let dwelled = "user.dwelled_in_geofence"
@@ -143,7 +143,7 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
     }
 
     /// Jumps the device to the first of `waypoints`, then walks it through the rest, so a test reaches a geofence's edge without walking all the way to it.
-    private func jumpAndWalk(_ host: XCUIApplication, from snapshot: RadarE2EResult, through waypoints: [CLLocation]) throws -> RadarE2EResult {
+    func jumpAndWalk(_ host: XCUIApplication, from snapshot: RadarE2EResult, through waypoints: [CLLocation]) throws -> RadarE2EResult {
         Self.setDeviceLocation(waypoints[0])
         return try walk(host, from: snapshot, through: waypoints)
     }
@@ -197,13 +197,13 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
         }
     }
 
-    /// Checks `fixtures`, then launches tracking behind the prompts `answers` answer for `request` (While Using by default) and waits for the first responded track, which must come from the Swift location manager.
+    /// Checks `fixtures`, then launches the form behind the prompts `answers` answer for `request`.
     /// Puts the device back at the fixture when the test ends. If the test moved it, no sooner than `significantChangeInterval` after the last move, so the return counts as a significant change.
     /// Otherwise a later test's responsive tracking would start from a spot this journey left.
-    func launchJourney(
+    func launchHost(
         _ form: RadarE2ETrackingForm, fixtures: [RadarE2EGeofenceSpec], on server: RadarE2EServer,
         request: RadarE2EPermissionRequest = .whenInUse, answers: [PromptAnswer] = [.allowWhileUsing]
-    ) throws -> (host: XCUIApplication, first: RadarE2EResult) {
+    ) throws -> XCUIApplication {
         try checkFixtures(fixtures, on: server)
         addTeardownBlock { @MainActor in
             if let movedAt = Self.movedAt {
@@ -214,8 +214,15 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
             }
             Self.setDeviceLocation(RadarE2EConfiguration.location)
         }
+        return try launchTracking(form, request: request, answers: answers)
+    }
 
-        let host = try launchTracking(form, request: request, answers: answers)
+    /// `launchHost`, then waits for the first responded track, which must come from the Swift location manager.
+    func launchJourney(
+        _ form: RadarE2ETrackingForm, fixtures: [RadarE2EGeofenceSpec], on server: RadarE2EServer,
+        request: RadarE2EPermissionRequest = .whenInUse, answers: [PromptAnswer] = [.allowWhileUsing]
+    ) throws -> (host: XCUIApplication, first: RadarE2EResult) {
+        let host = try launchHost(form, fixtures: fixtures, on: server, request: request, answers: answers)
         let first = try XCTUnwrap(
             try result(of: host, within: form.firstTrackTimeout) { !$0.respondedTracks.isEmpty },
             "No track got a response within \(form.firstTrackTimeout) s. \(describeLatestResult(of: host))")
@@ -260,15 +267,21 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
         _ userId: String, near location: CLLocation, stoppedAsOfMs: Int?, updatedNotBeforeMs: Int? = nil, source: String? = nil, geofences: Set<String>,
         within timeout: TimeInterval = serverLagTimeout, on server: RadarE2EServer
     ) {
+        assertServer("user", within: timeout) {
+            let user = try server.fetchUser(userId)
+            return user.mismatch(
+                userId: userId, near: location, within: Self.serverTolerance, stopped: stoppedAsOfMs == nil ? nil : true, source: source, geofences: geofences)
+                ?? (stoppedAsOfMs ?? updatedNotBeforeMs).flatMap(user.staleness(notBeforeMs:))
+        }
+    }
+
+    /// Polls `mismatch` until it returns nil, and fails with what it last returned or threw when `timeout` passes first. `name` says what it reads.
+    func assertServer(_ name: String, within timeout: TimeInterval = serverLagTimeout, mismatch: @escaping () throws -> String?) {
         let seen = LastSeen()
         let matches = XCTNSPredicateExpectation(
             predicate: NSPredicate { _, _ in
                 do {
-                    let user = try server.fetchUser(userId)
-                    let mismatch =
-                        user.mismatch(
-                            userId: userId, near: location, within: Self.serverTolerance, stopped: stoppedAsOfMs == nil ? nil : true, source: source, geofences: geofences)
-                        ?? (stoppedAsOfMs ?? updatedNotBeforeMs).flatMap(user.staleness(notBeforeMs:))
+                    let mismatch = try mismatch()
                     seen.keep(mismatch ?? "no mismatch")
                     return mismatch == nil
                 } catch {
@@ -277,7 +290,7 @@ final class RadarMovementUITests: RadarE2EPermissionUITestCase {
                 }
             }, object: nil)
         if XCTWaiter.wait(for: [matches], timeout: timeout) != .completed {
-            XCTFail("The server's user did not match within \(timeout) s. Last check: \(seen.text)")
+            XCTFail("The server's \(name) did not match within \(timeout) s. Last check: \(seen.text)")
         }
     }
 

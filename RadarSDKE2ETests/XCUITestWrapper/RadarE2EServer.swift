@@ -33,6 +33,33 @@ struct RadarE2EServerUser: Decodable {
     var updatedAtMs: Int? { RadarE2EServerTimestamp.milliseconds(updatedAt) }
 }
 
+/// A trip as `GET /v1/trips/:tripId` returns it. The fields the post-journey check reads.
+struct RadarE2EServerTrip: Decodable {
+    let userId: String?
+    let status: String?
+    /// Set for a trip with one destination. A trip with several names them in its legs.
+    let destinationGeofenceExternalId: String?
+    let legs: [RadarE2EServerTripLeg]?
+}
+
+/// One leg of a trip with several destinations.
+struct RadarE2EServerTripLeg: Decodable {
+    struct Destination: Decodable {
+        let source: Source?
+    }
+
+    struct Source: Decodable {
+        let data: RadarE2ETrackResponse.Geofence?
+    }
+
+    let status: String?
+    let destination: Destination?
+    /// ISO 8601 text.
+    let arrivedAt: String?
+    /// ISO 8601 text.
+    let completedAt: String?
+}
+
 /// Why a read of the staging test project failed. Each case carries the route template, never the key, the host or an ID from the path.
 enum RadarE2EServerError: LocalizedError, Equatable {
     case notFound(route: String)
@@ -88,6 +115,12 @@ struct RadarE2EServer {
         struct Body: Decodable { let user: RadarE2EServerUser }
         let body: Body = try get(route: "GET /v1/users/:userId", path: ["v1", "users", userId])
         return body.user
+    }
+
+    func fetchTrip(_ externalId: String) throws -> RadarE2EServerTrip {
+        struct Body: Decodable { let trip: RadarE2EServerTrip }
+        let body: Body = try get(route: "GET /v1/trips/:tripId", path: ["v1", "trips", externalId])
+        return body.trip
     }
 
     private func get<Body: Decodable>(route: String, path: [String]) throws -> Body {
@@ -187,5 +220,31 @@ extension RadarE2EServerUser {
     func staleness(notBeforeMs minimumMs: Int) -> String? {
         guard let updatedAtMs else { return "user.updatedAt was missing or not a timestamp." }
         return updatedAtMs >= minimumMs ? nil : "user.updatedAt was \(minimumMs - updatedAtMs) ms before the track the test waited on."
+    }
+}
+
+extension RadarE2EServerTrip {
+    /// Nil when this trip belongs to `expectedUserId`, has the status `expectedStatus`, and goes to the geofence `destination` (nil for a trip with legs). Otherwise names the first field that differs, never the user ID.
+    func mismatch(userId expectedUserId: String, status expectedStatus: String, destination: String?) -> String? {
+        guard userId == expectedUserId else { return "trip.userId was not this run's user ID." }
+        guard status == expectedStatus else { return "trip.status was \(status ?? "missing"), not \(expectedStatus)." }
+        guard destinationGeofenceExternalId == destination else {
+            return "trip.destinationGeofenceExternalId was \(destinationGeofenceExternalId ?? "missing"), not \(destination ?? "missing")."
+        }
+        return nil
+    }
+
+    /// Nil when the legs go to exactly `destinations` in that order, and each one arrived and completed before the next arrived.
+    func legsMismatch(completedInOrder destinations: [String]) -> String? {
+        let legs = legs ?? []
+        let seen = legs.map { "\($0.destination?.source?.data?.externalId ?? "no geofence") \($0.status ?? "no status")" }
+        let expected = destinations.map { "\($0) completed" }
+        guard seen == expected else { return "trip.legs were \(seen), not \(expected)." }
+        let times = legs.flatMap { [$0.arrivedAt, $0.completedAt] }
+        let milliseconds = times.compactMap(RadarE2EServerTimestamp.milliseconds)
+        guard milliseconds.count == times.count, zip(milliseconds, milliseconds.dropFirst()).allSatisfy(<) else {
+            return "trip.legs did not arrive and complete one after another: arrivedAt and completedAt of each were \(times.map { $0 ?? "missing" })."
+        }
+        return nil
     }
 }

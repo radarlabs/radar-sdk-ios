@@ -6,10 +6,10 @@ These tests run the Radar SDK on an iOS simulator against the live Radar API and
 
 | Folder | Contents |
 |---|---|
-| `Helpers/` | Code the host app uses: configuration, the SDK driver (`RadarE2ESDK`), the SDK log parser (`RadarE2ETrackLog.swift`), and the permission steps and re-ask rule (`RadarE2EPermissionFlow.swift`). The parser, the permission flow, the configuration and the scenario types are also compiled into `RadarSDKTests`, whose `RadarE2ETrackLogTests`, `RadarE2EPermissionFlowTests`, `RadarE2EServerTests`, `RadarE2EServerUserTests` and `RadarE2EScenarioTests` run with the unit tests (`make test`, and CI). |
+| `Helpers/` | Code the host app uses: configuration, the SDK driver (`RadarE2ESDK`, whose `startTrip` call sits in `RadarE2ESDK+Trips.swift`), the SDK log parser (`RadarE2ETrackLog.swift`), and the permission steps and re-ask rule (`RadarE2EPermissionFlow.swift`). The parser, the permission flow, the configuration and the scenario types are also compiled into `RadarSDKTests`, whose `RadarE2ETrackLogTests`, `RadarE2EPermissionFlowTests`, `RadarE2EServerTests`, `RadarE2EServerUserTests`, `RadarE2EServerTripTests` and `RadarE2EScenarioTests` run with the unit tests (`make test`, and CI). |
 | `Scenarios/` | The scenarios and `trackOnce` forms the host app can run, and the result it reports. The XCUITests share this code. |
 | `TestHost/` | The `RadarE2ETestHost` app. XCUITests launch it. Its `Info.plist` registers the `radare2e` URL scheme that commands use and the `location` background mode, and Xcode merges it into the generated one. |
-| `XCUITestWrapper/` | XCUITests that launch the host app and answer system permission prompts: `RadarTrackOncePermissionUITests`, `RadarTrackingPermissionUITests` and `RadarMovementUITests`, whose nearby-sync and preset-switch journeys sit in `RadarMovementUITests+PresetsAndSync.swift`, and whose background and killed-app journeys sit in `RadarMovementUITests+AppStates.swift`. `RadarE2EServer.swift` is not a test: it reads the staging test project with its secret key, and is also compiled into `RadarSDKTests`. The host app never gets it. |
+| `XCUITestWrapper/` | XCUITests that launch the host app and answer system permission prompts: `RadarTrackOncePermissionUITests`, `RadarTrackingPermissionUITests` and `RadarMovementUITests`, whose nearby-sync and preset-switch journeys sit in `RadarMovementUITests+PresetsAndSync.swift`, whose background and killed-app journeys sit in `RadarMovementUITests+AppStates.swift`, and whose trip journeys sit in `RadarMovementUITests+Trips.swift`. `RadarE2EServer.swift` is not a test: it reads the staging test project with its secret key, and is also compiled into `RadarSDKTests`. The host app never gets it. |
 
 One suite, `RadarSDKE2EPermissionUITests`, launches the host app, resets its location permission for each test, taps the system prompts, and checks what the host reports. When a test ends, it resets the permission again before it terminates the host, so a region the run left can't relaunch the host in the background, where the next test's launch would attach to it. Put every test that varies permissions or `trackOnce` options in `RadarTrackOncePermissionUITests`. Put every `startTracking` and `stopTracking` journey in `RadarTrackingPermissionUITests`. Put every journey that moves the device along a route in `RadarMovementUITests`; it runs only on the simulator lane against staging.
 
@@ -23,7 +23,7 @@ Every request is checked in three places, and all three must agree:
 
 The driver forces the SDK log level to debug for each run, whatever the project's SDK configuration says. It also turns off the SDK's console output, because at debug level the SDK prints request headers, and those include the key. A failure message names the field that didn't match and its value. It never includes log lines, headers, or the key.
 
-A wait that times out adds what the screen and the host showed at that moment: the alerts springboard listed, with their buttons, and the host's last published result (`status`, `failures`, `locationAuthorization`, `isTracking`, `elapsed`, `useSwiftLocationManager`, each track's source, status and distance from the fixture, `locationEvents`, and `permissionSteps`). It names no user ID, key or URL. Read it to tell a missing prompt from a host that never got a location fix. When the prompt never came, `permissionSteps` shows whether the host asked for it.
+A wait that times out adds what the screen and the host showed at that moment: the alerts springboard listed, with their buttons, and the host's last published result (`status`, `failures`, `locationAuthorization`, `isTracking`, `elapsed`, `useSwiftLocationManager`, `commands`, each track's source, status, distance from the fixture and whether its response had the trip, `locationEvents`, and `permissionSteps`). It names no user ID, key or API URL. Read it to tell a missing prompt from a host that never got a location fix. When the prompt never came, `permissionSteps` shows whether the host asked for it.
 
 For a successful `trackOnce`:
 
@@ -43,14 +43,14 @@ The SDK doesn't send the desired accuracy to the server, so the accuracy tests s
 
 ## Tracking scenario
 
-The `startTracking` scenario calls `Radar.startTracking(trackingOptions:)` and never finishes. The host republishes its result about once a second, and the result label stays `Running`. A `trackOnce` run publishes a `WAITING` result while it waits for a permission answer, then once more when it finishes, and changes the label to `Done`. `trackOnceResult(of:)` skips the `WAITING` result. The host runs until the UI test terminates or relaunches it. The UI test calls `launch`, then `result(of:within:where:)`, which polls the published result until a condition holds or its deadline passes. It throws if the host publishes a `failure` first.
+The `startTracking` scenario calls `Radar.startTracking(trackingOptions:)`, unless the script is `waitForTrip`, and never finishes. The host republishes its result about once a second, and the result label stays `Running`. A `trackOnce` run publishes a `WAITING` result while it waits for a permission answer, then once more when it finishes, and changes the label to `Done`. `trackOnceResult(of:)` skips the `WAITING` result. The host runs until the UI test terminates or relaunches it. The UI test calls `launch`, then `result(of:within:where:)`, which polls the published result until a condition holds or its deadline passes. It throws if the host publishes a `failure` first.
 
 The UI test passes the form to the host as JSON in `RADAR_E2E_TRACKING_FORM`. When the variable is absent, the host tracks with `continuous`, `keepTracking` and `custom` intervals. It also generates the user ID and passes it in `RADAR_E2E_USER_ID`, which the host always uses.
 
 | Field | Values |
 |---|---|
 | `preset` | `continuous` is `presetContinuous`. `responsive` is `presetResponsive`. |
-| `script` | `keepTracking` tracks until the app ends. `stopAfterFirstTrack` calls `stopTracking` once, when a track has a response and the app monitors a region of the SDK's, and keeps publishing. |
+| `script` | `keepTracking` tracks until the app ends. `stopAfterFirstTrack` calls `stopTracking` once, when a track has a response and the app monitors a region of the SDK's, and keeps publishing. `waitForTrip` never calls `startTracking`: a `startTrip` command starts it. |
 | `intervals` | `custom` sets the preset's moving interval, and its stopped interval when nonzero, to 10 s and its sync interval to 5 s (`responsive` keeps its stopped interval of 0, no updates while stopped), and its stop duration to 20 s (`stopDistance` stays 70 m), so a test waits seconds for a timer tick or a stop, not minutes. `preset` runs the SDK preset unchanged, with its 140 s stop duration. |
 
 Each published result carries:
@@ -58,15 +58,15 @@ Each published result carries:
 | Field | Value |
 |---|---|
 | `isTracking` | `Radar.isTracking()`. |
-| `tracks` | One `Track` for each track request the SDK logged since launch: whether the user ID matches, `foreground`, `source`, `latitude`, `longitude`, `accuracy`, `updatedAtMsDiff` (the location's age in milliseconds) and `requestStopped` (`stopped`: what the SDK sent) from the request, and, from the response, `statusCode`, `events` (each event's type and, for a geofence event, its geofence's `externalId`), `stopped` (`user.stopped`), `userUpdatedAtMs` (`user.updatedAt`, in milliseconds since 1970) and `geofences` (the `externalId` of each of `user.geofences`). All five are nil until the response is logged, and the last four stay nil when it doesn't carry them. |
+| `tracks` | One `Track` for each track request the SDK logged since launch: whether the user ID matches, `foreground`, `source`, `latitude`, `longitude`, `accuracy`, `updatedAtMsDiff` (the location's age in milliseconds) and `requestStopped` (`stopped`: what the SDK sent) from the request, and, from the response, `statusCode`, `events` (each event's type and, for a geofence or trip event, that geofence's or trip's `externalId`), `stopped` (`user.stopped`), `userUpdatedAtMs` (`user.updatedAt`, in milliseconds since 1970), `geofences` (the `externalId` of each of `user.geofences`) and `tripExternalId` (the `externalId` of `user.trip`). All six are nil until the response is logged, and the last five stay nil when it doesn't carry them. A nil `tripExternalId` while a trip is active means the SDK drops its trip. |
 | `regions` | One `Region` for each region the app monitors: its `identifier`, and its center and radius, which are nil for a beacon region. |
 | `status` | The first `didFail(status:)` the delegate got, otherwise `SUCCESS`. |
-| `failure` | A broken precondition: remote tracking options, which replace the preset, or a fresh launch that couldn't start cleanly (the SDK config never arrived, or regions from an earlier run were still monitored). |
-| `elapsed` | Seconds since `startTracking` was called, or since the scenario started on `resumeTracking`, on a monotonic clock. |
+| `failure` | A broken precondition: remote tracking options, which replace the preset, a fresh launch that couldn't start cleanly (the SDK config never arrived, or regions from an earlier run were still monitored), or a command the host couldn't run or that ended in an error. |
+| `elapsed` | Seconds since `startTracking` was called, since the config arrived with `waitForTrip`, or since the scenario started on `resumeTracking`, on a monotonic clock. |
 | `regionsAtStop` | The regions the app monitored when `stopAfterFirstTrack` called `stopTracking`. Nil until then. |
 | `failures` | Every `didFail(status:)` the delegate got, in order. Tracking tests fail on any of them except `ERROR_LOCATION`, which sends no track: a real device can fail one location request right after a test moves its spoofed location. |
 | `useSwiftLocationManager` | The SDK config's `useSwiftLocationManagerV2` flag, which tells which location manager the run exercised. Set for `trackOnce` too, when its callback arrives or it gives up waiting for one. The movement journeys require it to be true. |
-| `commands` | One `CommandAck` for each command the host ran, in order: the command, `trackRequestCount`, the number of track requests the SDK had logged when it ran (tracks at that index and later came after the command), and `elapsed`, the host's `elapsed` when it ran. A test times a window from the ack's `elapsed`, not from the snapshot that first showed it. Empty until the first command. |
+| `commands` | One `CommandAck` for each command that finished, in order: the command, `trackRequestCount`, the number of track requests the SDK had logged when it ran (tracks at that index and later came after the command), and `elapsed`, the host's `elapsed` when it ran. A trip command's ack comes only when the SDK calls back, so tracks past its count can still predate the trip's change. A test times a window from the ack's `elapsed`, not from the snapshot that first showed it. Empty until the first command. |
 | `permissionSteps` | The host's permission steps so far, each led by the seconds since launch: `sceneConnected`, `sceneActive <state>`, `authorization <status>` when the authorization changes, `requested whenInUse`, `requested whenInUse again` and `requested always`. Set on every result, including the `WAITING` one. While the status stays `notDetermined` in an active scene, the host asks again every 3 s, because a request made while the prompt shows does nothing. Tests don't assert on it. |
 | `locationEvents` | How the SDK's location requests ended, from its debug log, in order: `handled <SOURCE>`, `timeout`, or `error <domain> <code>`, where `other` stands for a source or domain that isn't a plain identifier. A `trackOnce` run reports those since the call began, a tracking run the last 10. Tests don't assert on it. |
 
@@ -78,7 +78,19 @@ What the tracking tests rely on:
 - Every other launch that names a scenario wipes the host's stored settings and stops monitoring every region the app still has, then waits until none is listed. Regions outlive the process, so without this a tracking test's regions would reach the next test's region checks.
 - A fresh tracking launch calls `startTracking` only once the SDK has stored its config, because the config selects the location manager `startTracking` uses.
 
-**Commands.** A test can change a running host's tracking by opening a URL in it: `radare2e://setPreset?preset=continuous` or `preset=responsive`. The host calls `startTracking` with that preset at the launch form's intervals and script, then adds a `CommandAck` to `commands` and publishes it. `send(_:to:after:)` opens the URL with `XCUIDevice.shared.system.open` and waits for the ack within 10 s, so a test never sleeps. It doesn't use `XCUIApplication.open`, which terminates the host and launches it again with the URL. It needs iOS 16.4 or later and skips below it. Commands are for a foreground tracking run that has started: a URL the host can't parse, or one that arrives first, becomes a `failure` and fails the wait at once. A `failure` published with the ack, such as remote tracking options rejecting the switch, fails `send` too. The host never echoes the URL.
+**Commands.** A test can drive a running host by opening a URL in it. Once the command finishes, the host adds a `CommandAck` to `commands` and publishes it.
+
+| URL | What the host calls |
+|---|---|
+| `radare2e://setPreset?preset=continuous` or `preset=responsive` | `startTracking` with that preset at the launch form's intervals and script |
+| `radare2e://startTrip?destinations=["entry-exit"]` (percent-encoded) | `startTrip` to the movement geofences with those external IDs. Two or more make a trip with a leg for each, in order. If the host isn't tracking, it passes the launch form's tracking options |
+| `radare2e://completeTripLeg` | `updateCurrentTripLeg` with `completed` |
+| `radare2e://completeTrip` | `completeTrip` |
+| `radare2e://cancelTrip` | `cancelTrip` |
+
+A trip command finishes when the SDK calls back. Any status but `SUCCESS` becomes a `failure`. Each run has one trip, whose external ID is `trip-` and the run's user ID.
+
+`send(_:to:after:)` opens the URL with `XCUIDevice.shared.system.open` and waits for the ack within 20 s, so a test never sleeps. It doesn't use `XCUIApplication.open`, which terminates the host and launches it again with the URL. It needs iOS 16.4 or later and skips below it. Commands are for a foreground run of `startTracking` that has started, which with the `waitForTrip` script doesn't track until `startTrip`: a URL the host can't parse, or one that arrives first, becomes a `failure` and fails the wait at once. A `failure` published with the ack, such as remote tracking options rejecting the switch, fails `send` too. The host never echoes the URL.
 
 ## Setup
 
@@ -117,7 +129,7 @@ Each jump lands in the same geofences the previous crossing ended in, so a jump 
 
 A step comes when the host's `elapsed` has advanced by the step's length over the speed, so a host that stops publishing fails the walk. Each wait ends at a deadline, never a sleep, and waits for one more responded track after the events, so a duplicate entry or exit shows before the route moves on. A failed wait lists the geofence events seen so far and what the host showed.
 
-At the end, each of the three geofences has exactly one entry and one exit across all responded tracks, the entry first. Every track has status 200 and this run's user ID, every track that carried a movement geofence's event was sent in the foreground, and no failure but `ERROR_LOCATION` was reported. Then the test reads the user from the server for up to 10 s, because the server can lag, until it is within 100 m of the last point and in none of the movement geofences. It doesn't read `stopped`: the device parks for 10 to 20 s at each hold, so whether the SDK has stopped by the end is a race.
+At the end, each of the three geofences has exactly one entry and one exit across all responded tracks, the entry first. Every track has status 200 and this run's user ID, every track that carried a movement geofence's event was sent in the foreground, and no failure but `ERROR_LOCATION` was reported. Then the test reads the user from the server for up to 25 s, because the server can lag or stall on a read, until it is within 100 m of the last point and in none of the movement geofences. It doesn't read `stopped`: the device parks for 10 to 20 s at each hold, so whether the SDK has stopped by the end is a race.
 
 The events come only from the `/v1/track` responses the SDK logged, never from `GET /v1/events`. The test process reads the server only for the fixtures and the final user.
 
@@ -149,6 +161,16 @@ Below the skip, the device keeps moving through the switch: every half tick of t
 - `app.terminate()` is a system kill, as when iOS reclaims memory. It isn't the user's swipe-up force quit, after which iOS doesn't relaunch the app. Check that one by hand.
 - A relaunched host has no scenario in its environment and no scene connects, so it publishes nothing. It initializes the SDK with the key and host the last run stored, and the SDK resumes tracking by itself. With no stored key, it does nothing.
 - Only `responsive` is relaunched at the fixture: `continuous` sets no bubble geofence, and no movement geofence is close enough to sync, so it monitors no region there unless the project has another geofence nearby. Near synced geofences it does monitor regions.
+
+`testTripArrivesAtItsDestinationOnceAndCompletes` and `testTripWithSeveralDestinationsCompletesThemInOrder` track with `continuous` under While Using and start a trip: the first to `entry-exit`, the second to `entry-exit` and then `overlap-a`. For each destination the device jumps to just outside its edge and walks in. The test waits for `user.arrived_at_trip_destination` in a logged `/v1/track` response and one more track, so a duplicate shows. Then it sends `completeTrip`, or `completeTripLeg` for each leg, where completing the last leg completes the trip.
+
+- Each destination has exactly one arrival event, on a track inside it. Two timer tracks follow the end of the trip, so tracking is still on: one may already have been on its way.
+- The server must show the user in the last destination and the trip as `completed`. With several destinations, each leg must also have arrived and completed before the next one arrived.
+- `user.approaching_trip_destination` isn't checked: it depends on the routing ETA.
+- The second journey needs multiple-destination trips enabled on the staging test project. Without them the server ignores the legs, and the journey fails at the start with `Staging fixtures missing:`.
+- Both need the project setting `useDwellsForTripEvents` off, because the destinations have no dwell threshold, and **Arrived at trip destination** selected if the project has saved its trip event types. Otherwise no arrival comes, and the wait times out without naming the setting.
+
+`testCancelingATripStartedWithTrackingOffTurnsTrackingOff` launches the host with the `waitForTrip` script, so nothing tracks. Starting a trip turns tracking on and sends a timer track. Canceling it must turn tracking off: `isTracking` is false at the ack and after more than three ticks, with at most one timer track in between, which may have been on its way. The server must show the trip as `canceled`.
 
 ## Movement fixtures
 

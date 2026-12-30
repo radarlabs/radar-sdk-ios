@@ -44,13 +44,13 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
     private let regionMonitor = CLLocationManager()
     private var failureStatuses: [RadarStatus] = []
     private var regionsAtStop: [RadarE2EResult.Region]?
-    /// The form a tracking run launched with, and the options `startTracking` last got. Nil until tracking has started.
+    /// The form a tracking run launched with, and the options tracking runs with or, with `waitForTrip`, will start with. Nil until the run takes commands.
     private var launchForm: RadarE2ETrackingForm?
     private var requestedOptions: RadarTrackingOptions?
     private var commands: [RadarE2EResult.CommandAck] = []
     private var commandFailure: String?
     private var startedAt = ProcessInfo.processInfo.systemUptime
-    /// Seconds since `startTracking` was called, or since the scenario started on `resumeTracking`, on a monotonic clock.
+    /// Seconds since `startTracking` was called, since the config arrived with `waitForTrip`, or since the scenario started on `resumeTracking`, on a monotonic clock.
     private var elapsed: TimeInterval { ProcessInfo.processInfo.systemUptime - startedAt }
 
     /// With `resume`, keeps the settings and regions an earlier run left, so the SDK starts tracking again by itself. Throws unless the persisted user ID is the configured one.
@@ -276,7 +276,7 @@ final class RadarE2ESDK: NSObject, RadarDelegate {
 }
 
 extension RadarE2ESDK {
-    /// Starts tracking with the form's preset unless `resume`, then calls `progress` with a snapshot about every second until the task is cancelled.
+    /// Starts tracking with the form's preset unless `resume` or the script is `waitForTrip`, then calls `progress` with a snapshot about every second until the task is cancelled.
     private func track(_ form: RadarE2ETrackingForm, resume: Bool, progress: (RadarE2EResult) -> Void) async -> RadarE2EResult {
         startedAt = ProcessInfo.processInfo.systemUptime
         let options = Self.trackingOptions(for: form)
@@ -291,7 +291,7 @@ extension RadarE2ESDK {
         // Commands run from here, so none reaches `startTracking` before the config. Nothing awaits between this and `startTracking`.
         launchForm = form
         requestedOptions = options
-        if !resume {
+        if !resume, form.script != .waitForTrip {
             Radar.startTracking(trackingOptions: options)
         }
         while !Task.isCancelled {
@@ -305,7 +305,7 @@ extension RadarE2ESDK {
         return trackingResult()
     }
 
-    /// Runs the command a UI test opened the host with, and records its ack. A URL the host can't run, or a command before tracking has started, sets a failure instead. The failure text never echoes the URL.
+    /// Runs the command a UI test opened the host with, and records its ack once it finishes, with a failure when the SDK called back with an error. A URL the host can't run, or a command before tracking has started, sets a failure and records none. The failure text never echoes the URL.
     func perform(commandURL url: URL) {
         guard let command = RadarE2ECommand(url: url) else {
             commandFailure = "The host got a command it can't run."
@@ -315,13 +315,22 @@ extension RadarE2ESDK {
             commandFailure = "A command arrived before tracking started."
             return
         }
+        let ack = RadarE2EResult.CommandAck(command: command, trackRequestCount: trackLog.exchanges.count, elapsed: elapsed)
+        let finish: @MainActor (RadarStatus) -> Void = { [self] status in
+            if status != .success { commandFailure = "A command ended with \(Radar.stringForStatus(status))." }
+            commands.append(ack)
+        }
         switch command {
         case .setPreset(let preset):
             let options = Self.trackingOptions(for: RadarE2ETrackingForm(preset: preset, script: launchForm.script, intervals: launchForm.intervals))
             Radar.startTracking(trackingOptions: options)
             requestedOptions = options
+            finish(.success)
+        case .startTrip(let destinations): startTrip(to: destinations, trackingOptions: Radar.isTracking() ? nil : requestedOptions, completion: finish)
+        case .completeTripLeg: Radar.updateCurrentTripLeg(status: .completed) { status, _, _, _ in MainActor.assumeIsolated { finish(status) } }
+        case .completeTrip: Radar.completeTrip { status, _, _ in MainActor.assumeIsolated { finish(status) } }
+        case .cancelTrip: Radar.cancelTrip { status, _, _ in MainActor.assumeIsolated { finish(status) } }
         }
-        commands.append(RadarE2EResult.CommandAck(command: command, trackRequestCount: trackLog.exchanges.count, elapsed: elapsed))
     }
 
     /// Polls `condition` on the main actor every 100 ms. Returns false when `seconds` pass first.
@@ -336,21 +345,21 @@ extension RadarE2ESDK {
 
     private func shouldStop(for script: RadarE2ETrackingScript) -> Bool {
         switch script {
-        case .keepTracking: false
-        case .stopAfterFirstTrack:
-            trackLog.exchanges.contains { $0.statusCode != nil } && regionMonitor.monitoredRegions.contains { $0.identifier.hasPrefix("radar_") }
+        case .keepTracking, .waitForTrip: false
+        case .stopAfterFirstTrack: trackLog.exchanges.contains { $0.statusCode != nil } && regionMonitor.monitoredRegions.contains { $0.identifier.hasPrefix("radar_") }
         }
     }
 
-    /// What the SDK has sent and monitors so far. `status` is the first failure the delegate got. `failure` names a harness precondition that broke: a command it couldn't run, or remote tracking options.
+    /// What the SDK has sent and monitors so far. `status` is the first failure the delegate got. `failure` names a harness precondition that broke: a command it couldn't run or that ended in an error, or remote tracking options.
     private func trackingResult() -> RadarE2EResult {
         let tracks = trackLog.exchanges.map { exchange in
             RadarE2EResult.Track(
                 userIdMatches: exchange.request?.userId == userID, foreground: exchange.request?.foreground, source: exchange.request?.source,
                 latitude: exchange.request?.latitude, longitude: exchange.request?.longitude, accuracy: exchange.request?.accuracy,
                 updatedAtMsDiff: exchange.request?.updatedAtMsDiff, requestStopped: exchange.request?.stopped, statusCode: exchange.statusCode,
-                events: exchange.response?.events?.map { .init(type: $0.type, geofenceExternalId: $0.geofence?.externalId) },
-                stopped: exchange.response?.user?.stopped, userUpdatedAtMs: exchange.response?.user?.updatedAtMs, geofences: exchange.response?.user?.geofences?.compactMap(\.externalId))
+                events: exchange.response?.events?.map { .init(type: $0.type, geofenceExternalId: $0.geofence?.externalId, tripExternalId: $0.trip?.externalId) },
+                stopped: exchange.response?.user?.stopped, userUpdatedAtMs: exchange.response?.user?.updatedAtMs,
+                geofences: exchange.response?.user?.geofences?.compactMap(\.externalId), tripExternalId: exchange.response?.user?.trip?.externalId)
         }
         let isTracking = Radar.isTracking()
         let ranWithOtherOptions = isTracking && requestedOptions.map { !Radar.getTrackingOptions().isEqual($0) } == true
