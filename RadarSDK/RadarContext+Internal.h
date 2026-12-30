@@ -5,7 +5,7 @@
 //  Copyright © 2020 Radar Labs, Inc. All rights reserved.
 //
 
-#import "RadarGeofence.h"
+@class RadarGeofence;
 #import <Foundation/Foundation.h>
 
 #if __has_include(<RadarSDK/RadarSDK-Swift.h>)

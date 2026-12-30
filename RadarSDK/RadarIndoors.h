@@ -7,7 +7,7 @@
 
 #import <Foundation/Foundation.h>
 #import <CoreLocation/CoreLocation.h>
-#import "RadarGeofence.h"
+@class RadarGeofence;
 
 @interface RadarIndoors : NSObject
 

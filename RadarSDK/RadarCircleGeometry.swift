@@ -17,7 +17,6 @@ public final class RadarCircleGeometry: RadarGeofenceGeometry {
     /// The radius of the circle geofence in meters.
     public let radius: Double
 
-    // Internal: the SDK builds geometries from API responses (RadarGeofence.m, via +Internal.h).
     @objc(initWithCenter:radius:)
     init(center: RadarCoordinate, radius: Double) {
         self.center = center

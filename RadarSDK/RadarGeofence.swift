@@ -205,3 +205,138 @@ enum RadarMetadataValue: Codable, Sendable, Hashable {
         }
     }
 }
+
+/// Represents a geofence.
+///
+/// - SeeAlso: https://radar.com/documentation/geofences
+@objc(RadarGeofence)
+@objcMembers
+public final class RadarGeofence: NSObject {
+    /// The Radar ID of the geofence.
+    public var _id: String { identifier ?? "" }  // swiftlint:disable:this identifier_name
+    /// The geofence description. This differs from NSObject.description.
+    public var __description: String { geofenceDescription ?? "" }  // swiftlint:disable:this identifier_name
+    /// The tag of the geofence.
+    public let tag: String?
+    /// The external ID of the geofence.
+    public let externalId: String?
+    /// The optional custom key-value pairs for the geofence.
+    public let metadata: [AnyHashable: Any]?
+    /// The geometry of the geofence. Cast it to RadarCircleGeometry or RadarPolygonGeometry.
+    public let geometry: RadarGeofenceGeometry
+    /// The optional operating hours for the geofence.
+    public let operatingHours: RadarOperatingHours?
+    /// The optional dwell threshold for the geofence.
+    public let dwellThreshold: NSNumber?
+    /// The optional stop detection value for the geofence.
+    public let geofenceStopDetection: NSNumber?
+    /// The active indoor model ID if a model exists.
+    public let activeIndoorModelId: String?
+
+    // Partial responses must omit missing fields when we send them back.
+    private let identifier: String?
+    private let geofenceDescription: String?
+
+    public override convenience init() {
+        self.init(
+            id: nil, description: nil, tag: nil, externalId: nil, metadata: nil, operatingHours: nil,
+            geometry: RadarGeofenceGeometry(), dwellThreshold: nil, geofenceStopDetection: nil, activeIndoorModelId: nil)!
+    }
+
+    init?(
+        id: String?, description: String?, tag: String?, externalId: String?, metadata: [AnyHashable: Any]?,
+        operatingHours: RadarOperatingHours?, geometry: RadarGeofenceGeometry, dwellThreshold: NSNumber?,
+        geofenceStopDetection: NSNumber?, activeIndoorModelId: String?
+    ) {
+        identifier = id
+        geofenceDescription = description
+        self.tag = tag
+        self.externalId = externalId
+        self.metadata = metadata
+        self.operatingHours = operatingHours
+        self.geometry = geometry
+        self.dwellThreshold = dwellThreshold
+        self.geofenceStopDetection = geofenceStopDetection
+        self.activeIndoorModelId = activeIndoorModelId
+    }
+
+    convenience init?(object: Any) {
+        guard let dict = object as? NSDictionary, let geometry = Self.geometry(from: dict) else { return nil }
+        self.init(
+            id: dict["_id"] as? String, description: dict["description"] as? String,
+            tag: dict["tag"] as? String, externalId: dict["externalId"] as? String,
+            metadata: dict["metadata"] as? [AnyHashable: Any],
+            operatingHours: (dict["operatingHours"] as? NSDictionary).map(RadarOperatingHours.init(dictionary:)),
+            geometry: geometry, dwellThreshold: dict["dwellThreshold"] as? NSNumber,
+            geofenceStopDetection: dict["stopDetection"] as? NSNumber, activeIndoorModelId: dict["activeIndoorModelId"] as? String)
+    }
+
+    private static func geometry(from dict: NSDictionary) -> RadarGeofenceGeometry? {
+        guard let type = dict["type"] as? String else { return RadarGeofenceGeometry() }
+        var center = RadarCoordinate()
+        var radius = 0.0
+        if let value = dict["geometryRadius"] as? NSNumber, let point = dict["geometryCenter"] as? NSDictionary {
+            guard let coordinate = RadarCoordinate(modelPoint: point) else { return nil }
+            center = coordinate
+            radius = Double(value.floatValue)
+        }
+        switch type {
+        case "circle", "Circle":
+            return RadarCircleGeometry(center: center, radius: radius)
+        case "polygon", "Polygon", "isochrone":
+            return RadarPolygonGeometry(coordinates: polygonCoordinates(dict["geometry"]), center: center, radius: radius)
+        default:
+            return RadarGeofenceGeometry()
+        }
+    }
+
+    private static func polygonCoordinates(_ object: Any?) -> [RadarCoordinate]? {
+        guard let geometry = object as? NSDictionary, let rings = geometry["coordinates"] as? [[[NSNumber]]],
+            rings.count == 1, let ring = rings.first
+        else { return nil }
+        var coordinates: [RadarCoordinate] = []
+        for pair in ring {
+            guard pair.count == 2 else { return nil }
+            coordinates.append(RadarCoordinate(latitude: Double(pair[1].floatValue), longitude: Double(pair[0].floatValue)))
+        }
+        return coordinates
+    }
+
+    @objc(geofencesFromObject:)
+    static func geofences(from object: Any?) -> [RadarGeofence]? {
+        guard let items = object as? [Any] else { return nil }
+        return items.map(RadarGeofence.init(object:)) as? [RadarGeofence]
+    }
+
+    @objc(arrayForGeofences:)
+    public static func array(for geofences: [RadarGeofence]?) -> [[AnyHashable: Any]]? {
+        geofences?.map { $0.dictionaryValue() }
+    }
+
+    public func dictionaryValue() -> [AnyHashable: Any] {
+        var dict: [AnyHashable: Any] = [:]
+        dict["_id"] = identifier
+        dict["description"] = geofenceDescription
+        dict["tag"] = tag
+        dict["externalId"] = externalId
+        dict["metadata"] = metadata
+        dict["operatingHours"] = operatingHours?.hours
+        dict["dwellThreshold"] = dwellThreshold
+        dict["stopDetection"] = geofenceStopDetection
+        if let circle = geometry as? RadarCircleGeometry {
+            dict["type"] = "Circle"
+            dict["geometryRadius"] = circle.radius
+            dict["geometryCenter"] = circle.center.dictionaryValue()
+        } else if let polygon = geometry as? RadarPolygonGeometry {
+            dict["type"] = "Polygon"
+            dict["geometryRadius"] = polygon.radius
+            dict["geometryCenter"] = polygon.center.dictionaryValue()
+            if let ring = polygon._coordinates {
+                let coordinates = [ring.map { [$0.longitude, $0.latitude] }]
+                dict["coordinates"] = coordinates
+                dict["geometry"] = ["type": "Polygon", "coordinates": coordinates] as [String: Any]
+            }
+        }
+        return dict
+    }
+}

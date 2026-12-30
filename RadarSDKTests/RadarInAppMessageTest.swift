@@ -106,8 +106,6 @@ actor RadarInAppMessageTest {
     @Test("In app message construction")
     @MainActor
     func inAppMessageTestConstruction() throws {
-        let message = message as? RadarInAppMessage_Swift
-
         #expect(message != nil)
         #expect(message!.title.text == "This is the title")
         #expect(message!.title.color == UIColor(red: 1, green: 0, blue: 0, alpha: 1))

@@ -7,7 +7,7 @@
 //
 
 #import "RadarEvent.h"
-#import "RadarGeofence.h"
+@class RadarGeofence;
 #import "RadarTrackingOptions.h"
 #import "RadarState.h"
 #import <CoreLocation/CoreLocation.h>

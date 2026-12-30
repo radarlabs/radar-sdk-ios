@@ -7,7 +7,7 @@
 
 #import <Foundation/Foundation.h>
 
-#import "RadarInAppMessage.h"
+@class RadarInAppMessage;
 #import "RadarInAppMessageDelegate.h"
 
 NS_ASSUME_NONNULL_BEGIN

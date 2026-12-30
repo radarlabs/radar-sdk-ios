@@ -5,7 +5,7 @@
 //  Copyright © 2019 Radar Labs, Inc. All rights reserved.
 //
 
-#import "RadarGeofence.h"
+@class RadarGeofence;
 #import "RadarTrip.h"
 #import <CoreLocation/CoreLocation.h>
 #import <Foundation/Foundation.h>

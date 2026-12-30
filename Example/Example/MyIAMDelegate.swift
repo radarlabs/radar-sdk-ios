@@ -19,10 +19,7 @@ class MyIAMDelegate: RadarInAppMessageDelegate {
     override func createInAppMessageView(
         _ message: RadarInAppMessage, onDismiss: @escaping () -> Void, onInAppMessageClicked: @escaping () -> Void, completionHandler: @escaping (UIViewController) -> Void
     ) {
-        guard let message = message as? RadarInAppMessage_Swift else {
-            return
-        }
-        message.body.text = message.body.text + " {Loyal User}!"
+        message.body.text += " {Loyal User}!"
         super.createInAppMessageView(message, onDismiss: onDismiss, onInAppMessageClicked: onInAppMessageClicked, completionHandler: completionHandler)
     }
 
