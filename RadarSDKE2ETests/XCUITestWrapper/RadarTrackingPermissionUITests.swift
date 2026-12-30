@@ -168,7 +168,8 @@ final class RadarTrackingPermissionUITests: RadarE2EPermissionUITestCase {
             try result(of: host, within: Self.trackingStartTimeout) { $0.isTracking == true },
             "Tracking did not start within \(Self.trackingStartTimeout) s. \(describeLatestResult(of: host))")
         let later = try laterResult(of: host, after: started, seconds: form.timerQuietWindow)
-        XCTAssertLessThanOrEqual(later.trackRequestCount, 1, "More than one track was sent within \(form.timerQuietWindow) s, so a timer ran.")
+        let timerTracks = later.timerTracks(after: 0).count
+        XCTAssertLessThanOrEqual(timerTracks, 1, "\(timerTracks) timer tracks were sent within \(form.timerQuietWindow) s, so a timer ran. \(describeLatestResult(of: host))")
         XCTAssertEqual(later.locationAuthorization, "authorizedWhenInUse")
         XCTAssertNil(later.failure)
     }

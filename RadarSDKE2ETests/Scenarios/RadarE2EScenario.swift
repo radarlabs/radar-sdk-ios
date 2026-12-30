@@ -253,7 +253,7 @@ struct RadarE2EResult: Codable {
         return commands[count]
     }
 
-    /// The tracks the SDK sent from its timer (BACKGROUND_LOCATION), among those logged after the first `requestCount` track requests. A region event's track isn't one.
+    /// The tracks the SDK sent from its timer (BACKGROUND_LOCATION), among those logged after the first `requestCount` track requests. A region event's or a visit's track isn't one.
     func timerTracks(after requestCount: Int) -> [Track] {
         (tracks ?? []).dropFirst(requestCount).filter { $0.source == "BACKGROUND_LOCATION" }
     }
